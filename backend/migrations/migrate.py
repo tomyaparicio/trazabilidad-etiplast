@@ -1357,6 +1357,36 @@ MIGRATIONS_OT_MAQUINA_IMPRESION_ID = [
      "AND LOWER(m.tipo) = 'impresion' "
      "AND REPLACE(LOWER(BTRIM(m.nombre)), ' ', '') "
      "    = REPLACE(LOWER(BTRIM(o.impresion_maquina)), ' ', '')"),
+    # EL BACKFILL DE ARRIBA EXIGE IGUALDAD EXACTA Y DEJÓ AFUERA A CASI TODAS.
+    #
+    # En producción las órdenes viejas guardaron el nombre con el código
+    # adelante: «IMP-001 (Venus)», «IMP-002 (Reinaflex)». El catálogo dice
+    # «Venus» y «ReinaFlex», así que normalizados no son iguales y no enganchó:
+    # 4 de las 5 órdenes quedaron sin id. El dato estaba a la vista —el
+    # comentario de `hojaDeLaMaquina` en la ficha impresa dice que producción
+    # usa las dos formas— y el primer backfill igual no lo contempló.
+    #
+    # Este paso agarra la forma con paréntesis, y SÓLO cuando hay UNA sola
+    # máquina candidata: si el texto llegara a calzar con dos filas del
+    # catálogo, no se elige ninguna. Preferible quedarse sin id —que cae al
+    # cruce por nombre, el comportamiento anterior— que enganchar la máquina
+    # equivocada y que la ficha imprima la hoja de otra.
+    #
+    # El paréntesis se exige literal, así que «venus» no puede calzar contra
+    # una orden que diga «Venus 2»: tiene que decir «(venus)».
+    ("OT: Backfill del id de impresora para el formato «IMP-001 (Venus)»",
+     "UPDATE ordenes_trabajo o SET impresion_maquina_id = ("
+     "  SELECT m.id FROM maquinas m "
+     "  WHERE LOWER(m.tipo) = 'impresion' "
+     "  AND REPLACE(LOWER(BTRIM(o.impresion_maquina)), ' ', '') "
+     "      LIKE '%(' || REPLACE(LOWER(BTRIM(m.nombre)), ' ', '') || ')%') "
+     "WHERE o.impresion_maquina_id IS NULL "
+     "AND o.impresion_maquina IS NOT NULL "
+     "AND BTRIM(o.impresion_maquina) <> '' "
+     "AND (SELECT COUNT(*) FROM maquinas m2 "
+     "     WHERE LOWER(m2.tipo) = 'impresion' "
+     "     AND REPLACE(LOWER(BTRIM(o.impresion_maquina)), ' ', '') "
+     "         LIKE '%(' || REPLACE(LOWER(BTRIM(m2.nombre)), ' ', '') || ')%') = 1"),
 ]
 
 
