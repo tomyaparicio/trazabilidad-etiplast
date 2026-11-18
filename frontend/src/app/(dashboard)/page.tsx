@@ -30,8 +30,6 @@ const stateLabel: Record<string, string> = {
 }
 const RUBRO_COLORS = ["var(--primary-400)", "var(--primary-300)", "var(--gold)", "var(--primary-200)", "#34d399", "#49c2ff"]
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-// Options legibles del <select> nativo (popup del SO es claro).
-const OPT_STYLE = { color: "#0b0d1e", backgroundColor: "#fff" } as const
 
 /** Número animado: cuenta desde lo que se está mostrando hasta el valor nuevo
  *  (ease-out). Respeta prefers-reduced-motion (muestra el valor directo). */
@@ -419,8 +417,8 @@ export default function DashboardPage() {
                   aria-label="Filtrar finanzas por año"
                   className="h-10 rounded-xl border-border bg-transparent text-sm font-semibold text-foreground md:text-sm"
                 >
-                  <option value="" style={OPT_STYLE}>Histórico</option>
-                  {aniosDisponibles.map((a) => <option key={a} value={a} style={OPT_STYLE}>{a}</option>)}
+                  <option value="">Histórico</option>
+                  {aniosDisponibles.map((a) => <option key={a} value={a}>{a}</option>)}
                 </Select>
               </div>
               <div className="w-[136px]">
@@ -431,8 +429,8 @@ export default function DashboardPage() {
                   aria-label="Filtrar finanzas por mes"
                   className="h-10 rounded-xl border-border bg-transparent text-sm font-semibold text-foreground disabled:opacity-40 md:text-sm"
                 >
-                  <option value="" style={OPT_STYLE}>Todo el año</option>
-                  {MESES.map((m, i) => <option key={m} value={i + 1} style={OPT_STYLE}>{m}</option>)}
+                  <option value="">Todo el año</option>
+                  {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
                 </Select>
               </div>
             </>

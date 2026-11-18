@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Select } from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   ArrowRight, CheckCircle2, FileText, Loader2, Pencil, Printer,
@@ -255,7 +256,7 @@ export function PresupuestoDetailDialog({ presupuesto, onClose, onEdit, onUpdate
         <div className="px-6 py-4 border-t border-border flex items-center justify-between gap-3 flex-wrap sticky bottom-0 bg-background">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Estado</span>
-            <select
+            <Select
               value={p.estado}
               disabled={convertido || cambiandoEstado}
               onChange={(e) => handleEstadoChange(e.target.value as EstadoPresupuesto)}
@@ -267,7 +268,7 @@ export function PresupuestoDetailDialog({ presupuesto, onClose, onEdit, onUpdate
                 .map((e) => (
                   <option key={e} value={e}>{ESTADO_PRESUPUESTO[e].label}</option>
                 ))}
-            </select>
+            </Select>
             {cambiandoEstado && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
           </div>
 

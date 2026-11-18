@@ -10,6 +10,7 @@ import {
   RazonSocialSelector, AVISO_RAZON_SOCIAL_PENDIENTE, type RazonSocialElegida,
 } from "@/components/razon-social-selector"
 import { Input } from "@/components/ui/input"
+import { Select, type CambioSelect } from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   Pencil, Check, Loader2, AlertCircle, CheckCircle2, Plus, Trash2,
@@ -153,7 +154,7 @@ function ProductInlineForm({ data, onChange, onSave, onCancel, saving, isNew, en
   sugerencias: { laminas: string[]; ubicaciones: string[]; altos: number[]; cilindros: number[] }
 }) {
   const set = (k: keyof ProdForm) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...data, [k]: e.target.value })
-  const setSel = (k: keyof ProdForm) => (e: React.ChangeEvent<HTMLSelectElement>) => onChange({ ...data, [k]: e.target.value })
+  const setSel = (k: keyof ProdForm) => (e: CambioSelect) => onChange({ ...data, [k]: e.target.value })
   const inp = "h-9 rounded-lg bg-input border-border text-sm focus-visible:border-gold/40 focus-visible:ring-gold/10"
   const sel = `${inp} w-full px-3 py-1.5`
 
@@ -170,7 +171,7 @@ function ProductInlineForm({ data, onChange, onSave, onCancel, saving, isNew, en
         </Campo>
 
         <Campo label="Unidad">
-          <select value={data.volumen_unidad} onChange={setSel("volumen_unidad")} className={sel}>
+          <Select value={data.volumen_unidad} onChange={setSel("volumen_unidad")} className={sel}>
             <option value="">—</option>
             {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
             {/* Una presentación vieja puede decir "lts" o "cc": se conserva como
@@ -178,7 +179,7 @@ function ProductInlineForm({ data, onChange, onSave, onCancel, saving, isNew, en
             {data.volumen_unidad && !UNIDADES.includes(data.volumen_unidad) && (
               <option value={data.volumen_unidad}>{data.volumen_unidad} (como estaba)</option>
             )}
-          </select>
+          </Select>
         </Campo>
 
         <Campo label="Lámina">
@@ -216,7 +217,7 @@ function ProductInlineForm({ data, onChange, onSave, onCancel, saving, isNew, en
         </Campo>
         <div className="col-span-4 sm:col-span-2">
           <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 mb-1.5">Impresora</label>
-          <select
+          <Select
             value={data.maquina_impresora_id}
             onChange={(e) => onChange({ ...data, maquina_impresora_id: e.target.value })}
             className={sel}
@@ -233,7 +234,7 @@ function ProductInlineForm({ data, onChange, onSave, onCancel, saving, isNew, en
                 {m.nombre}{m.activa ? "" : " (inactiva)"}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <div className="flex justify-end gap-2 mt-4">

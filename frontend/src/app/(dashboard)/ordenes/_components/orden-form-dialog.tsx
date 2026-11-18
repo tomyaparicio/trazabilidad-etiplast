@@ -287,6 +287,7 @@ function ProductoSelector({ productos, value, onSelect, subrayado = false }: {
   ]
   return (
     <Selector
+      variante="linea"
       etiqueta="Producto"
       opciones={opciones}
       valor={value != null ? String(value) : ""}
@@ -317,6 +318,7 @@ function EnvaseSelector({ catalogo, value, onChange, className = "" }: {
   ]
   return (
     <Selector
+      variante="linea"
       etiqueta="Envase"
       opciones={opciones}
       valor={value}
@@ -929,6 +931,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
               <div>
                 <span className="ficha-rotulo">Responsable</span>
                 <Selector
+                  variante="linea"
                   etiqueta="Responsable"
                   valor={form.responsable_id != null ? String(form.responsable_id) : ""}
                   onCambio={(v) => set("responsable_id", v === "" ? null : Number(v))}
@@ -1017,6 +1020,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   <div>
                     <span className="ficha-rotulo">Color</span>
                     <Selector
+                      variante="linea"
                       etiqueta="Color"
                       valor={form.extrusion_color ?? "Blanco"}
                       onCambio={(v) => set("extrusion_color", v)}

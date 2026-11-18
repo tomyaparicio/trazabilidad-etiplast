@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { api } from "@/lib/api"
 import type { Cliente, OrdenTrabajo } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
+import { Select } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Loader2, Plus, Trash2, Search, ChevronDown, Check } from "lucide-react"
@@ -328,7 +329,7 @@ export function RemitoFormDialog({ open, onOpenChange, remito, onSaved }: Props)
                   {items.map((item, i) => (
                     <tr key={i}>
                       <td className="px-2 py-2">
-                        <select
+                        <Select
                           value={item.orden_trabajo_id ?? ""}
                           onChange={(e) => handleSelectOrden(i, e.target.value)}
                           className="h-8 text-xs border border-input rounded-md px-2 bg-background w-32"
@@ -338,7 +339,7 @@ export function RemitoFormDialog({ open, onOpenChange, remito, onSaved }: Props)
                           {ordenes.map((o) => (
                             <option key={o.id} value={o.id}>{o.numero}</option>
                           ))}
-                        </select>
+                        </Select>
                       </td>
                       <td className="px-2 py-2">
                         <Input placeholder="Descripción de la mercadería" value={item.descripcion}

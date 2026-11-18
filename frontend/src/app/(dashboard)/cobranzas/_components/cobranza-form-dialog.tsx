@@ -295,6 +295,7 @@ export function CobranzaFormDialog({
                   su nombre accesible va por `etiqueta`. */}
               <span className={ETIQUETA}>Medio de pago</span>
               <Selector
+                variante="linea"
                 opciones={MEDIOS.map((m) => ({ valor: m.valor, label: m.label }))}
                 valor={medio}
                 onCambio={(v) => {
@@ -356,6 +357,7 @@ export function CobranzaFormDialog({
                 <div className="sm:col-span-3">
                   <span className={ETIQUETA}>Estado del cheque</span>
                   <Selector
+                    variante="linea"
                     opciones={ESTADOS_CHEQUE.map((e) => ({ valor: e.valor, label: e.label }))}
                     valor={chequeEstado}
                     onCambio={(v) => setChequeEstado(v as EstadoCheque)}

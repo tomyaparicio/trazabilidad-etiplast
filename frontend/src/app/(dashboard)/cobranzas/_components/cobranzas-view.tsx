@@ -366,6 +366,7 @@ export function CobranzasView() {
           <div>
             <span className={ETIQUETA}>Medio</span>
             <Selector
+              variante="linea"
               opciones={[{ valor: "", label: "Todos los medios" }, ...MEDIOS]}
               valor={medio}
               onCambio={(v) => setMedio(v as MedioCobranza | "")}
@@ -376,6 +377,7 @@ export function CobranzasView() {
           <div>
             <span className={ETIQUETA}>Estado del cheque</span>
             <Selector
+              variante="linea"
               opciones={[{ valor: "", label: "Todos los estados" }, ...ESTADOS_CHEQUE]}
               valor={chequeEstado}
               onCambio={(v) => setChequeEstado(v as EstadoCheque | "")}
