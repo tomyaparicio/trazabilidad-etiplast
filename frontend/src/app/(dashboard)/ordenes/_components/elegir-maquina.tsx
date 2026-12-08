@@ -25,7 +25,7 @@ export type MaquinaElegida = {
   valor: string
 }
 
-type Opcion = MaquinaElegida & {
+export type Opcion = MaquinaElegida & {
   icon: LucideIcon
   /** Otros nombres con los que la misma máquina figura en el catálogo. */
   alias: string[]
@@ -165,11 +165,26 @@ export function armarOpciones(maquinas: Maquina[], conFallback = false): Opcion[
   return [...tres, ...extras]
 }
 
+/**
+ * La opción que corresponde a una impresora ya puesta, aunque venga con otro
+ * de sus nombres: un producto puede tener «Taurus» y la opción llamarse
+ * «Autoadhesiva». Misma regla que usan las tarjetas para marcar la elegida.
+ */
+export function opcionDeMaquina(opciones: Opcion[], valor: string): Opcion | undefined {
+  const buscado = normalizar(valor)
+  if (!buscado) return undefined
+  return opciones.find((o) =>
+    normalizar(o.valor) === buscado ||
+    normalizar(o.label) === buscado ||
+    o.alias.some((a) => normalizar(a) === buscado),
+  )
+}
+
 interface Props {
   /** La que ya venía elegida, cuando se entra acá desde «Cambiar máquina». */
   actual?: MaquinaElegida | null
   onElegir: (m: MaquinaElegida) => void
-  /** Salir sin elegir: vuelve al listado, o al formulario si ya había una elegida. */
+  /** Salir sin elegir: vuelve al formulario, que queda intacto debajo. */
   onCancelar: () => void
 }
 
@@ -220,7 +235,7 @@ export function ElegirMaquina({ actual = null, onElegir, onCancelar }: Props) {
           className="relative -ml-1 mb-3 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] font-semibold text-white/75 transition-colors hover:text-white"
         >
           <ChevronLeft className="h-4 w-4" />
-          {actual ? "Volver al formulario" : "Volver a órdenes"}
+          Volver al formulario
         </button>
         <p className="relative text-center text-[11px] font-extrabold uppercase tracking-[0.22em] text-white/65">
           Nueva orden de trabajo

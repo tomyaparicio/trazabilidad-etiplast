@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { nombreDeProducto } from "@/lib/producto"
-import type { Bobina, Cliente, ClienteProducto, EstadoOrden, OrdenTrabajo, UserAdmin } from "@/lib/api/types"
+import type { Bobina, Cliente, ClienteProducto, EstadoOrden, Maquina, OrdenTrabajo, UserAdmin } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
 import { Selector } from "@/components/ui/selector"
 import {
@@ -13,7 +13,10 @@ import {
   RefreshCw,
   type LucideIcon,
 } from "lucide-react"
-import { ElegirMaquina, type MaquinaElegida } from "./elegir-maquina"
+import {
+  ElegirMaquina, armarOpciones, opcionDeMaquina,
+  type MaquinaElegida, type Opcion as OpcionMaquina,
+} from "./elegir-maquina"
 import type { OrderPrefill } from "@/lib/voice/types"
 import {
   MARGEN_METROS, altoEnMetros, calcularMetrosExtrusion,
@@ -294,15 +297,18 @@ function ProductoSelector({ productos, value, onSelect, subrayado = false }: {
       onCambio={(v) => onSelect(v ? (productos.find((p) => String(p.id) === v) ?? null) : null)}
       placeholder="Sin producto específico"
       className={subrayado ? "ficha-selector" : "rounded-lg border border-input bg-background px-3"}
+      clasePanel={subrayado ? "ficha-selector-panel" : undefined}
     />
   )
 }
 
-function EnvaseSelector({ catalogo, value, onChange, className = "" }: {
+function EnvaseSelector({ catalogo, value, onChange, className = "", clasePanel }: {
   catalogo: string[]
   value: string
   onChange: (v: string) => void
   className?: string
+  /** Ver `Selector`: la lista vive afuera del contenedor y se viste aparte. */
+  clasePanel?: string
 }) {
   // Se conserva lo guardado aunque no esté en el catálogo: hay 4 envases en uso
   // que nunca se dieron de alta ("CONSULTAR", "Estin A"…), y sin esto abrir una
@@ -325,6 +331,7 @@ function EnvaseSelector({ catalogo, value, onChange, className = "" }: {
       onCambio={onChange}
       placeholder="Sin envase"
       className={className}
+      clasePanel={clasePanel}
     />
   )
 }
@@ -360,7 +367,9 @@ function emptyForm(estadoInicial: EstadoOrden = "borrador") {
     extrusion_ancho: null as number | null,
     extrusion_color: "Blanco",
     extrusion_trat: "Con",
-    extrusion_espesor: 60 as number | null,
+    // Sin número fijo: lo completa el parámetro `micronaje_por_defecto`
+    // cuando llega del backend (ver `micronajeDefecto`).
+    extrusion_espesor: null as number | null,
     extrusion_cant_bob: null as number | null,
     extrusion_formulacion: "2045/208",
     extrusion_maquina: "",
@@ -417,7 +426,9 @@ function ordenToForm(orden: OrdenTrabajo): ReturnType<typeof emptyForm> {
     extrusion_ancho: orden.extrusion_ancho,
     extrusion_color: orden.extrusion_color ?? "Blanco",
     extrusion_trat: orden.extrusion_trat ?? "Con",
-    extrusion_espesor: orden.extrusion_espesor ?? 60,
+    // Una orden ya cargada muestra el micronaje que TIENE. Si no tiene, queda
+    // vacío: completarle el de hoy sería inventarle historia.
+    extrusion_espesor: orden.extrusion_espesor ?? null,
     extrusion_cant_bob: orden.extrusion_cant_bob,
     extrusion_formulacion: orden.extrusion_formulacion ?? "2045/208",
     extrusion_maquina: orden.extrusion_maquina ?? "",
@@ -498,15 +509,31 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
    * del catálogo: se repuebla trabajando, sin que nadie cargue una planilla.
    */
   const [maquinaElegida, setMaquinaElegida]     = useState<MaquinaElegida | null>(null)
-  /* ABIERTO DE ENTRADA EN UN ALTA. Al abrir «nueva orden» lo primero que se
-     pregunta es la impresora, como siempre fue: el que carga ya sabe en qué
-     máquina va antes de tocar nada, y tenerla elegida ordena el resto.
-
-     Eso NO pelea con que la traiga el producto: si después se elige un
-     producto que tiene impresora guardada, esa gana y la barra lo muestra; y
-     si el producto no tiene ninguna, la que se eligió acá le queda grabada al
-     guardar la orden. Editar una orden vieja no abre nada: ya tiene la suya. */
-  const [eligiendoMaquina, setEligiendoMaquina] = useState(!orden)
+  /**
+   * De dónde salió la impresora que está puesta.
+   *
+   * Importa por una sola razón: si vino del PRODUCTO y se cambia a otro
+   * producto que no tiene impresora cargada, hay que soltarla. Si no, el
+   * segundo producto se queda con la impresora del primero, y al guardar el
+   * backend se la graba como propia (`_aprender_maquina_del_producto`): un
+   * dato inventado con autoridad sobre todas las órdenes que vengan. Una que
+   * eligió la persona a mano, o la que ya traía la orden, no se suelta sola.
+   */
+  const [maquinaDelProducto, setMaquinaDelProducto] = useState(false)
+  /* CERRADO DE ENTRADA, también en un alta. Hasta que los productos tuvieron
+     su impresora cargada, la orden arrancaba preguntándola. Desde que la
+     tienen (1.140 de 1.148, cargados desde la planilla de la empresa), la
+     pregunta sobra: la impresora SALE DEL PRODUCTO al elegirlo y la barra de
+     arriba la muestra. El selector se abre sólo si lo piden con «Elegir» o
+     «Cambiar», y la falta la frena el guardado. */
+  const [eligiendoMaquina, setEligiendoMaquina] = useState(false)
+  /**
+   * El guardado se frenó por falta de impresora. Hace aparecer el bloque de la
+   * impresora en la barra aunque no haya producto elegido —una orden «sin
+   * producto específico», o de un cliente sin productos—: el aviso dice
+   * «elegila con Elegir» y ese botón tiene que estar a la vista.
+   */
+  const [faltaMaquina, setFaltaMaquina] = useState(false)
   /**
    * La impresora que vale, en orden de prioridad: la elegida, la que vino por
    * prop (alta desde el agente de voz), o lo que haya quedado en el campo.
@@ -530,10 +557,82 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
   // Catálogo de envases desde /dashboard/filtros: /admin/envases exige rol admin
   // y a este formulario entra producción, que se quedaría sin opciones.
   const [envases, setEnvases] = useState<string[]>([])
+  /**
+   * Con qué micronaje arranca una orden nueva. Antes era un 60 escrito acá;
+   * ahora lo fija el administrador (`/api/parametros`) y lo cambia sin tocar
+   * código. `null` mientras no llegó.
+   */
+  const [micronajeDefecto, setMicronajeDefecto] = useState<number | null>(null)
+  /** El micronaje que está en el campo lo puso el sistema (no una persona). */
+  const micronajeAutomatico = useRef(false)
+  useEffect(() => {
+    let vigente = true
+    api.parametros.list()
+      .then((ps) => {
+        const p = ps.find((x) => x.clave === "micronaje_por_defecto")
+        if (vigente && p) setMicronajeDefecto(p.valor)
+      })
+      // Sin el parámetro el campo queda vacío y el backend pone el suyo al
+      // guardar: no se traba el alta por esto.
+      .catch(() => {})
+    return () => { vigente = false }
+  }, [])
 
   useEffect(() => {
     api.dashboard.filtros().then((f) => setEnvases(f.envases ?? [])).catch(() => {})
   }, [])
+
+  // Las impresoras para el campo «Máquina»: las MISMAS opciones que las
+  // tarjetas del selector (Taurus y la autoadhesiva son una sola). Sin
+  // catálogo, las tres de siempre: el alta no se traba por eso.
+  const [opcionesMaquina, setOpcionesMaquina] = useState<OpcionMaquina[]>([])
+  // Las filas crudas del catálogo: de acá sale QUÉ HOJA usa cada impresora
+  // (`ficha_tipo`), que es lo que dice si la orden lleva film o no.
+  const [catalogoMaquinas, setCatalogoMaquinas] = useState<Maquina[]>([])
+  useEffect(() => {
+    let vigente = true
+    api.maquinas.list()
+      .then((ms) => {
+        if (!vigente) return
+        setOpcionesMaquina(armarOpciones(ms))
+        setCatalogoMaquinas(ms)
+      })
+      .catch(() => { if (vigente) setOpcionesMaquina(armarOpciones([], true)) })
+    return () => { vigente = false }
+  }, [])
+
+  /**
+   * ¿Esta orden va en la autoadhesiva? Esa máquina COMPRA el material en
+   * bobina: no se extruye film, así que el micronaje no es suyo y el parámetro
+   * no se le aplica. Lo decide la configuración de la máquina (`ficha_tipo`),
+   * la misma que elige qué hoja se imprime; el nombre es sólo el respaldo si
+   * el catálogo no se pudo leer.
+   */
+  const esAutoadhesiva = (() => {
+    if (!maquinaValor) return false
+    const buscado = maquinaValor.trim().toLowerCase()
+    const fila = catalogoMaquinas.find((m) => m.nombre?.trim().toLowerCase() === buscado)
+    if (fila) return fila.ficha_tipo === "autoadhesiva"
+    return opcionDeMaquina(opcionesMaquina, maquinaValor)?.id === "autoadhesiva"
+  })()
+
+  /** Una impresora puesta que el catálogo ya no ofrece (dada de baja, en una
+   *  orden vieja) se muestra igual, como está: no se la cambia sola. */
+  const FUERA_DEL_CATALOGO = "__fuera-del-catalogo"
+  const opcionPuesta = maquinaValor ? opcionDeMaquina(opcionesMaquina, maquinaValor) : undefined
+  const opcionesDelCampoMaquina = [
+    ...(maquinaValor && !opcionPuesta ? [{ valor: FUERA_DEL_CATALOGO, label: maquinaValor }] : []),
+    ...opcionesMaquina.map((o) => ({ valor: o.id, label: o.label })),
+  ]
+  const valorDelCampoMaquina = opcionPuesta?.id ?? (maquinaValor ? FUERA_DEL_CATALOGO : "")
+  const elegirMaquinaEnElCampo = (id: string) => {
+    const o = opcionesMaquina.find((x) => x.id === id)
+    if (!o) return
+    setMaquinaElegida({ id: o.id, label: o.label, valor: o.valor })
+    // La eligió la persona: ya no es «la del producto», y cambiar de producto
+    // a uno sin impresora no se la saca.
+    setMaquinaDelProducto(false)
+  }
   const [usuarios, setUsuarios]                 = useState<UserAdmin[]>([])
   // Quién está con la sesión iniciada: es el responsable que viene puesto.
   const [usuarioActual, setUsuarioActual]       = useState<UserAdmin | null>(null)
@@ -590,6 +689,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       setClienteName(orden.cliente_nombre ?? "")
       // Editar una orden vieja: la impresora que ya tiene guardada.
       setMaquinaElegida(maquinaDesdeNombre(orden.impresion_maquina))
+      setMaquinaDelProducto(false)
       api.clientes.get(orden.cliente_id)
         .then((c) => setClienteProductos(c.productos ?? []))
         .catch(() => setClienteProductos([]))
@@ -606,7 +706,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
         fecha_entrega:         prefill.fecha_entrega ?? "",
         extrusion_color:       prefill.extrusion_color ?? "Blanco",
         extrusion_trat:        prefill.extrusion_trat ?? "Con",
-        extrusion_espesor:     prefill.extrusion_espesor ?? 60,
+        extrusion_espesor:     prefill.extrusion_espesor ?? null,
         extrusion_formulacion: prefill.extrusion_formulacion ?? "2045/208",
         extrusion_ancho:       prefill.extrusion_ancho ?? null,
         extrusion_cant_bob:    prefill.extrusion_cant_bob ?? null,
@@ -618,6 +718,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       })
       setClienteName(prefill.cliente_nombre ?? "")
       setMaquinaElegida(maquinaDesdeNombre(impresionMaquina))
+      setMaquinaDelProducto(false)
       // Cargar productos del cliente si está disponible
       if (prefill.cliente_id) {
         api.clientes.get(prefill.cliente_id)
@@ -631,9 +732,36 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       setClienteName("")
       setClienteProductos([])
       setMaquinaElegida(maquinaDesdeNombre(impresionMaquina))
+      setMaquinaDelProducto(false)
     }
 
   }, [orden, prefill, impresionMaquina])
+
+  // El micronaje del parámetro, SÓLO en un alta y sólo si el campo está vacío.
+  // Va DESPUÉS del efecto que arma el formulario: en el mismo render corren en
+  // orden, así que se aplica sobre el formulario ya armado y no lo pisa nadie.
+  // Una orden que se está editando no lo recibe: tiene el suyo, o no tiene.
+  //
+  // En la AUTOADHESIVA no va: no extruye film. Y si ya se había puesto solo
+  // —se eligió un producto de Venus y después se pasó a la autoadhesiva— se
+  // saca. Lo que tipeó la persona no se toca: `micronajeAutomatico` distingue
+  // el número que puso el sistema del que puso alguien.
+  useEffect(() => {
+    if (orden) return
+    if (esAutoadhesiva) {
+      if (micronajeAutomatico.current) {
+        micronajeAutomatico.current = false
+        setForm((f) => ({ ...f, extrusion_espesor: null }))
+      }
+      return
+    }
+    if (micronajeDefecto == null) return
+    setForm((f) => {
+      if (f.extrusion_espesor != null) return f
+      micronajeAutomatico.current = true
+      return { ...f, extrusion_espesor: micronajeDefecto }
+    })
+  }, [orden, prefill, micronajeDefecto, esAutoadhesiva])
 
   type Form = ReturnType<typeof emptyForm>
   const set = (key: keyof Form, value: unknown) => setForm((f) => ({ ...f, [key]: value }))
@@ -652,9 +780,16 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
    * en `handleSelectCliente`— no heredaba la máquina guardada ni aprendía
    * ninguna: se perdía justo la función que repuebla el dato que se borró.
    */
-  const adoptarImpresoraDelProducto = (p: ClienteProducto) => {
-    const guardada = maquinaDesdeNombre(p.maquina_impresora_nombre)
-    if (guardada) setMaquinaElegida(guardada)
+  const adoptarImpresoraDelProducto = (p: ClienteProducto | null) => {
+    const guardada = p ? maquinaDesdeNombre(p.maquina_impresora_nombre) : null
+    if (guardada) {
+      setMaquinaElegida(guardada)
+      setMaquinaDelProducto(true)
+    } else if (maquinaDelProducto) {
+      // La que estaba era del producto anterior: no es de éste.
+      setMaquinaElegida(null)
+      setMaquinaDelProducto(false)
+    }
   }
 
   const handleSelectCliente = (c: Cliente) => {
@@ -674,11 +809,13 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       adoptarImpresoraDelProducto(p)
     } else {
       setForm((f) => ({ ...f, cliente_id: c.id, cliente_producto_id: null, impresion_cilindro: null, troquelado_alto: null, troquelado_envase: "", extrusion_formulacion: "2045/208" }))
+      // Otro cliente, todavía sin producto: la impresora del anterior no va.
+      adoptarImpresoraDelProducto(null)
     }
   }
 
   const handleSelectProducto = (p: ClienteProducto | null) => {
-    if (!p) { set("cliente_producto_id", null); return }
+    if (!p) { set("cliente_producto_id", null); adoptarImpresoraDelProducto(null); return }
     setForm((f) => ({
       ...f, cliente_producto_id: p.id,
       ...(p.cilindro != null && { impresion_cilindro: p.cilindro }),
@@ -693,16 +830,13 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
     // Antes, si el producto elegido no tenía máquina cargada, esta línea
     // abría el selector a pantalla completa. Era un secuestro: preguntaba
     // «¿este producto la tiene cargada?» cuando lo que importa es «¿falta
-    // impresora?», que son dos cosas distintas. En un alta el selector ya se
-    // abrió al entrar, así que al llegar al producto la impresora YA ESTÁ
-    // ELEGIDA, y el selector volvía a tapar el formulario para preguntar algo
-    // ya contestado. Con 158 de 1.211 productos con máquina cargada eso pasaba
-    // en casi todos: cambiar de producto tres veces te comía la pantalla tres
-    // veces, y el que carga perdía el lugar en el formulario cada vez.
+    // impresora?», que son dos cosas distintas, y cambiar de producto tres
+    // veces te comía la pantalla tres veces.
     //
-    // Que falte la impresora ahora se ve donde no estorba —la barra de arriba
-    // dice «sin impresora» y ofrece «Elegir»— y lo frena el guardado, que es
-    // donde el dato hace falta de verdad. El selector se abre si lo piden.
+    // Hoy casi todos los productos tienen su impresora cargada, así que lo
+    // normal es que al elegirlo la barra de arriba ya la muestre. Que falte se
+    // ve donde no estorba —la barra dice «sin impresora» y ofrece «Elegir»— y
+    // lo frena el guardado, que es donde el dato hace falta de verdad.
     adoptarImpresoraDelProducto(p)
   }
 
@@ -776,6 +910,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
     if (!orden && form.estado !== "borrador" && !maquinaValor) {
       const falta = "Falta la impresora: elegila con «Elegir», arriba a la derecha"
       setError(falta)
+      setFaltaMaquina(true)
       // TAMBIÉN POR TOAST, y no es redundancia. El botón «Guardar» vive en una
       // barra fija abajo, pero el cartel de error se pinta al final del
       // formulario: medido, quedaba en y=1357 con una ventana de 531 px de
@@ -937,6 +1072,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   onCambio={(v) => set("responsable_id", v === "" ? null : Number(v))}
                   placeholder="Sin asignar"
                   className="ficha-selector"
+                  clasePanel="ficha-selector-panel"
                   opciones={[
                     { valor: "", label: "Sin asignar" },
                     ...opcionesResponsable.map((u) => ({
@@ -1014,8 +1150,14 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   </label>
                   <label>
                     <span className="ficha-rotulo">Micronaje (µ)</span>
-                    <Input type="number" step="1" placeholder="60" value={form.extrusion_espesor ?? ""}
-                      onChange={(e) => set("extrusion_espesor", num(e.target.value))} className="ficha-campo" />
+                    <Input type="number" step="1"
+                      placeholder={esAutoadhesiva ? "No lleva (autoadhesiva)" : micronajeDefecto != null ? String(micronajeDefecto) : ""}
+                      value={form.extrusion_espesor ?? ""}
+                      onChange={(e) => {
+                        micronajeAutomatico.current = false
+                        set("extrusion_espesor", num(e.target.value))
+                      }}
+                      className="ficha-campo" />
                   </label>
                   <div>
                     <span className="ficha-rotulo">Color</span>
@@ -1029,6 +1171,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                         { valor: "Cristal", label: "Cristal" },
                       ]}
                       className="ficha-selector"
+                      clasePanel="ficha-selector-panel"
                     />
                   </div>
                 </div>
@@ -1093,26 +1236,33 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
               <header>Con qué se imprime</header>
               <div className="ficha-cuerpo">
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <label>
-                    <span className="ficha-rotulo">Máquina</span>
-                    {/* Sale del producto o del selector, y se muestra igual para
-                        que el operario vea con qué va a imprimir. SIEMPRE de
-                        sólo lectura: la fuente es el selector, y dos fuentes
-                        para el mismo dato terminan con una diciendo una cosa y
-                        la otra, otra.
+                  <div>
+                    <span className="ficha-rotulo">
+                      Máquina{maquinaDelProducto ? " · viene del producto" : ""}
+                    </span>
+                    {/* VIENE PUESTA CON LA DEL PRODUCTO Y SE PUEDE CAMBIAR.
+                        Es el mismo dato que la barra de arriba —`maquinaActual`—,
+                        no una copia: cambiarla acá la cambia allá. Por eso es un
+                        desplegable del catálogo y no un campo de texto: el
+                        backend sólo acepta nombres de máquinas activas (400 con
+                        cualquier otra cosa), y un campo tipeable ya terminó una
+                        vez con nombres a medio escribir.
 
-                        Antes era `readOnly={!!maquinaValor}` con un `onChange`
-                        que escribía `form.impresion_maquina`, y `maquinaValor`
-                        cae a ese mismo campo: tipeabas «V», el valor dejaba de
-                        estar vacío, el campo se volvía de sólo lectura y no
-                        entraba ni una letra más. Nombre a medio escribir, y el
-                        backend sólo acepta nombres del catálogo (400 si no
-                        existe). El camino no estaba a medio arreglar: no
-                        servía, así que se saca y queda el selector. */}
-                    <Input readOnly value={maquinaValor}
-                      placeholder="Elegila arriba, con «Elegir»"
-                      className="ficha-campo" />
-                  </label>
+                        Cambiarla NO le cambia la impresora al producto: el
+                        backend sólo se la graba a un producto que no tiene
+                        ninguna (`_aprender_maquina_del_producto`). Una orden que
+                        por única vez va en otra máquina no corrige la ficha. */}
+                    <Selector
+                      variante="linea"
+                      etiqueta="Máquina"
+                      opciones={opcionesDelCampoMaquina}
+                      valor={valorDelCampoMaquina}
+                      onCambio={elegirMaquinaEnElCampo}
+                      placeholder="Elegir impresora"
+                      className="ficha-selector"
+                      clasePanel="ficha-selector-panel"
+                    />
+                  </div>
                   {/* Sale de la ficha del producto, pero hoy sólo 158 de 1.211
                       lo tienen cargado: por eso el rótulo avisa cuando falta. */}
                   <label>
@@ -1213,7 +1363,8 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 <div className="max-w-[420px]">
                   <span className="ficha-rotulo">Cuál</span>
                   <EnvaseSelector catalogo={envases} value={form.troquelado_envase ?? ""}
-                    onChange={(v) => set("troquelado_envase", v)} className="ficha-selector" />
+                    onChange={(v) => set("troquelado_envase", v)}
+                    className="ficha-selector" clasePanel="ficha-selector-panel" />
                 </div>
                 {/* Código y ubicación salen de la ficha del producto: el que va a
                     buscar el envase al depósito necesita saber DÓNDE está. Sólo
@@ -1408,9 +1559,9 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
     <div className="min-h-full w-full bg-background pb-0">
 
         {/* ── Elegir impresora ──────────────────────────────────────────────
-            Se abre solo, al elegir un producto que todavía no tiene impresora
-            guardada, y a pedido con «Cambiar máquina». El formulario NO se
-            desmonta: se tapa, así no se pierde nada de lo ya cargado. */}
+            Sólo a pedido, con «Elegir» o «Cambiar» en la barra de arriba: la
+            impresora sale del producto. El formulario NO se desmonta: se tapa,
+            así no se pierde nada de lo ya cargado. */}
         {eligiendoMaquina && (
           /* `fixed inset-0` y no en el flujo: `ElegirMaquina` es una pantalla
              entera, pensada para cuando era el paso 0 y no había nada debajo.
@@ -1421,12 +1572,12 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           <div className="fixed inset-0 z-40 overflow-y-auto bg-background">
             <ElegirMaquina
               actual={maquinaActual}
-              onElegir={(m) => { setMaquinaElegida(m); setEligiendoMaquina(false) }}
-              /* Sin máquina elegida, «volver» es volver al listado —que es lo
-               que dice el botón del selector cuando no hay ninguna—. Con una
-               ya elegida, es volver al formulario. El texto y lo que hace el
-               botón tienen que decir lo mismo. */
-            onCancelar={() => { if (maquinaActual) setEligiendoMaquina(false); else onDone(false) }}
+              onElegir={(m) => { setMaquinaElegida(m); setMaquinaDelProducto(false); setEligiendoMaquina(false) }}
+              /* SIEMPRE vuelve al formulario. Cuando el selector era el paso 0,
+                 salir sin elegir era salir de la orden; ahora sólo se abre
+                 desde adentro del formulario, y salir de la orden ahí tiraría
+                 todo lo cargado. */
+              onCancelar={() => setEligiendoMaquina(false)}
             />
           </div>
         )}
@@ -1477,22 +1628,28 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 de los bloques de tema, así que es azul en claro Y en oscuro;
                 `text-gold` resuelve `--gold-text`, oliva (#8a7200), y daría
                 3,05:1. `--etiplast-500` (#f5eb4a) da 11,46:1 en los dos. */}
-            <div className="ml-auto flex shrink-0 items-center gap-2.5">
-              <Printer className="h-[18px] w-[18px] shrink-0 text-brand-yellow" strokeWidth={2.4} />
-              <span className="text-[14px] font-extrabold">
-                {maquinaValor
-                  ? <span className="text-[16px] text-brand-yellow">{maquinaValor}</span>
-                  : <span className="text-white/70">sin impresora</span>}
-              </span>
-              <button
-                type="button"
-                onClick={() => setEligiendoMaquina(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border-[1.5px] border-white/35 px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-white/10"
-              >
-                <RefreshCw className="h-[15px] w-[15px]" strokeWidth={2.4} />
-                {maquinaValor ? "Cambiar" : "Elegir"}
-              </button>
-            </div>
+            {/* SÓLO CUANDO HAY ALGO QUE DECIR: una impresora puesta, un
+                producto elegido que no la tiene, o un guardado que la frenó.
+                Antes de elegir el producto la barra no muestra nada: todavía
+                no se sabe y no falta nada. */}
+            {(maquinaValor || form.cliente_producto_id != null || faltaMaquina) && (
+              <div className="ml-auto flex shrink-0 items-center gap-2.5">
+                <Printer className="h-[18px] w-[18px] shrink-0 text-brand-yellow" strokeWidth={2.4} />
+                <span className="text-[14px] font-extrabold">
+                  {maquinaValor
+                    ? <span className="text-[16px] text-brand-yellow">{maquinaValor}</span>
+                    : <span className="text-white/70">sin impresora</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEligiendoMaquina(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border-[1.5px] border-white/35 px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-white/10"
+                >
+                  <RefreshCw className="h-[15px] w-[15px]" strokeWidth={2.4} />
+                  {maquinaValor ? "Cambiar" : "Elegir"}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Stepper: barra + número + nombre (solo pasos ya visitados son clickeables) */}
