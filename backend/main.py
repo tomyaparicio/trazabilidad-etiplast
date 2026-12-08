@@ -10,7 +10,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from core.middleware import SecurityHeadersMiddleware, limiter
 from routers import (
     admin, auth, calidad, catalogos, clientes, cobranzas, dashboard, notificaciones,
-    facturas, ordenes, presupuestos, produccion, razones_sociales, remitos,
+    facturas, ordenes, parametros, presupuestos, produccion, razones_sociales, remitos,
     reportes, roles, stock,
 )
 
@@ -104,3 +104,4 @@ app.include_router(calidad.router)
 app.include_router(reportes.router)
 app.include_router(notificaciones.router)
 app.include_router(catalogos.router)
+app.include_router(parametros.router)

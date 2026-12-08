@@ -23,7 +23,7 @@ from schemas import (
     EscaneoEtapaSchema, OrdenCreateSchema, OrdenUpdateSchema,
     RehacerOrdenSchema,
 )
-from services import auditoria
+from services import auditoria, parametros
 from services.extrusion import calcular_metros_extrusion
 from services.numeracion import generar_numero
 
@@ -365,7 +365,17 @@ def crear_orden(
         extrusion_ancho=_to_float(datos.get("extrusion_ancho")),
         extrusion_color=datos.get("extrusion_color"),
         extrusion_trat=datos.get("extrusion_trat"),
-        extrusion_espesor=_to_float(datos.get("extrusion_espesor")),
+        # Sin micronaje (alta por voz o por API), arranca con el parámetro que
+        # fija el admin. Antes quedaba vacío y la ficha impresa inventaba «60 µ».
+        # SALVO EN LA AUTOADHESIVA: compra el material hecho, no extruye film,
+        # y su hoja impresa no tiene micronaje. Ahí queda vacío.
+        extrusion_espesor=(
+            _to_float(datos.get("extrusion_espesor"))
+            if datos.get("extrusion_espesor") is not None
+            else None
+            if maquina_impresion is not None and maquina_impresion.ficha_tipo == "autoadhesiva"
+            else parametros.micronaje_por_defecto(db)
+        ),
         extrusion_cant_bob=_to_int(datos.get("extrusion_cant_bob")),
         extrusion_metros=extrusion_metros,
         extrusion_formulacion=datos.get("extrusion_formulacion"),

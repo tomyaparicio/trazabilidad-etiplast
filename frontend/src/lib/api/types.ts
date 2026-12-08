@@ -1021,3 +1021,21 @@ export type RehacerResponse = {
   /** El retrabajo: hereda la especificación, nace sin producción encima. */
   nueva: OrdenTrabajo
 }
+
+/**
+ * Un parámetro de producción que el administrador cambia sin tocar código
+ * (`GET /api/parametros`). Hoy: `micronaje_por_defecto`, con qué micronaje
+ * ARRANCA una orden nueva. Los límites vienen del backend para que la pantalla
+ * valide con la misma regla que el servidor.
+ */
+export interface Parametro {
+  clave: string
+  nombre: string
+  unidad: string
+  valor: number
+  defecto: number
+  minimo: number
+  maximo: number
+  entero: boolean
+  ayuda: string
+}

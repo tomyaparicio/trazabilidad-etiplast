@@ -11,7 +11,7 @@ import type {
   RazonSocial,
   UserAdmin, CreateUserRequest, UpdateUserRequest,
   OrdenTrabajo, OrdenesListResponse, OrdenesListParams, CreateOrdenRequest,
-  Paginated, Maquina,
+  Paginated, Maquina, Parametro,
   Presupuesto, StockItem, StockMovimiento, Remito, Factura, FacturasListResponse,
   Cobranza, CobranzasListParams, CobranzasListResponse, CobranzasResumen,
   QcPlantilla, QcRegistro, Notificacion, AuditEntry,
@@ -477,5 +477,12 @@ export const api = {
   /** Máquinas activas (cualquier usuario autenticado) */
   maquinas: {
     list: () => get<Maquina[]>("/api/maquinas"),
+  },
+  /** Parámetros de producción vigentes (cualquier usuario autenticado). */
+  parametros: {
+    list: () => get<Parametro[]>("/api/parametros"),
+    /** Sólo admin. El backend valida los límites y deja el cambio en la auditoría. */
+    update: (clave: string, valor: number) =>
+      put<Parametro>(`/api/admin/parametros/${clave}`, { valor }),
   },
 }

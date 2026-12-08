@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Cog, Plus, Pencil, Trash2, Loader2, AlertTriangle } from "lucide-react"
+import { ParametrosProduccion } from "./_components/parametros-produccion"
 
 type TipoMaquina = "impresion" | "extrusion" | "troquelado"
 
@@ -477,6 +478,8 @@ export default function AdminMaquinasPage() {
           </Button>
         }
       />
+
+      <ParametrosProduccion />
 
       <div className="flex flex-wrap gap-2">
         <Button

@@ -97,3 +97,20 @@ class Maquina(Base):
             "ficha_colores": self.ficha_colores,
             "ficha_tipo":    self.ficha_tipo,
         }
+
+
+class Parametro(Base):
+    """
+    Un número de configuración que el administrador cambia sin tocar código.
+
+    Hoy hay uno solo —`micronaje_por_defecto`, con qué micronaje ARRANCA una
+    orden nueva— pero la tabla es clave → valor para que el próximo no pida
+    otra migración. Qué claves existen, su nombre, unidad, límites y valor por
+    defecto viven en `services/parametros.py`: la tabla guarda sólo lo que el
+    admin cambió, y una clave sin fila vale su defecto.
+    """
+    __tablename__ = "parametros"
+
+    clave      = Column(String(60), primary_key=True)
+    valor      = Column(Numeric(12, 3), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
