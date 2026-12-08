@@ -984,26 +984,43 @@
 
 .ot-acabados .ot-bob-maquina--linea { margin-left: 0; }
 
-/* Los dos sentidos de bobinado, uno debajo del otro y alineados
-   a la izquierda entre sí, para que los numeritos queden en
-   columna y se comparen de un vistazo. */
+/* Los dos sentidos de bobinado LADO A LADO, cada uno con sus cuatro
+   dibujos en 2×2: es como está en el papel, y el operario busca el
+   suyo por posición antes que por letra. */
 .ot-bobinados {
   display: flex;
+  gap: 22px;
+  margin-top: -4px;
+}
+
+.ot-bobinado-grupo {
+  display: flex;
   flex-direction: column;
-  gap: 9px;
-  margin-top: 2px;
+  align-items: center;
+  gap: 4px;
 }
 
-.ot-bobinados .ot-bob-maquina--linea {
-  margin-left: 0;
-  justify-content: flex-start;
+.ot-bobinado-titulo {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-/* El rótulo a ancho fijo: sin esto «Bobinado int.» y «Bobinado
-   ext.» miden distinto y los circulitos de las dos filas
-   arrancan corridos. */
-.ot-bobinados .ot-bob-maquina-rot {
-  min-width: 112px;
+.ot-bobinado-grilla {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 4px 8px;
+}
+
+/* 19 mm de ancho: el código adentro de la etiqueta sale a unos
+   9 pt, legible impreso por gente grande, y los ocho entran al
+   lado del troquel sin empujar la hoja a una segunda página
+   (medido: la hoja sigue en 297 mm). */
+.ot-picto-bobinado {
+  width: 19mm;
+  height: auto;
+  display: block;
 }
 
 /* Nombre de máquina largo: se achica en vez de partirse. El recuadro

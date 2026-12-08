@@ -208,7 +208,7 @@ async function origenDelSitio(): Promise<string> {
  * `texto` es para las celdas que llevan una frase y no un número: se alinean a
  * la izquierda y con cuerpo más chico.
  */
-function Caja({ campos, ancho }: {
+function Caja({ campos, ancho, centrada }: {
   campos: { label: string; value?: string | null; flex?: number; texto?: boolean }[]
   /** Ancho en px. Sin esto la caja se estira a toda la columna, y una de tres
       celdas queda con sus valores nadando en blanco. Va `width` y no solo
@@ -216,11 +216,16 @@ function Caja({ campos, ancho }: {
       IMPRESIÓN— la caja se achica al contenido y parte rótulos como
       «Cilindro Ø» al medio. `flexShrink: 0` la defiende de lo mismo. */
   ancho?: number
+  /** Centrada en el ancho de la hoja, como en el papel (la de MATERIAL). */
+  centrada?: boolean
 }) {
   return (
     <div
       className="ot-caja"
-      style={ancho ? { width: ancho, maxWidth: "100%", flexShrink: 0 } : undefined}
+      style={{
+        ...(ancho ? { width: ancho, maxWidth: "100%", flexShrink: 0 } : {}),
+        ...(centrada ? { marginInline: "auto" } : {}),
+      }}
     >
       {campos.map((c, i) => (
         <div
@@ -280,6 +285,73 @@ function Marcar({ label, opciones, ancha }: {
         </span>
       ))}
     </span>
+  )
+}
+
+/**
+ * Uno de los ocho dibujos de bobinado de la hoja de la autoadhesiva.
+ *
+ * COPIADOS DE UNA HOJA REAL, ampliada pictograma por pictograma. La regla que
+ * sale de mirarlos los ocho juntos:
+ *
+ *   · LA LETRA dice hacia dónde mira la etiqueta sobre la tira, y es la misma
+ *     en los dos sentidos: A girada 90° a la derecha, B girada 90° a la
+ *     izquierda, C cabeza abajo, D derecha.
+ *   · LA i / LA e dice cómo está el rollo. Interior: rollo parado visto desde
+ *     abajo —el agujero del mandril abajo— y la tira saliendo por DETRÁS.
+ *     Exterior: el agujero arriba y la tira ENVOLVIENDO el rollo por delante.
+ *
+ * El código va escrito adentro de la etiqueta igual que en el papel («Ai»,
+ * «Be»…), girado con ella: así el operario lo reconoce del papel y además lee
+ * la orientación en el mismo dibujo.
+ */
+const GIRO_DE_LA_LETRA = { A: 90, B: -90, C: 180, D: 0 } as const
+
+function PictoBobinado({ letra, sentido }: {
+  letra: keyof typeof GIRO_DE_LA_LETRA
+  sentido: "interior" | "exterior"
+}) {
+  const codigo = `${letra}${sentido === "interior" ? "i" : "e"}`
+  // Borde derecho de la tira cortado, con la mellita del papel.
+  const borde = "L56 21 L53 26 L56 31"
+  return (
+    <svg className="ot-picto-bobinado" viewBox="0 0 60 48" role="img" aria-label={`Bobinado ${codigo}`}>
+      {sentido === "interior" ? (
+        <>
+          {/* La tira, DETRÁS del rollo. */}
+          <path d={`M14 10 H56 ${borde} V46 H14 Z`} fill="#fff" stroke="#000" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* El rollo parado, visto desde abajo: tapa de arriba redonda… */}
+          <path d="M3 7 A9 4 0 0 1 21 7 V41 H3 Z" fill="#fff" stroke="#000" strokeWidth="1.3" />
+          {/* …y la de abajo entera, con el mandril. */}
+          <ellipse cx="12" cy="41" rx="9" ry="4" fill="#fff" stroke="#000" strokeWidth="1.3" />
+          <circle cx="12" cy="41" r="1.4" fill="#000" />
+        </>
+      ) : (
+        <>
+          {/* El cuerpo del rollo. */}
+          <path d="M3 8 V42 A9 4 0 0 0 21 42 V8" fill="#fff" stroke="#000" strokeWidth="1.3" />
+          {/* La tira ENVOLVIENDO el rollo por delante: arranca en su borde
+              izquierdo, con la curva del rollo. */}
+          <path d={`M3 12 Q3 10 8 10 H56 ${borde} V46 H8 Q3 46 3 42 Z`} fill="#fff" stroke="#000" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* El sombreado de la curva, como en el papel. */}
+          <path d="M5.5 14 V41 M8 13 V43" stroke="#000" strokeWidth="0.6" />
+          {/* La tapa de arriba con el mandril. */}
+          <ellipse cx="12" cy="8" rx="9" ry="4" fill="#fff" stroke="#000" strokeWidth="1.3" />
+          <circle cx="12" cy="8" r="1.4" fill="#000" />
+        </>
+      )}
+      {/* La etiqueta sobre la tira, con su código girado. */}
+      <circle cx="37" cy="28" r="9.5" fill="#fff" stroke="#000" strokeWidth="1.1" />
+      <text
+        x="37" y="28"
+        transform={`rotate(${GIRO_DE_LA_LETRA[letra]} 37 28)`}
+        textAnchor="middle" dominantBaseline="central"
+        fontSize="9.5" fontWeight="800" fill="#000"
+        style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        {codigo}
+      </text>
+    </svg>
   )
 }
 
@@ -651,6 +723,7 @@ export default async function PrintOrdenPage({ params }: Props) {
                   qué ancho vino la bobina. */}
               <Caja
                 ancho={520}
+                centrada
                 campos={[
                   { label: "Tipo", value: "", flex: 1.4, texto: true },
                   { label: "Ancho bobina", value: "", flex: 1 },
@@ -740,15 +813,21 @@ export default async function PrintOrdenPage({ params }: Props) {
                     { label: "Troquel · largo", value: "", flex: 1 },
                   ]}
                 />
-                {/* HACIA DÓNDE SE BOBINA. El papel lo resuelve con ocho
-                    dibujitos de rollo —cuatro por sentido— porque la dirección
-                    es algo que se ve, no que se lee. Acá van numeradas 1 a 4 en
-                    cada sentido: reproducir los dibujos de memoria y errarle a
-                    uno es peor que numerarlos, porque una tirada bobinada al
-                    revés se tira entera. */}
+                {/* HACIA DÓNDE SE BOBINA: los ocho dibujos del papel, en sus
+                    dos grupos de 2×2. Es lo más delicado de la hoja —una tirada
+                    bobinada al revés se tira entera— así que van copiados de
+                    una hoja real, no de memoria. Ver `PictoBobinado`. */}
                 <div className="ot-bobinados">
-                  <Marcar label="Bobinado int." opciones={["1", "2", "3", "4"]} />
-                  <Marcar label="Bobinado ext." opciones={["1", "2", "3", "4"]} />
+                  {(["interior", "exterior"] as const).map((sentido) => (
+                    <div key={sentido} className="ot-bobinado-grupo">
+                      <span className="ot-bobinado-titulo">Bobinado {sentido}</span>
+                      <div className="ot-bobinado-grilla">
+                        {(["A", "B", "C", "D"] as const).map((letra) => (
+                          <PictoBobinado key={letra} letra={letra} sentido={sentido} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
