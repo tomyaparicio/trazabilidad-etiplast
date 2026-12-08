@@ -64,8 +64,22 @@ interface Props {
   disabled?: boolean
   autoFocus?: boolean
   variante?: VarianteSelector
-  /** Se aplica al disparador. */
+  /**
+   * Se aplica al CONTENEDOR, que tiene al disparador como único hijo. Las
+   * hojas de estilo que visten el desplegable para un contexto lo usan así
+   * —`.ficha-selector > button`, en la hoja blanca de la orden—: si esta
+   * clase pasara al botón, esas reglas dejan de alcanzarlo y en la hoja
+   * blanca quedaba texto blanco sobre papel blanco (pasó).
+   */
   className?: string
+  /** Se aplica al botón que abre la lista. */
+  claseDisparador?: string
+  /**
+   * Se aplica a la raíz del panel de opciones. Hace falta aparte porque el
+   * panel vive en el `<body>`, AFUERA del contenedor: una regla del tipo
+   * `.algo li` escrita para el contenedor no llega a las opciones.
+   */
+  clasePanel?: string
 }
 
 /** Alto máximo del panel. Más que esto y tapa media pantalla. */
@@ -107,6 +121,8 @@ export function Selector({
   autoFocus = false,
   variante = "campo",
   className = "",
+  claseDisparador = "",
+  clasePanel = "",
 }: Props) {
   const [abierto, setAbierto] = useState(false)
   /** Opción marcada con el teclado, que todavía no se eligió. */
@@ -295,7 +311,7 @@ export function Selector({
   const esCampo = variante === "campo"
 
   return (
-    <>
+    <div className={cn("relative", className)}>
       <button
         ref={disparador}
         type="button"
@@ -314,7 +330,7 @@ export function Selector({
             ? // Mismos valores que `<Input>` — si cambia uno, cambian los dos.
               "h-9 min-w-0 rounded-[10px] border-[1.5px] border-input bg-[#f4f5fa] px-3 py-1 text-base outline-none md:text-sm dark:bg-white/[0.04] focus-visible:border-ring focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-ring/15"
             : "border-b-[1.5px] border-input px-0.5 pb-2 text-[19px] hover:border-foreground/40 focus-visible:border-gold focus-visible:outline-none",
-          className
+          claseDisparador
         )}
       >
         <span
@@ -345,7 +361,7 @@ export function Selector({
           <div
             ref={frenarCierreDelDialogo}
             // z arriba del overlay del diálogo (z-50), que si no lo tapa.
-            className="fixed z-[100]"
+            className={cn("fixed z-[100]", clasePanel)}
             style={{
               left: coords.izquierda,
               top: coords.arriba,
@@ -414,6 +430,6 @@ export function Selector({
           </div>,
           document.body
         )}
-    </>
+    </div>
   )
 }

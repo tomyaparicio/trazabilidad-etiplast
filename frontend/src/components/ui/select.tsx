@@ -110,7 +110,10 @@ function Select({
       disabled={disabled}
       autoFocus={autoFocus}
       variante={variante}
-      className={className}
+      // Como el `<select>` de antes: lo que se le pasaba como `className`
+      // vestía al campo mismo, así que va al disparador, no al contenedor.
+      className="w-full min-w-0"
+      claseDisparador={className}
       // El nativo sin elección muestra la primera opción, no un placeholder.
       placeholder={opciones[0]?.label ?? "Elegir…"}
     />

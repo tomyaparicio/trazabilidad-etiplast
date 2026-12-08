@@ -485,29 +485,33 @@
 
 /* El desplegable propio, vestido para la hoja clara: sus colores salen de los
    tokens del tema OSCURO, así que sobre papel blanco el texto quedaría blanco
-   sobre blanco. */
+   sobre blanco.
+
+   SON DOS CLASES porque el desplegable tiene dos partes que viven en lugares
+   distintos del documento. El campo queda en la hoja, dentro de un contenedor
+   con `.ficha-selector`. La lista de opciones se abre en el `<body>`, afuera
+   de la hoja (si no, la recortaban la tabla y el diálogo), así que no hereda
+   nada de acá: lleva su propia clase, `.ficha-selector-panel`. */
 .ficha-selector > button {
   border-bottom-color: #c0c4d8 !important;
   padding-bottom: 3px;
   min-height: 30px;
 }
 .ficha-selector > button:hover { border-bottom-color: #0f0c44; }
-.ficha-selector > button > span { font-size: 15px; color: #111; }
+/* 17 px y negrita, igual que `.ficha-campo`: al lado de «Ancho» y «Micronaje»
+   el «Blanco» del color se veía más chico y más flaco que los números, como
+   si fuera un dato de segunda. */
+.ficha-selector > button > span { font-size: 17px; font-weight: 700; color: #111; }
 .ficha-selector > button > svg { color: #888; }
-.ficha-selector ul {
+.ficha-selector-panel ul {
   background: #ffffff;
   border-color: #d0d3e0;
   box-shadow: 0 18px 40px -16px rgba(15, 12, 68, 0.35);
 }
-.ficha-selector li { color: #333; font-size: 15px; padding: 10px 14px; }
-.ficha-selector li[aria-selected="true"] { color: #0f0c44; font-weight: 700; }
-/* El tilde de la opción elegida, en azul de marca.
-   `.ficha` adelante NO es decorativo: el panel del desplegable también lleva
-   `.absolute`, así que `.ficha .absolute svg { color:#5a5f6e }` —de abajo, para
-   el buscador de marca— le ganaba por especificidad (0,2,1 contra 0,1,2) y
-   dejaba gris justo el único elemento cuyo trabajo es destacarse.
-   Con `.ficha` adelante queda (0,2,2) y gana. */
-.ficha .ficha-selector li svg { color: #0f0c44; }
+.ficha-selector-panel li { color: #333; font-size: 15px; padding: 10px 14px; }
+.ficha-selector-panel li[aria-selected="true"] { color: #0f0c44; font-weight: 700; }
+/* El tilde de la opción elegida, en azul de marca. */
+.ficha-selector-panel li svg { color: #0f0c44; }
 
 /* El buscador de marca: su panel usa los tokens del tema oscuro, que sobre la
    hoja blanca no se leen. */
