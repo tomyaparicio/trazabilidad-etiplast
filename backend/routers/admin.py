@@ -161,6 +161,45 @@ def actualizar_usuario(
     return user.to_dict()
 
 
+class CambiarPasswordRequest(BaseModel):
+    password: str
+
+
+@router.put("/usuarios/{user_id}/password", summary="Poner una contraseña nueva (sólo admin)")
+def cambiar_password(
+    user_id: int,
+    data: CambiarPasswordRequest,
+    admin: dict = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    El admin le pone una contraseña NUEVA a un usuario.
+
+    No existe «ver la contraseña»: se guarda como hash bcrypt, que no se puede
+    revertir. Cuando alguien se la olvida, lo único posible —y lo correcto— es
+    ponerle una nueva. La vieja deja de servir en el acto.
+
+    La contraseña no se escribe en ningún lado en texto: ni en la respuesta, ni
+    en la auditoría, ni en el log. Se anota QUIÉN se la cambió a QUIÉN.
+    """
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    # La misma regla que al crear el usuario. Espacios solos no cuentan.
+    if not data.password or not data.password.strip() or len(data.password) < 6:
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 6 caracteres")
+
+    user.hashed_password = _hash_password(data.password)
+    auditoria.registrar(
+        db, admin, "actualizar", "usuario", user.id,
+        f"Cambió la contraseña de {user.email}",
+    )
+    db.commit()
+    db.refresh(user)
+    logger.info("Admin %s cambió la contraseña de %s", admin["email"], user.email)
+    return user.to_dict()
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Rubros
 # ─────────────────────────────────────────────────────────────────────────────
