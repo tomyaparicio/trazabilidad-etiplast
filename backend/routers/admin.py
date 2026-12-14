@@ -63,6 +63,22 @@ def _hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
+# bcrypt sólo usa 72 BYTES (una «ñ» o una tilde ocupan 2) y desde bcrypt 5 tira
+# ValueError si son más: sin este control, eso era un error 500.
+MAX_PASSWORD_BYTES = 72
+
+
+def _validar_password(password: str | None) -> None:
+    """La misma regla al crear el usuario y al ponerle una nueva."""
+    if not password or not password.strip() or len(password) < 6:
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 6 caracteres")
+    if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña es demasiado larga: hasta 72 caracteres (menos si lleva ñ o tildes)",
+        )
+
+
 @router.get("/usuarios", summary="Listar usuarios")
 def listar_usuarios(
     admin: dict = Depends(verify_admin),
@@ -81,8 +97,7 @@ def crear_usuario(
     email = (data.email or "").strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="El email es requerido")
-    if not data.password or len(data.password) < 6:
-        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 6 caracteres")
+    _validar_password(data.password)
     _validar_rol(db, data.role)
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=400, detail="El usuario ya existe")
@@ -186,8 +201,7 @@ def cambiar_password(
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     # La misma regla que al crear el usuario. Espacios solos no cuentan.
-    if not data.password or not data.password.strip() or len(data.password) < 6:
-        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 6 caracteres")
+    _validar_password(data.password)
 
     user.hashed_password = _hash_password(data.password)
     auditoria.registrar(

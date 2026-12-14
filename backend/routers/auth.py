@@ -31,7 +31,12 @@ def _hash_password(password: str) -> str:
 
 
 def _verify_password(plain: str, hashed: str) -> bool:
-    return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    plano = plain.encode("utf-8")
+    # bcrypt 5 tira ValueError con más de 72 bytes. Ninguna contraseña guardada
+    # puede ser tan larga (el alta y el cambio lo rechazan): es «incorrecta», no un 500.
+    if len(plano) > 72:
+        return False
+    return bcrypt.checkpw(plano, hashed.encode("utf-8"))
 
 
 def _create_token(email: str, role: str = "user", user_id: int | None = None, nombre: str | None = None, apellido: str | None = None) -> str:

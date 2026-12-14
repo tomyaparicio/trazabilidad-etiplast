@@ -180,6 +180,9 @@ export const api = {
     listUsers: () => get<UserAdmin[]>("/api/admin/usuarios"),
     createUser: (data: CreateUserRequest) => post<UserAdmin>("/api/admin/usuarios", data),
     updateUser: (id: number, data: UpdateUserRequest) => put<UserAdmin>(`/api/admin/usuarios/${id}`, data),
+    /** El admin le pone una contraseña NUEVA (la vieja no se puede ver: es un hash). */
+    setPassword: (id: number, password: string) =>
+      put<UserAdmin>(`/api/admin/usuarios/${id}/password`, { password }),
     rubros: {
       list: () => get<{ id: number; nombre: string; cantidad_clientes: number }[]>("/api/admin/rubros"),
       create: (nombre: string) => post<{ id: number; nombre: string; cantidad_clientes: number }>("/api/admin/rubros", { nombre }),
