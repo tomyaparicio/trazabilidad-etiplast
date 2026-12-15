@@ -461,7 +461,7 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
         </div>
 
         {/* ── Hero (mismo azul en claro y oscuro) ── */}
-        <div className="relative isolate flex flex-col gap-4 overflow-hidden rounded-3xl bg-hero p-6 text-white sm:gap-[1.125rem] sm:px-[2.125rem] sm:py-[1.875rem]">
+        <div className="relative isolate flex flex-col gap-4 overflow-clip rounded-3xl bg-hero p-6 text-white sm:gap-[1.125rem] sm:px-[2.125rem] sm:py-[1.875rem]">
           <MarcaAgua />
           <p className="text-[0.9375rem] font-semibold text-white/[0.82]">Ficha de cliente</p>
 

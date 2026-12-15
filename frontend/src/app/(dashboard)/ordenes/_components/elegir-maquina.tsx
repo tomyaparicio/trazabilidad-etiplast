@@ -231,7 +231,7 @@ export function ElegirMaquina({ actual = null, onElegir, onCancelar }: Props) {
         Volver al formulario
       </button>
 
-      <div className="bg-hero relative isolate overflow-hidden rounded-3xl px-6 py-8 text-center text-white">
+      <div className="bg-hero relative isolate overflow-clip rounded-3xl px-6 py-8 text-center text-white">
         <MarcaAgua />
         <p className="text-[0.9375rem] font-semibold text-white/80">Nueva orden de trabajo</p>
         <h1 className="mt-1 font-display text-[1.75rem] font-bold leading-tight tracking-tight md:text-[2.375rem]">

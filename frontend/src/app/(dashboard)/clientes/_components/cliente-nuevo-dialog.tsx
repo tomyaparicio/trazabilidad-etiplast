@@ -245,7 +245,7 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
       <DialogContent showCloseButton={false} className="flex max-h-[92dvh] w-[95vw] max-w-[1080px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1080px]">
 
         {/* ── Header hero + stepper ── */}
-        <div className="relative isolate shrink-0 overflow-hidden bg-hero px-5 pt-6 text-white sm:px-9">
+        <div className="relative isolate shrink-0 overflow-clip bg-hero px-5 pt-6 text-white sm:px-9">
           <MarcaAgua />
 
           <div className="relative flex items-start justify-between gap-4">

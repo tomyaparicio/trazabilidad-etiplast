@@ -30,7 +30,7 @@
 
 /* ── La cartera, en azul ── */
 .pc-hero {
-  grid-area: hero; position: relative; isolation: isolate; overflow: hidden; border-radius: 1.75rem;
+  grid-area: hero; position: relative; isolation: isolate; overflow: clip; border-radius: 1.75rem;
   padding: 1.25rem 1.625rem 1.5rem; color: #fff;
 }
 .pc-h-top { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; font-size: 1.125rem; }

@@ -152,7 +152,7 @@ export default function LoginPage() {
     <div className="grid min-h-dvh grid-cols-1 bg-background text-foreground lg:grid-cols-[1.05fr_1fr]">
       {/* Hero de marca a sangre (sin tarjeta): de borde a borde y de arriba a abajo.
           En celular queda como banda superior con wordmark + titular. */}
-      <section className="bg-hero relative isolate flex flex-col justify-between gap-10 overflow-hidden p-7 text-white sm:p-10 lg:p-14">
+      <section className="bg-hero relative isolate flex flex-col justify-between gap-10 overflow-clip p-7 text-white sm:p-10 lg:p-14">
         <MarcaAgua />
         <Wordmark onHero />
 

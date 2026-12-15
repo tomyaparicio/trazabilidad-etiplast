@@ -24,7 +24,7 @@
 
 /* ── El recorrido, en azul ── */
 .pp-flujo {
-  grid-area: flujo; position: relative; isolation: isolate; overflow: hidden; border-radius: 1.75rem;
+  grid-area: flujo; position: relative; isolation: isolate; overflow: clip; border-radius: 1.75rem;
   padding: 1.125rem 1.5rem 1.25rem; color: #fff;
 }
 .pp-f-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; font-weight: 700; font-size: 1.125rem; }

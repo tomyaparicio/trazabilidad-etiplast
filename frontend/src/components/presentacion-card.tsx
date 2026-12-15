@@ -82,7 +82,7 @@ export function PresentacionCard({
   return (
     <div className="grid grid-cols-1 gap-4 rounded-3xl bg-card p-3 shadow-card md:grid-cols-[15rem_1fr]">
       {/* Lead: identidad de la presentación (hero azul, como el resto del rediseño) */}
-      <div className="bg-hero relative isolate overflow-hidden rounded-[1.375rem] p-5 text-white">
+      <div className="bg-hero relative isolate overflow-clip rounded-[1.375rem] p-5 text-white">
         <MarcaAgua />
         <div className="font-mono text-sm font-bold tracking-[0.12em] text-white/70">{code}</div>
         {size ? (
