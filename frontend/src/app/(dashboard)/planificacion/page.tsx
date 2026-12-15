@@ -190,7 +190,7 @@ export default function PlanificacionPage() {
                     <span key={o.id}>
                       {i > 0 && (i === datos.sin_ubicar.length - 1 ? " y " : ", ")}
                       <Link
-                        href={`/ordenes?buscar=${o.numero}`}
+                        href={`/ordenes/${o.id}`}
                         className="ot-code whitespace-nowrap font-semibold text-lila hover:underline"
                       >
                         {o.numero}

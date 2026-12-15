@@ -20,7 +20,6 @@ import {
   AlertTriangle, RotateCcw, Droplet, Layers, Scissors, Check,
 } from "lucide-react"
 import { ClienteAvatar } from "../../facturas/_components/cliente-avatar"
-import { OrdenDetailDialog } from "./orden-detail-dialog"
 import { EscanearOrdenButton } from "./escanear-orden-button"
 import type { OrderPrefill } from "@/lib/voice/types"
 
@@ -86,7 +85,6 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
   const [loading, setLoading] = useState(true)
 
   const router = useRouter()
-  const [detailOrden, setDetailOrden] = useState<OrdenTrabajo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<OrdenTrabajo | null>(null)
   // Dónde está cada orden, del tablero de planta. Se pide una sola vez para
@@ -158,7 +156,9 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       if (pedida && s.toLowerCase() === pedida) {
         abrirRef.current = ""
         const exacta = res.data.find((o) => o.numero.toLowerCase() === pedida)
-        if (exacta) setDetailOrden(exacta)
+        // La ficha es una página: se reemplaza la dirección (el «atrás» del
+        // navegador vuelve a donde estaba el link, no a esta búsqueda).
+        if (exacta) router.replace(`/ordenes/${exacta.id}`)
       }
     } catch (err) {
       if (pedido !== ultimoPedido.current) return
@@ -167,7 +167,7 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
     } finally {
       if (pedido === ultimoPedido.current) setLoading(false)
     }
-  }, [])
+  }, [router])
 
   // Un solo pedido al abrir la página, y otro cada vez que cambia lo que se
   // busca o el estado elegido (antes se pedía dos veces al abrir: una al
@@ -395,7 +395,7 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
           data={ordenes}
           loading={loading}
           keyExtractor={(o) => o.id}
-          onRowClick={setDetailOrden}
+          onRowClick={(o) => router.push(`/ordenes/${o.id}`)}
           emptyIcon={<ClipboardList className="size-8 text-muted-foreground" strokeWidth={1.5} />}
           emptyTitle="No hay órdenes"
           emptyDescription="Creá la primera orden de trabajo"
@@ -407,21 +407,6 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       )}
 
       {/* ── Dialogs ── */}
-      {detailOrden && (
-        <OrdenDetailDialog
-          orden={detailOrden}
-          open={!!detailOrden}
-          onOpenChange={(o) => { if (!o) setDetailOrden(null) }}
-          onEdit={() => { handleEdit(detailOrden); setDetailOrden(null) }}
-          onCambio={() => {
-            // Se recarga el listado Y se cierra el detalle: la orden que está
-            // en `detailOrden` es una copia vieja, y dejarla abierta mostraría
-            // el estado anterior al cambio.
-            setDetailOrden(null)
-            void fetchOrdenes(page, busqueda, estadoFilter)
-          }}
-        />
-      )}
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}

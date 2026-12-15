@@ -52,7 +52,7 @@ const ESTADO_LABEL: Record<string, string> = {
 }
 
 const plural = (n: number, uno: string, varios: string) => `${nf.format(n)} ${n === 1 ? uno : varios}`
-const buscar = (numero: string) => `/ordenes?buscar=${encodeURIComponent(numero)}`
+const ficha = (id: number) => `/ordenes/${id}`
 const msDe = (iso: string | null) => {
   const t = iso ? new Date(iso).getTime() : NaN
   return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
@@ -202,7 +202,7 @@ function Impresora({ maquina }: { maquina: MaquinaTablero }) {
   const quien = nombreCorto(o.operario)
   const c = desdeHaceCorto(o.desde)
   return (
-    <Link href={buscar(o.numero)} className="pp-tile" aria-label={`${maquina.nombre}: imprimiendo ${o.numero}`}>
+    <Link href={ficha(o.id)} className="pp-tile" aria-label={`${maquina.nombre}: imprimiendo ${o.numero}`}>
       {cabeza(<span className="pp-chip ok">Imprimiendo</span>)}
       <div className="pp-t-cuerpo">
         <span className="pp-ot">{o.numero}</span>
@@ -260,7 +260,7 @@ function Etapa({ clave, nombre, ordenes, aviso }: {
         {visibles.map((o, i) => {
           const c = desdeHaceCorto(o.desde)
           return (
-            <Link key={o.id} href={buscar(o.numero)} className="pp-et">
+            <Link key={o.id} href={ficha(o.id)} className="pp-et">
               <span className="pp-av" aria-hidden>{o.operario ? iniciales(o.operario) : "—"}</span>
               <span className="pp-ot">{o.numero}</span>
               <b>{o.cliente ?? "Sin cliente"}</b>
@@ -301,7 +301,7 @@ function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
       ) : (
         <div className="pp-lista">
           {trabadas.map(({ orden, paso }) => (
-            <Link key={`t-${orden.id}`} href={buscar(orden.numero)} className="pp-fila">
+            <Link key={`t-${orden.id}`} href={ficha(orden.id)} className="pp-fila">
               <span className="pp-f-i warn"><ArrowLeftRight strokeWidth={2.2} aria-hidden /></span>
               <div>
                 <b><span className="pp-ot">{orden.numero}</span> · {orden.cliente ?? "Sin cliente"}</b>
@@ -311,7 +311,7 @@ function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
             </Link>
           ))}
           {sinUbicar.map((o) => (
-            <Link key={`s-${o.id}`} href={buscar(o.numero)} className="pp-fila">
+            <Link key={`s-${o.id}`} href={ficha(o.id)} className="pp-fila">
               <span className="pp-f-i bad"><ScanLine strokeWidth={2.2} aria-hidden /></span>
               <div>
                 <b><span className="pp-ot">{o.numero}</span> · {o.cliente ?? "Sin cliente"}</b>
@@ -348,7 +348,7 @@ function PorArrancar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
       ) : (
         <div className="pp-lista tope">
           {lista.map((o) => (
-            <Link key={o.id} href={buscar(o.numero)} className="pp-fila">
+            <Link key={o.id} href={ficha(o.id)} className="pp-fila">
               <span className="pp-f-i"><ClipboardList strokeWidth={2.2} aria-hidden /></span>
               <div>
                 <b><span className="pp-ot">{o.numero}</span> · {o.cliente ?? "Sin cliente"}</b>
@@ -440,7 +440,7 @@ function Ultimas({ stats }: { stats: DashboardStats | null }) {
         {orders.length === 0 ? (
           <p>No hay órdenes registradas.</p>
         ) : orders.map((o) => (
-          <Link key={o.id} href={buscar(o.numero)}>
+          <Link key={o.id} href={ficha(o.id)}>
             <span className="pp-ot">{o.numero}</span>
             <span>{o.cliente_nombre || "Sin cliente"}</span>
             <span className={cn("pp-chip", ESTADO_CHIP[o.estado] ?? "neu")}>{ESTADO_LABEL[o.estado] ?? o.estado}</span>

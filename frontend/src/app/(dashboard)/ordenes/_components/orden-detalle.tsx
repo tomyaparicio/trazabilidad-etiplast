@@ -8,9 +8,7 @@ import {
   PASOS_DE_PLANTA, PASOS_ORDENADOS, TITULO_PASO,
   type ClavePaso, type EstadoOrden, type OrdenTrabajo, type QcRegistro, type ResultadoQc,
 } from "@/lib/api/types"
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog"
+import { PageContainer } from "@/components/ui/page-container"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -254,7 +252,7 @@ const QC_ETAPA_LABEL: Record<string, string> = {
   troquelado: "Troquelado",
 }
 
-function QcControlesSection({ ordenId, open }: { ordenId: number; open: boolean }) {
+function QcControlesSection({ ordenId }: { ordenId: number }) {
   const [registros, setRegistros] = useState<QcRegistroExt[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -275,8 +273,8 @@ function QcControlesSection({ ordenId, open }: { ordenId: number; open: boolean 
   }, [ordenId])
 
   useEffect(() => {
-    if (open) fetchRegistros()
-  }, [open, fetchRegistros])
+    fetchRegistros()
+  }, [fetchRegistros])
 
   const fmtFechaHora = (d?: string | null) =>
     d ? new Date(d).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"
@@ -384,18 +382,23 @@ function QcControlesSection({ ordenId, open }: { ordenId: number; open: boolean 
 
 interface Props {
   orden: OrdenTrabajo
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  /** Vuelve al listado de órdenes. */
+  onBack: () => void
   onEdit: () => void
   /**
    * La orden cambió desde el panel de plazo (se verificó, se desverificó o se
-   * marcó para rehacer). El listado tiene que recargarse: si no, el estado que
-   * se ve en la tabla queda viejo y el botón vuelve a ofrecer lo que ya se hizo.
+   * marcó para rehacer). La página la vuelve a pedir: si no, el estado que se
+   * ve queda viejo y el botón vuelve a ofrecer lo que ya se hizo.
    */
   onCambio?: () => void
 }
 
-export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio }: Props) {
+/**
+ * Detalle de una orden de trabajo, como página completa (`/ordenes/[id]`).
+ * Antes era un diálogo encima del listado; ahora tiene su propia dirección,
+ * se puede abrir en otra pestaña y el «atrás» del navegador vuelve a la lista.
+ */
+export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
   const coloresActivos = orden.impresion_colores?.filter(Boolean) ?? []
 
   const fmtFecha = (d?: string | null) =>
@@ -409,7 +412,6 @@ export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio 
   } | null>(null)
 
   useEffect(() => {
-    if (!open) return
     let vivo = true
     api.produccion.tablero()
       .then((t) => {
@@ -430,29 +432,27 @@ export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio 
       })
       .catch(() => { /* sin tablero: el recorrido se deduce de la orden */ })
     return () => { vivo = false }
-  }, [open, orden.id])
+  }, [orden.id])
 
     const hayImpresion = !!(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0)
   const hayTroquelado = !!(orden.troquelado_cierre != null || orden.troquelado_ancho != null || orden.troquelado_alto != null || orden.troquelado_envase || orden.troquelado_maquina || orden.operador_troquelado || orden.troquelado_observaciones)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[81.25rem] gap-0 overflow-y-auto bg-background p-0 sm:max-w-[81.25rem]">
-
+    <PageContainer>
         {/* Cabecera de la página: volver, número + estado, acciones */}
-        <DialogHeader className="gap-1 px-4 pb-3 pt-4 pr-16 sm:px-8 sm:pt-5">
+        <header className="flex flex-col gap-1">
           <button
             type="button"
-            onClick={() => onOpenChange(false)}
+            onClick={onBack}
             className="-ml-2 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-2 text-base font-semibold text-foreground-2 transition-colors hover:text-foreground"
           >
             <ChevronLeft className="size-[1.125rem]" /> Órdenes de trabajo
           </button>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="font-mono text-[1.75rem] leading-none tracking-[0.02em] text-foreground md:text-[2.5rem]">
+              <h1 className="font-mono text-[1.75rem] font-normal leading-none tracking-[0.02em] text-foreground md:text-[2.5rem]">
                 {orden.numero}
-              </span>
+              </h1>
               {estadoBadge(orden.estado)}
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -468,10 +468,9 @@ export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio 
               </Button>
             </div>
           </div>
-          <DialogTitle className="sr-only">Detalle de {orden.numero}</DialogTitle>
-        </DialogHeader>
+        </header>
 
-        <div className="grid items-start gap-5 px-4 pb-6 pt-2 sm:px-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
 
           {/* ── Columna principal ── */}
           <div className="flex min-w-0 flex-col gap-5">
@@ -556,7 +555,7 @@ export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio 
             </div>
 
             {/* Control de calidad — registros QC */}
-            <QcControlesSection ordenId={orden.id} open={open} />
+            <QcControlesSection ordenId={orden.id} />
           </div>
 
           {/* ── Columna lateral ── */}
@@ -606,7 +605,6 @@ export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio 
             </p>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+    </PageContainer>
   )
 }

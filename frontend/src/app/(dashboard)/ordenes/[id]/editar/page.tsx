@@ -32,7 +32,8 @@ export default function EditarOrdenPage() {
 
   useEffect(() => { fetchOrden() }, [fetchOrden])
 
-  const volver = () => router.push("/ordenes")
+  // Editar se abre desde la ficha de la orden: al guardar o cancelar se vuelve a ella.
+  const volver = () => router.push(`/ordenes/${id}`)
 
   if (loading) {
     return (

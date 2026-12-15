@@ -126,7 +126,7 @@ export function TablaRecorrido({ filas, nota }: { filas: FilaRecorrido[]; nota?:
                       f.trabada ? "border-l-warn" : "border-l-transparent"
                     }`}
                   >
-                    <Link href={`/ordenes?buscar=${f.numero}`} className="group block min-w-0">
+                    <Link href={`/ordenes/${f.id}`} className="group block min-w-0">
                       {/* Sin cortar: «OT-0003» partido en «OT-» y «0003» es el
                           identificador de la fila roto al medio. */}
                       <span className="ot-code block leading-tight group-hover:underline">{f.numero}</span>
@@ -281,7 +281,7 @@ function FilaChica({ fila }: { fila: FilaRecorrido }) {
         fila.trabada ? "border-l-4 border-l-warn" : ""
       }`}
     >
-      <Link href={`/ordenes?buscar=${fila.numero}`} className="block px-5 py-5">
+      <Link href={`/ordenes/${fila.id}`} className="block px-5 py-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="ot-code block font-mono font-semibold leading-tight text-lila">
