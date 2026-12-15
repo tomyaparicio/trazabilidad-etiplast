@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { MarcaAgua } from "@/components/marca-agua"
+import { usePermisos } from "@/components/permisos-provider"
+import { VolverPasoDialog, destinosVolver } from "@/components/volver-paso-dialog"
 import { api } from "@/lib/api"
 import { desdeHace, fechaCorta } from "@/lib/fechas"
 import {
@@ -13,7 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Check, ChevronDown, ChevronLeft, ClipboardCheck, ClipboardList, Clock, Droplet, FileText, Layers,
-  Loader2, Pencil, Plus, Receipt, RotateCcw, Scissors, Users, X, type LucideIcon,
+  Loader2, Pencil, Plus, Receipt, RotateCcw, Scissors, Undo2, Users, X, type LucideIcon,
 } from "lucide-react"
 import { QcRegistroDialog } from "./qc-registro-dialog"
 import { OrdenPlazoPanel } from "./orden-plazo-panel"
@@ -137,9 +139,11 @@ function recorrido(orden: OrdenTrabajo, claveActual: ClavePaso | null): { hechos
   return { hechos: sig, ahora: Math.min(sig, 3) }
 }
 
-function Hero({ orden, ubicacion }: {
+function Hero({ orden, ubicacion, onVolver }: {
   orden: OrdenTrabajo
   ubicacion: { clave: ClavePaso; lugar: string; desde: string | null; operario: string | null; enMaquina: boolean } | null
+  /** Abre «Volver a un paso anterior». Sin esto (no hay nada que deshacer o no tiene permiso) no se ofrece. */
+  onVolver?: () => void
 }) {
   const { hechos, ahora } = recorrido(orden, ubicacion?.clave ?? null)
   const estadoDe = (i: number): EstadoPaso => (i < hechos ? "hecho" : i === ahora ? "ahora" : "falta")
@@ -224,6 +228,17 @@ function Hero({ orden, ubicacion }: {
           )
         })}
       </ol>
+
+      {/* Marcha atrás de los escaneos: para cuando alguien tocó un paso de más. */}
+      {onVolver && (
+        <button
+          type="button"
+          onClick={onVolver}
+          className="mt-3 inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-white/15 px-4 text-base font-semibold text-white transition-colors hover:bg-white/25"
+        >
+          <Undo2 className="size-[1.125rem]" strokeWidth={2.2} /> Volver a un paso anterior
+        </button>
+      )}
     </section>
   )
 }
@@ -399,6 +414,11 @@ interface Props {
  * se puede abrir en otra pestaña y el «atrás» del navegador vuelve a la lista.
  */
 export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
+  const { can } = usePermisos()
+  const [volviendo, setVolviendo] = useState(false)
+  // Lo mismo que exige el escaneo: quien puede marcar un paso puede deshacerlo.
+  const puedeVolver = can("ordenes:editar") && destinosVolver(orden).length > 0
+
   const coloresActivos = orden.impresion_colores?.filter(Boolean) ?? []
 
   const fmtFecha = (d?: string | null) =>
@@ -432,7 +452,9 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
       })
       .catch(() => { /* sin tablero: el recorrido se deduce de la orden */ })
     return () => { vivo = false }
-  }, [orden.id])
+    // `orden` y no sólo `orden.id`: cuando la página la recarga (por ejemplo
+    // después de volver a un paso) el tablero también cambió.
+  }, [orden])
 
     const hayImpresion = !!(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0)
   const hayTroquelado = !!(orden.troquelado_cierre != null || orden.troquelado_ancho != null || orden.troquelado_alto != null || orden.troquelado_envase || orden.troquelado_maquina || orden.operador_troquelado || orden.troquelado_observaciones)
@@ -474,7 +496,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
 
           {/* ── Columna principal ── */}
           <div className="flex min-w-0 flex-col gap-5">
-            <Hero orden={orden} ubicacion={ubicacion} />
+            <Hero orden={orden} ubicacion={ubicacion} onVolver={puedeVolver ? () => setVolviendo(true) : undefined} />
 
             <div className="grid gap-5 md:grid-cols-2">
               {/* Extrusión */}
@@ -605,6 +627,13 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
             </p>
           </div>
         </div>
+
+        <VolverPasoDialog
+          orden={orden}
+          open={volviendo}
+          onOpenChange={setVolviendo}
+          onHecho={() => onCambio?.()}
+        />
     </PageContainer>
   )
 }

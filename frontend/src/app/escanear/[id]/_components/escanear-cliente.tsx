@@ -24,13 +24,14 @@
  */
 import { api } from "@/lib/api/client"
 import { MarcaAgua } from "@/components/marca-agua"
+import { VolverPasoDialog, destinosVolver } from "@/components/volver-paso-dialog"
 import {
   ETAPAS_CON_MAQUINA,
-  type EtapaEscaneable, type EtapaProduccion, type Maquina, type OrdenTrabajo,
+  type EtapaEscaneable, type EtapaProduccion, type Maquina, type OrdenTrabajo, type VolverEtapaResponse,
 } from "@/lib/api/types"
 import { fechaCorta } from "@/lib/fechas"
 import { refrescarTablero } from "@/lib/use-tablero"
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Loader2, PackageCheck, ScanLine, Wrench } from "lucide-react"
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Loader2, PackageCheck, ScanLine, Undo2, Wrench } from "lucide-react"
 import { LogoMark } from "@/components/logo-mark"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -128,6 +129,15 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
   // Sobre una orden YA CERRADA las etapas no se ofrecen solas: hay que pedirlas.
   // Ver el bloque «Orden cerrada» más abajo.
   const [reproceso, setReproceso] = useState(false)
+  // «Me equivoqué de paso»: el diálogo abierto, y el aviso de lo que se corrigió.
+  const [corrigiendo, setCorrigiendo] = useState(false)
+  const [corregido, setCorregido]     = useState<string | null>(null)
+
+  // La orden de nuevo, sin tapar la pantalla: después de escanear (para saber
+  // qué se puede deshacer en la pantalla de «listo») y después de corregir.
+  const recargar = useCallback(() => {
+    api.ordenes.get(ordenId).then(setOrden).catch(() => { /* queda la que había */ })
+  }, [ordenId])
 
   useEffect(() => {
     let vivo = true
@@ -160,6 +170,8 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
       // el store al día para cuando el operario vuelva al dashboard o a
       // `/planificacion`, que si no mostrarían la foto de antes del escaneo.
       refrescarTablero()
+      recargar()
+      setCorregido(null)
       setListo({
         maquina: r.maquina?.nombre ?? null,
         etapa: etiqueta(r.etapa),
@@ -174,7 +186,19 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
     } finally {
       setGuardando(false)
     }
-  }, [etapa, ordenId])
+  }, [etapa, ordenId, recargar])
+
+  /** Ya se volvió atrás en el servidor: de vuelta a la lista de pasos, con la orden nueva. */
+  const alVolver = useCallback((r: VolverEtapaResponse) => {
+    setListo(null)
+    setEtapa(null)
+    setReproceso(false)
+    setError(null)
+    setCorregido(r.etapa_actual
+      ? `Listo: la orden volvió a ${etiqueta(r.etapa_actual)}.`
+      : "Listo: la orden quedó sin arrancar.")
+    recargar()
+  }, [recargar])
 
   /**
    * Volver al listado de pasos.
@@ -226,6 +250,23 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
     )
   }
 
+  // Para el que tocó un paso de más. Se ofrece en la pantalla de «listo» (que
+  // es donde se da cuenta) y debajo de la lista de pasos.
+  const puedeVolver = destinosVolver(orden).length > 0
+  const botonVolver = puedeVolver && (
+    <button
+      type="button"
+      onClick={() => setCorrigiendo(true)}
+      className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[1.25rem] px-4 text-[1.125rem] font-semibold text-foreground-2 ring-[1.5px] ring-inset ring-border transition active:scale-[0.98]"
+    >
+      <Undo2 className="size-[1.375rem] shrink-0" strokeWidth={2.2} />
+      Me equivoqué de paso: volver atrás
+    </button>
+  )
+  const dialogoVolver = (
+    <VolverPasoDialog orden={orden} open={corrigiendo} onOpenChange={setCorrigiendo} onHecho={alVolver} />
+  )
+
   if (listo) {
     return (
       <Marco orden={orden}>
@@ -274,6 +315,9 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
             </p>
           </div>
         )}
+
+        {botonVolver}
+        {dialogoVolver}
       </Marco>
     )
   }
@@ -328,8 +372,15 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
 
   return (
     <Marco orden={orden}>
+      {dialogoVolver}
       {!etapa ? (
         <>
+          {corregido && (
+            <p role="status" className="flex items-center gap-3 rounded-[1.5rem] bg-ok-soft px-5 py-4 text-[1.125rem] font-bold text-foreground">
+              <Check className="size-6 shrink-0 text-ok" strokeWidth={2.6} />
+              {corregido}
+            </p>
+          )}
           {cerrada ? (
             /* ── Orden YA CERRADA ────────────────────────────────────────
                No se bloquea del todo —un reproceso REAL existe: un pedido
@@ -442,6 +493,8 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
               )}
             </>
           )}
+
+          {botonVolver}
         </>
       ) : etapa === CIERRE ? (
         /* ── Confirmación del cierre ──────────────────────────────────────

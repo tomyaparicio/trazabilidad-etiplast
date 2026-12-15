@@ -19,7 +19,7 @@ import type {
   ReporteResumen, ReporteProduccion, ReporteTiempos, ReporteOrdenesSeries,
   ReporteClientesTop, ReporteStockResumen, Trazabilidad,
   ReporteEstimaciones, ReporteEsperas, EsperaAgrupacion, RehacerResponse,
-  EscaneoEtapaRequest, EscaneoEtapaResponse, TableroProduccion, VersionProduccion,
+  EscaneoEtapaRequest, EscaneoEtapaResponse, VolverEtapaRequest, VolverEtapaResponse, TableroProduccion, VersionProduccion,
 } from "./types"
 import type { RazonSocialSimilar } from "@/types/database"
 
@@ -313,6 +313,13 @@ export const api = {
      */
     escanearEtapa: (id: number, data: EscaneoEtapaRequest) =>
       post<EscaneoEtapaResponse>(`/api/ordenes/${id}/etapa`, data),
+    /**
+     * Marcha atrás de los escaneos, para cuando el operario tocó un paso de
+     * más: la orden vuelve a una etapa que ya pasó y se borra todo lo cargado
+     * después (pases, fechas, operarios y, si estaba cerrada, el cierre).
+     */
+    volverEtapa: (id: number, data: VolverEtapaRequest) =>
+      post<VolverEtapaResponse>(`/api/ordenes/${id}/volver-etapa`, data),
     /**
      * El responsable deja constancia de que revisó las etapas cargadas (RF-11).
      * Sin esto el cierre se rechaza con 409, salvo que la orden no tenga

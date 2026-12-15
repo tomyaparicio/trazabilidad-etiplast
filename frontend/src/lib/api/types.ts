@@ -919,6 +919,32 @@ export interface VersionProduccion {
   v: string
 }
 
+/**
+ * A dónde se puede volver con «Volver a un paso anterior»: una de las tres
+ * etapas de planta que la orden YA pasó, o `sin_arrancar` (como si nunca
+ * hubiera entrado a la planta). `finalizado` no es destino: volver a una etapa
+ * ES deshacer el cierre.
+ */
+export type DestinoVolver = EtapaProduccion | "sin_arrancar"
+
+export interface VolverEtapaRequest {
+  etapa: DestinoVolver
+  /** Qué pasó (opcional): queda en la auditoría. */
+  motivo?: string | null
+}
+
+export interface VolverEtapaResponse {
+  orden_id: number
+  numero: string
+  estado_orden: string
+  /** Dónde quedó la orden; null si volvió a «sin arrancar». */
+  etapa_actual: EtapaProduccion | null
+  /** Los pasos que se borraron, en orden de planta. */
+  deshechas: EtapaEscaneable[]
+  /** true si la orden estaba verificada y se le sacó la verificación. */
+  desverificada: boolean
+}
+
 export interface EscaneoEtapaRequest {
   /** Las tres etapas o `finalizado`, que cierra la orden y la saca de la planta */
   etapa: EtapaEscaneable
