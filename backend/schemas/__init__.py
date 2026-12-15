@@ -8,6 +8,7 @@ from .base import _Schema
 
 from .clientes import ClienteUpdateSchema, ClienteCreateSchema, RazonSocialUpdateSchema, RazonSocialCreateSchema
 from .produccion import (
+    VolverEtapaSchema,
     OrdenBobinaSchema, OrdenUpdateSchema, OrdenCreateSchema, EscaneoEtapaSchema,
     RehacerOrdenSchema,
 )
@@ -25,6 +26,7 @@ __all__ = [
     "OrdenUpdateSchema",
     "OrdenCreateSchema",
     "EscaneoEtapaSchema",
+    "VolverEtapaSchema",
     "RehacerOrdenSchema",
     "PresupuestoItemSchema",
     "PresupuestoCreateSchema",

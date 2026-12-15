@@ -100,3 +100,18 @@ class RehacerOrdenSchema(_Schema):
     cliente— es para lo que sirve dejarlos asentados.
     """
     motivo: str = Field(..., min_length=1, max_length=1000)
+
+
+class VolverEtapaSchema(_Schema):
+    """A qué paso vuelve la orden cuando el operario escaneó de más.
+
+    `etapa` es el paso donde la orden QUEDA: extrusion, impresion, troquelado o
+    `sin_arrancar` (deshacer todo). Texto libre y no un `Literal` a propósito:
+    el router la valida y contesta un 400 en castellano, igual que el escaneo;
+    un `Literal` devolvería el 422 genérico de Pydantic.
+    """
+    etapa:  str = Field(..., max_length=20)
+    # Opcional: el que se equivocó no siempre sabe explicar por qué, y trabarle
+    # la corrección por un texto sería peor que no tenerlo. Si viene, queda en
+    # la auditoría.
+    motivo: Optional[str] = Field(None, max_length=1000)

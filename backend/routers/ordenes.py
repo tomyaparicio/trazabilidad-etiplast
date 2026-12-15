@@ -20,6 +20,7 @@ from models import (
     OrdenExtrusionBobina, OrdenTrabajo, PlanProduccion, User,
 )
 from schemas import (
+    VolverEtapaSchema,
     EscaneoEtapaSchema, OrdenCreateSchema, OrdenUpdateSchema,
     RehacerOrdenSchema,
 )
@@ -794,6 +795,260 @@ def desverificar_orden(
     db.commit()
     db.refresh(orden)
     return orden.to_dict()
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# POST /api/ordenes/{orden_id}/volver-etapa  — deshacer escaneos de más
+# ──────────────────────────────────────────────────────────────────────────────
+
+# El recorrido es el MISMO que escanea el QR y en el mismo orden, con el cierre
+# al final: volver a X deshace todo lo que en esa tupla viene después de X. Se
+# deriva de ahí y no se escribe de nuevo para que no pueda desalinearse con el
+# escaneo si algún día se agrega una etapa.
+_RECORRIDO = ETAPAS_ESCANEABLES
+_ETAPAS_DE_PLANTA = tuple(e for e in _RECORRIDO if e != ETAPA_CIERRE)
+
+# El destino que no es una etapa: deshacer TODO y dejar la orden como recién
+# emitida. Tiene nombre propio y no es «sin etapa» a propósito: un body vacío
+# tiene que ser un error, no «borrá todo lo que hizo la planta».
+VOLVER_SIN_ARRANCAR = "sin_arrancar"
+_DESTINOS_VOLVER = (VOLVER_SIN_ARRANCAR, *_ETAPAS_DE_PLANTA)
+
+# Para los mensajes: el que los lee es el operario, en la tablet.
+_NOMBRE_PASO = {
+    "extrusion":  "extrusión",
+    "impresion":  "impresión",
+    "troquelado": "troquelado",
+    ETAPA_CIERRE: "el cierre",
+}
+
+
+def _nombre_paso(etapa: str) -> str:
+    return _NOMBRE_PASO.get(etapa, etapa)
+
+
+def _etapa_hecha(orden: OrdenTrabajo, etapa: str, con_pase: set) -> bool:
+    """Si la orden pasó por `etapa`: para saber a dónde se puede volver y qué
+    hay para deshacer.
+
+    Pase O fecha, y no sólo el pase: las órdenes de antes del escaneo tienen la
+    etapa cargada a mano en la ficha y ningún pase. Mirando sólo los pases, a
+    esas no se las podría corregir nunca.
+
+    El cierre tiene su propia marca (`fecha_cierre`, no hay `fecha_finalizado`)
+    y además cuenta el estado: la oficina puede cerrar una orden editándola, sin
+    escaneo y sin `fecha_cierre`, y esa orden igual está cerrada.
+    """
+    if etapa in con_pase:
+        return True
+    if etapa == ETAPA_CIERRE:
+        return orden.fecha_cierre is not None or orden.estado == "completada"
+    return getattr(orden, f"fecha_{etapa}", None) is not None
+
+
+@router.post("/ordenes/{orden_id}/volver-etapa",
+             summary="Volver la orden a un paso anterior (deshacer escaneos de más)")
+def volver_etapa(
+    orden_id: int,
+    payload: VolverEtapaSchema,
+    user: dict = Depends(require_permiso("ordenes:editar")),
+    db: Session = Depends(get_db),
+):
+    """
+    El operario escaneó un paso de más (o varios, o cerró antes de tiempo) y la
+    orden quedó donde no está. Esto la deja PARADA en `etapa` otra vez:
+
+      - lo que viene después en el recorrido se deshace: sus pases se borran y
+        la ficha pierde la fecha y el operario de esas etapas;
+      - el último pase de `etapa` se reabre, así la orden vuelve a ocupar su
+        lugar en el tablero;
+      - con `sin_arrancar` se deshace todo y la orden vuelve a `pendiente`.
+
+    Los pases se BORRAN y no se marcan como anulados, y es a propósito: todo lo
+    que lee `plan_produccion` —el tablero, el reporte de esperas, la versión del
+    tablero— da por hecho que un pase es un paso que ocurrió. Un estado nuevo
+    habría que filtrarlo en cada una de esas consultas, y la que se olvide
+    vuelve a mostrar justo el error que se quiso corregir. Lo borrado no se
+    pierde: los pases enteros quedan en la auditoría.
+
+    Mismo permiso que escanear: el que se equivocó es el que lo corrige, en la
+    misma pantalla y en el momento.
+    """
+    destino = (payload.etapa or "").strip().lower()
+    if destino not in _DESTINOS_VOLVER:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Etapa inválida: {payload.etapa}. Se puede volver a {', '.join(_DESTINOS_VOLVER)}",
+        )
+    al_principio = destino == VOLVER_SIN_ARRANCAR
+
+    orden = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+    if not orden:
+        raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
+    if orden.estado == "cancelada":
+        raise HTTPException(status_code=409, detail="La orden está cancelada: no se puede volver atrás")
+
+    # Por `id` y no por fecha: dos escaneos del mismo día empatan en
+    # `fecha_inicio` (es DATE), y «el último pase» tiene que ser uno solo.
+    pases = (
+        db.query(PlanProduccion)
+        .filter(PlanProduccion.orden_trabajo_id == orden.id)
+        .order_by(PlanProduccion.id)
+        .all()
+    )
+    con_pase = {p.etapa for p in pases}
+    hechas = [e for e in _RECORRIDO if _etapa_hecha(orden, e, con_pase)]
+
+    if al_principio:
+        posteriores = _RECORRIDO
+    else:
+        # No se vuelve a un paso que nunca ocurrió: la orden quedaría «en
+        # impresión» sin que nadie la haya impreso, que es el mismo error que
+        # esto viene a corregir, al revés.
+        if destino not in hechas:
+            raise HTTPException(
+                status_code=409,
+                detail=f"No se puede volver a {_nombre_paso(destino)}: la orden nunca pasó por esa etapa.",
+            )
+        posteriores = _RECORRIDO[_RECORRIDO.index(destino) + 1:]
+
+    deshechas = [e for e in posteriores if e in hechas]
+    if not deshechas:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "La orden todavía no arrancó: no hay nada que deshacer."
+                if al_principio else
+                f"La orden ya está en {_nombre_paso(destino)}: "
+                "no hay ningún paso posterior que deshacer."
+            ),
+        )
+
+    # El pase que se reabre es el ÚLTIMO de la etapa: si impresión se escaneó
+    # dos veces porque cambió de máquina, la orden estaba en la segunda. Puede
+    # no haber ninguno (etapa cargada a mano): entonces la orden queda en esa
+    # etapa sólo por la ficha, igual que antes de escanear.
+    reabrir = None if al_principio else next(
+        (p for p in reversed(pases) if p.etapa == destino), None,
+    )
+
+    # Si en el medio la máquina la tomó OTRA orden, no se la saca en silencio:
+    # el escaneo libera la máquina porque el operario está parado delante de la
+    # orden que entra, pero acá nadie está mirando a la otra, y quedaría fuera
+    # del tablero sin que nadie lo sepa. Que lo decida el que está en la planta.
+    #
+    # «Ocupada» con el mismo criterio que el tablero: un pase abierto de una
+    # orden que sigue `en_proceso`. Un pase colgado de una orden ya cerrada o
+    # cancelada no ocupa nada (el tablero tampoco la muestra ahí).
+    if reabrir is not None and reabrir.maquina_id is not None:
+        ocupante = (
+            db.query(OrdenTrabajo.numero, Maquina.nombre)
+            .select_from(PlanProduccion)
+            .join(OrdenTrabajo, OrdenTrabajo.id == PlanProduccion.orden_trabajo_id)
+            .join(Maquina, Maquina.id == PlanProduccion.maquina_id)
+            .filter(
+                PlanProduccion.maquina_id == reabrir.maquina_id,
+                PlanProduccion.estado == "en_curso",
+                PlanProduccion.orden_trabajo_id != orden.id,
+                OrdenTrabajo.estado == "en_proceso",
+            )
+            .order_by(PlanProduccion.id.desc())
+            .first()
+        )
+        if ocupante:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"No se puede volver a {_nombre_paso(destino)}: la máquina "
+                    f"«{ocupante.nombre}» ya está con la orden {ocupante.numero}. "
+                    "Primero hay que sacar esa orden de la máquina."
+                ),
+            )
+
+    hoy = date.today()
+    estado_antes = orden.estado
+    desverificada = orden.verificado_en is not None or orden.verificado_por is not None
+
+    # — Lo que viene después de X: se borra, y queda entero en la auditoría —
+    borrados = [p for p in pases if p.etapa in posteriores]
+    pases_borrados = [p.to_dict() for p in borrados]
+    for p in borrados:
+        db.delete(p)
+
+    # La ficha deja de decir que esas etapas pasaron. `*_maquina` NO se toca:
+    # puede haberla cargado la oficina (el paso 0 ya elige la impresora) y no es
+    # un dato del escaneo, así que deshacer el escaneo no tiene por qué borrarla.
+    for e in posteriores:
+        if e == ETAPA_CIERRE:
+            orden.fecha_cierre = None
+            orden.operador_cierre = None
+        else:
+            setattr(orden, f"fecha_{e}", None)
+            setattr(orden, f"operador_{e}", None)
+
+    # — X vuelve a ser donde está la orden —
+    # Un pase abierto significa «la orden ESTÁ ahí ahora» (ver ESTADOS_PASE), y
+    # una orden está en un solo lugar. Si quedó otro abierto (un dato viejo, un
+    # escaneo fuera de orden), se cierra como lo cierra el escaneo; si no, el
+    # tablero la mostraría en dos columnas a la vez.
+    ids_borrados = {p.id for p in borrados}
+    for p in pases:
+        if p.id in ids_borrados or p is reabrir:
+            continue
+        if p.estado == "en_curso":
+            p.estado = "terminada"
+            p.fecha_fin = hoy
+    if reabrir is not None:
+        reabrir.estado = "en_curso"
+        reabrir.fecha_fin = None
+
+    # El estado sigue al recorrido. Volver a una etapa de planta es estar en
+    # producción —también si estaba `completada` (se deshizo el cierre) o si la
+    # oficina la había dejado en `borrador`/`pendiente` con etapas hechas—: sin
+    # esto el tablero la seguiría mostrando cerrada o en la cola de entrada, que
+    # es justo lo que no es. Volver al principio es no haber arrancado.
+    if al_principio:
+        orden.estado = "pendiente"
+    elif orden.estado in ("borrador", "pendiente", "completada"):
+        orden.estado = "en_proceso"
+
+    # RF-11: lo que el responsable verificó ya no es lo que hay. Mismas columnas
+    # que `desverificar_orden`; el cierre vuelve a pedir la verificación.
+    orden.verificado_por = None
+    orden.verificado_en = None
+
+    # El motivo va en `datos` y NO en la descripción: `audit_log.descripcion`
+    # es VARCHAR(300) y un motivo largo haría fallar el guardado entero, con la
+    # corrección incluida. El lote no se toca: es la identidad de trazabilidad
+    # del pedido y ya puede estar impreso en la ficha.
+    motivo = (payload.motivo or "").strip() or None
+    descripcion = (
+        "Volvió al principio (sin arrancar)" if al_principio
+        else f"Volvió a {_nombre_paso(destino)}"
+    ) + f" en {orden.numero}: deshizo " + ", ".join(_nombre_paso(e) for e in deshechas)
+    auditoria.registrar(
+        db, user, "volver_etapa", "orden_trabajo", orden.id, descripcion[:300],
+        datos={
+            "a": destino,
+            "deshechas": deshechas,
+            "pases_borrados": pases_borrados,
+            "pase_reabierto": reabrir.id if reabrir is not None else None,
+            "motivo": motivo,
+            "desverificada": desverificada,
+            "estado_antes": estado_antes,
+            "estado_despues": orden.estado,
+        },
+    )
+    db.commit()
+
+    return {
+        "orden_id":      orden.id,
+        "numero":        orden.numero,
+        "estado_orden":  orden.estado,
+        "etapa_actual":  None if al_principio else destino,
+        "deshechas":     deshechas,
+        "desverificada": desverificada,
+    }
 
 
 @router.post("/ordenes/{orden_id}/etapa", status_code=201,
