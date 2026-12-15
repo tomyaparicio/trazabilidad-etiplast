@@ -36,7 +36,7 @@ function emptyItem(): ItemForm {
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{label}</label>
+      <label className="text-[0.9375rem] font-semibold text-foreground-2">{label}</label>
       {children}
     </div>
   )
@@ -90,7 +90,7 @@ function ClienteSelector({ value, onSelect, initialName }: {
         aria-expanded={open}
         aria-haspopup="listbox"
         tabIndex={0}
-        className="flex items-center gap-2 border border-input rounded-lg px-3 h-9 cursor-pointer hover:border-foreground/40 transition-colors bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+        className="flex h-12 cursor-pointer items-center gap-2 rounded-2xl border border-border bg-subtle px-4 transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen((o) => !o) }
@@ -98,44 +98,44 @@ function ClienteSelector({ value, onSelect, initialName }: {
         }}
       >
         {value
-          ? <span className="flex-1 text-sm font-medium truncate">{displayName}</span>
-          : <span className="flex-1 text-sm text-muted-foreground">Seleccionar marca...</span>
+          ? <span className="flex-1 truncate text-base font-semibold">{displayName}</span>
+          : <span className="flex-1 text-base text-muted-foreground">Seleccionar marca...</span>
         }
-        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </div>
       {open && (
-        <div className="absolute z-50 mt-1 w-full bg-card border border-border rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl">
           <div className="p-2 border-b border-border">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 autoFocus type="text" value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar por marca o razón social..."
-                className="w-full pl-8 pr-3 py-1.5 text-sm bg-background border border-input rounded-md outline-none focus:ring-1 focus:ring-ring"
+                className="h-11 w-full rounded-xl border border-border bg-subtle pl-10 pr-3 text-base outline-none focus:border-ring focus:ring-2 focus:ring-ring/40"
               />
             </div>
           </div>
           <div className="max-h-52 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground text-xs">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Buscando...
+              <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> Buscando...
               </div>
             ) : results.length === 0 ? (
-              <div className="text-center py-4 text-xs text-muted-foreground">
+              <div className="py-4 text-center text-sm text-muted-foreground">
                 {query ? "Sin resultados" : "Escribí para buscar"}
               </div>
             ) : (
               results.map((c) => (
                 <button key={c.id} type="button"
                   onClick={() => { onSelect(c); setSelectedName(c.marca || c.razon_social || `#${c.id}`); setOpen(false); setQuery("") }}
-                  className={`w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-muted/60 transition-colors ${c.id === value ? "bg-primary/5" : ""}`}
+                  className={`flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-subtle ${c.id === value ? "bg-subtle" : ""}`}
                 >
-                  {c.id === value && <Check className="w-3 h-3 text-primary shrink-0" />}
+                  {c.id === value && <Check className="size-4 shrink-0 text-lila" />}
                   <div>
-                    <p className="text-sm font-medium">{c.marca || c.razon_social}</p>
+                    <p className="text-base font-semibold">{c.marca || c.razon_social}</p>
                     {c.razon_social && c.marca && (
-                      <p className="text-[10px] text-muted-foreground/60 mt-0.5">{c.razon_social}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{c.razon_social}</p>
                     )}
                   </div>
                 </button>
@@ -260,14 +260,14 @@ export function PresupuestoFormDialog({ presupuesto, onClose, onSaved }: Props) 
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !saving) onClose() }}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
-        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border sticky top-0 bg-background z-10">
-          <DialogTitle className="text-lg font-semibold">
+      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-5 pr-16 sm:px-6">
+          <DialogTitle className="font-display text-[1.625rem] font-bold">
             {editing ? `Editar ${presupuesto!.numero}` : "Nuevo presupuesto"}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="px-6 py-5 space-y-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
 
           {/* ── Cliente / Prospecto ── */}
           <div className="space-y-3">
@@ -280,12 +280,14 @@ export function PresupuestoFormDialog({ presupuesto, onClose, onSaved }: Props) 
                   key={opt.value}
                   type="button"
                   onClick={() => setTipoCliente(opt.value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                  aria-pressed={tipoCliente === opt.value}
+                  className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     tipoCliente === opt.value
-                      ? "bg-brand text-white border-brand dark:bg-[#6b7aff]/20 dark:text-[#6b7aff] dark:border-[#6b7aff]/40"
-                      : "bg-background text-muted-foreground border-border hover:border-foreground/30"
+                      ? "bg-nav-on text-nav-on-foreground"
+                      : "bg-subtle text-foreground-2 hover:text-foreground"
                   }`}
                 >
+                  {tipoCliente === opt.value && <span aria-hidden className="size-2 rounded-full bg-nav-dot" />}
                   {opt.label}
                 </button>
               ))}
@@ -304,28 +306,27 @@ export function PresupuestoFormDialog({ presupuesto, onClose, onSaved }: Props) 
                   value={prospectoNombre}
                   onChange={(e) => setProspectoNombre(e.target.value)}
                   placeholder="Cliente potencial aún no cargado…"
-                  className="h-9"
                 />
               </Field>
             )}
           </div>
 
           {/* ── Datos generales ── */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Field label="Fecha">
-              <Input type="date" value={fecha ?? ""} onChange={(e) => setFecha(e.target.value)} className="h-9" />
+              <Input type="date" value={fecha ?? ""} onChange={(e) => setFecha(e.target.value)} />
             </Field>
             <Field label="Validez (días)">
-              <Input type="number" min={1} value={validezDias} onChange={(e) => setValidezDias(e.target.value)} className="h-9" />
+              <Input type="number" min={1} value={validezDias} onChange={(e) => setValidezDias(e.target.value)} />
             </Field>
             <Field label="Moneda">
-              <Select value={moneda ?? "ARS"} onChange={(e) => setMoneda(e.target.value)} className="h-9">
+              <Select value={moneda ?? "ARS"} onChange={(e) => setMoneda(e.target.value)}>
                 <option value="ARS">ARS</option>
                 <option value="USD">USD</option>
               </Select>
             </Field>
             <Field label="Estado">
-              <Select value={estado} onChange={(e) => setEstado(e.target.value as EstadoPresupuesto)} className="h-9">
+              <Select value={estado} onChange={(e) => setEstado(e.target.value as EstadoPresupuesto)}>
                 {(Object.keys(ESTADO_PRESUPUESTO) as EstadoPresupuesto[])
                   .filter((e) => e !== "convertido")
                   .map((e) => (
@@ -337,119 +338,102 @@ export function PresupuestoFormDialog({ presupuesto, onClose, onSaved }: Props) 
 
           {/* ── Ítems ── */}
           <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-brand dark:text-blue-400 shrink-0">Ítems</h3>
-              <div className="flex-1 h-px bg-border" />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-display text-[1.3125rem] font-bold">Ítems</h3>
               <Button
-                type="button" size="sm" variant="outline"
+                type="button" variant="soft"
                 onClick={() => setItems((prev) => [...prev, emptyItem()])}
-                className="gap-1.5 text-xs h-7"
               >
-                <Plus className="w-3.5 h-3.5" /> Agregar ítem
+                <Plus /> Agregar ítem
               </Button>
             </div>
 
-            <div className="rounded-xl border border-border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 border-b border-border">
-                  <tr className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    <th className="text-left px-3 py-2">Descripción</th>
-                    <th className="text-left px-3 py-2 w-24">Cantidad</th>
-                    <th className="text-left px-3 py-2 w-20">Unidad</th>
-                    <th className="text-left px-3 py-2 w-32">P. unitario</th>
-                    <th className="text-right px-3 py-2 w-28">Subtotal</th>
-                    <th className="w-10" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {items.map((item, idx) => (
-                    <tr key={idx}>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          value={item.descripcion}
-                          onChange={(e) => setItem(idx, { descripcion: e.target.value })}
-                          placeholder="Descripción del ítem…"
-                          className="h-8 text-sm"
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          type="number" min={0} step="any"
-                          value={item.cantidad}
-                          onChange={(e) => setItem(idx, { cantidad: e.target.value })}
-                          className="h-8 text-sm tabular-nums"
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          value={item.unidad}
-                          onChange={(e) => setItem(idx, { unidad: e.target.value })}
-                          placeholder="un"
-                          className="h-8 text-sm"
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          type="number" min={0} step="any"
-                          value={item.precio_unitario}
-                          onChange={(e) => setItem(idx, { precio_unitario: e.target.value })}
-                          className="h-8 text-sm tabular-nums"
-                        />
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-medium tabular-nums whitespace-nowrap">
+            <div className="space-y-3">
+              {items.map((item, idx) => (
+                <div key={idx} className="grid grid-cols-2 gap-3 rounded-3xl bg-subtle p-4 sm:grid-cols-[1fr_1fr_1fr] sm:p-5">
+                  <Field label="Descripción" className="col-span-2 sm:col-span-3">
+                    <Input
+                      value={item.descripcion}
+                      onChange={(e) => setItem(idx, { descripcion: e.target.value })}
+                      placeholder="Descripción del ítem…"
+                      className="bg-card"
+                    />
+                  </Field>
+                  <Field label="Cantidad">
+                    <Input
+                      type="number" min={0} step="any" inputMode="decimal"
+                      value={item.cantidad}
+                      onChange={(e) => setItem(idx, { cantidad: e.target.value })}
+                      className="bg-card tabular-nums"
+                    />
+                  </Field>
+                  <Field label="Unidad">
+                    <Input
+                      value={item.unidad}
+                      onChange={(e) => setItem(idx, { unidad: e.target.value })}
+                      placeholder="un"
+                      className="bg-card"
+                    />
+                  </Field>
+                  <Field label="P. unitario" className="col-span-2 sm:col-span-1">
+                    <Input
+                      type="number" min={0} step="any" inputMode="decimal"
+                      value={item.precio_unitario}
+                      onChange={(e) => setItem(idx, { precio_unitario: e.target.value })}
+                      className="bg-card tabular-nums"
+                    />
+                  </Field>
+                  <div className="col-span-2 flex items-center justify-between gap-3 border-t border-border pt-3 sm:col-span-3">
+                    <p className="text-base text-foreground-2">
+                      Subtotal{" "}
+                      <span className="text-[1.0625rem] font-bold tabular-nums text-foreground">
                         {fmtMoneda.format(num(item.cantidad) * num(item.precio_unitario))}
-                      </td>
-                      <td className="px-2 py-1.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setItems((prev) => prev.length > 1 ? prev.filter((_, i) => i !== idx) : [emptyItem()])}
-                          className="text-muted-foreground hover:text-red-400 transition-colors"
-                          aria-label="Eliminar ítem"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </span>
+                    </p>
+                    <Button
+                      type="button" variant="ghost" size="icon"
+                      onClick={() => setItems((prev) => prev.length > 1 ? prev.filter((_, i) => i !== idx) : [emptyItem()])}
+                      aria-label="Eliminar ítem"
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
           {/* ── Totales ── */}
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid grid-cols-2 gap-4">
               <Field label="Descuento (%)">
-                <Input type="number" min={0} max={100} step="any" value={descuento} onChange={(e) => setDescuento(e.target.value)} className="h-9 tabular-nums" />
+                <Input type="number" min={0} max={100} step="any" inputMode="decimal" value={descuento} onChange={(e) => setDescuento(e.target.value)} className="tabular-nums" />
               </Field>
               <Field label="IVA (%)">
-                <Input type="number" min={0} step="any" value={iva} onChange={(e) => setIva(e.target.value)} className="h-9 tabular-nums" />
+                <Input type="number" min={0} step="any" inputMode="decimal" value={iva} onChange={(e) => setIva(e.target.value)} className="tabular-nums" />
               </Field>
             </div>
-            <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-1.5">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="font-medium tabular-nums">{fmtMoneda.format(totales.subtotal)}</span>
+            <div className="space-y-2.5 rounded-3xl bg-subtle p-5">
+              <div className="flex items-baseline justify-between gap-3 text-base">
+                <span className="text-foreground-2">Subtotal</span>
+                <span className="font-semibold tabular-nums">{fmtMoneda.format(totales.subtotal)}</span>
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Desc. {num(descuento)}% · IVA {num(iva)}%</span>
-                <span />
-              </div>
-              <div className="flex justify-between text-base border-t border-border pt-1.5">
-                <span className="font-semibold">Total</span>
-                <span className="font-bold tabular-nums text-gold">{fmtMoneda.format(totales.total)}</span>
+              <div className="text-base text-foreground-2">Desc. {num(descuento)}% · IVA {num(iva)}%</div>
+              <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+                <span className="text-[1.0625rem] font-bold">Total</span>
+                <span className="font-display text-[1.625rem] font-bold tabular-nums">{fmtMoneda.format(totales.total)}</span>
               </div>
             </div>
           </div>
 
           {/* ── Condiciones / Observaciones ── */}
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Condiciones de pago">
               <Input
                 value={condicionesPago}
                 onChange={(e) => setCondicionesPago(e.target.value)}
                 placeholder="Ej: 50% anticipo, saldo contra entrega"
-                className="h-9"
+               
               />
             </Field>
             <Field label="Observaciones">
@@ -457,27 +441,23 @@ export function PresupuestoFormDialog({ presupuesto, onClose, onSaved }: Props) 
                 value={observaciones}
                 onChange={(e) => setObservaciones(e.target.value)}
                 placeholder="Notas internas o para el cliente…"
-                className="h-9"
+               
               />
             </Field>
           </div>
 
           {error && (
-            <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>
+            <p className="rounded-2xl bg-bad-soft px-4 py-3 text-base font-semibold text-bad">{error}</p>
           )}
         </div>
 
         {/* ── Footer ── */}
-        <div className="px-6 py-4 border-t border-border flex justify-end gap-2 sticky bottom-0 bg-background">
+        <div className="flex shrink-0 flex-wrap justify-end gap-2.5 border-t border-border px-5 py-4 sm:px-6">
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={saving || !isValid}
-            className="bg-brand hover:bg-brand-strong text-white gap-2"
-          >
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+          <Button onClick={handleSubmit} disabled={saving || !isValid}>
+            {saving && <Loader2 className="animate-spin" />}
             {editing ? "Guardar cambios" : "Crear presupuesto"}
           </Button>
         </div>

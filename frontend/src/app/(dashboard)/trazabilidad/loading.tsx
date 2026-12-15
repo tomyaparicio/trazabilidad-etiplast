@@ -3,16 +3,13 @@ import { PageContainer } from "@/components/ui/page-container"
 
 export default function TrazabilidadLoading() {
   return (
-    <PageContainer>
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-1 h-6 rounded-full bg-brand/20" />
-        <div>
-          <Skeleton className="h-5 w-44 bg-muted" />
-          <Skeleton className="h-3.5 w-32 bg-muted mt-1.5" />
-        </div>
+    <PageContainer className="max-w-[70rem]">
+      <div>
+        <Skeleton className="h-10 w-56 rounded-xl bg-muted" />
+        <Skeleton className="mt-3 h-5 w-80 max-w-full rounded-lg bg-muted" />
       </div>
-      <Skeleton className="h-48 w-full rounded-2xl bg-muted" />
+      <Skeleton className="h-[5.125rem] w-full rounded-full bg-muted" />
+      <Skeleton className="h-48 w-full rounded-3xl bg-muted" />
     </PageContainer>
   )
 }

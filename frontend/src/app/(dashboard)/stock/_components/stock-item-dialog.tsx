@@ -106,17 +106,16 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
     }
   }
 
-  const labelCls = "block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5"
-  const inputCls = "h-10 rounded-xl bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:border-gold/40 focus-visible:ring-gold/15 transition-all"
+  const labelCls = "mb-1.5 block text-[0.9375rem] font-semibold text-foreground-2"
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="sm:max-w-lg bg-card border-border rounded-2xl">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-foreground">
+          <DialogTitle>
             {editando ? "Editar ítem de stock" : "Nuevo ítem de stock"}
           </DialogTitle>
-          <DialogDescription className="text-muted-foreground">
+          <DialogDescription>
             {editando
               ? "El stock actual no se edita acá: usá un movimiento."
               : "Completá los datos del ítem. Si cargás stock inicial, se registra como ingreso."}
@@ -124,13 +123,13 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
         </DialogHeader>
 
         {error && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <p className="text-sm text-red-300">{error}</p>
+          <div className="flex items-start gap-2.5 rounded-2xl bg-bad-soft px-4 py-3.5">
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-bad" />
+            <p className="text-base font-semibold text-bad">{error}</p>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>Código</label>
             <Input
@@ -138,7 +137,7 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
               value={codigo}
               onChange={(e) => setCodigo(e.target.value)}
               placeholder="MP-001"
-              className={`${inputCls} font-mono`}
+              className="font-mono"
             />
           </div>
           <div>
@@ -148,20 +147,20 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
               onChange={(e) => setTipo(e.target.value as TipoStockItem)}
               disabled={editando}
               aria-label="Tipo de ítem"
-              className={`${inputCls} ${editando ? "opacity-60 cursor-not-allowed" : ""}`}
+              className={editando ? "cursor-not-allowed opacity-60" : ""}
             >
               {TIPOS.map((t) => (
-                <option key={t.value} value={t.value} className="bg-background">{t.label}</option>
+                <option key={t.value} value={t.value}>{t.label}</option>
               ))}
             </Select>
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className={labelCls}>Nombre *</label>
             <Input
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Polietileno de baja densidad"
-              className={inputCls}
+              
             />
           </div>
           <div>
@@ -170,7 +169,7 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
               value={categoria}
               onChange={(e) => setCategoria(e.target.value)}
               placeholder="Polietileno"
-              className={inputCls}
+              
             />
           </div>
           <div>
@@ -179,7 +178,7 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
               value={unidad}
               onChange={(e) => setUnidad(e.target.value)}
               placeholder="kg"
-              className={inputCls}
+              
             />
           </div>
           <div>
@@ -191,7 +190,7 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
               value={stockMinimo}
               onChange={(e) => setStockMinimo(e.target.value)}
               placeholder="0"
-              className={inputCls}
+              
             />
           </div>
           {!editando && (
@@ -204,27 +203,21 @@ export function StockItemDialog({ open, item, tipoInicial, onClose, onSaved }: S
                 value={stockInicial}
                 onChange={(e) => setStockInicial(e.target.value)}
                 placeholder="0"
-                className={inputCls}
+                
               />
             </div>
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={saving}
-            className="h-10 px-4 rounded-xl bg-muted/50 border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={saving || !nombre.trim()}
-            className="h-10 px-4 rounded-xl bg-brand hover:bg-brand-strong text-white border border-brand gap-2"
           >
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            {saving && <Loader2 className="size-4 animate-spin" />}
             {editando ? "Guardar cambios" : "Crear ítem"}
           </Button>
         </div>

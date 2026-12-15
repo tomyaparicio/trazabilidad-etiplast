@@ -1,55 +1,44 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { MarcaAgua } from "@/components/marca-agua"
 import { api } from "@/lib/api"
-import type { EstadoOrden, OrdenTrabajo, QcRegistro, ResultadoQc } from "@/lib/api/types"
+import { desdeHace, fechaCorta } from "@/lib/fechas"
+import {
+  PASOS_DE_PLANTA, PASOS_ORDENADOS, TITULO_PASO,
+  type ClavePaso, type EstadoOrden, type OrdenTrabajo, type QcRegistro, type ResultadoQc,
+} from "@/lib/api/types"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Check, ChevronDown, ChevronRight, FileText, Loader2, Pencil, Plus, RotateCcw, X,
+  Check, ChevronDown, ChevronLeft, ClipboardCheck, ClipboardList, Clock, Droplet, FileText, Layers,
+  Loader2, Pencil, Plus, Receipt, RotateCcw, Scissors, Users, X, type LucideIcon,
 } from "lucide-react"
 import { QcRegistroDialog } from "./qc-registro-dialog"
 import { OrdenPlazoPanel } from "./orden-plazo-panel"
 
+const ESTADO_BADGE: Record<EstadoOrden, { label: string; variant: "neutral" | "warn" | "info" | "ok" | "bad" }> = {
+  borrador:   { label: "Borrador",   variant: "neutral" },
+  pendiente:  { label: "Pendiente",  variant: "warn" },
+  en_proceso: { label: "En Proceso", variant: "info" },
+  completada: { label: "Completada", variant: "ok" },
+  cancelada:  { label: "Cancelada",  variant: "bad" },
+}
+
 function estadoBadge(estado: EstadoOrden) {
-  const map: Record<EstadoOrden, { label: string; className: string }> = {
-    borrador:   { label: "Borrador",   className: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30" },
-    pendiente:  { label: "Pendiente",  className: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" },
-    en_proceso: { label: "En Proceso", className: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
-    completada: { label: "Completada", className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
-    cancelada:  { label: "Cancelada",  className: "bg-red-500/15 text-red-400 border-red-500/30" },
-  }
-  const s = map[estado] ?? { label: estado, className: "" }
-  return (
-    <Badge variant="outline" className={`text-[11px] px-2.5 py-0.5 font-semibold tracking-wide ${s.className}`}>
-      {s.label}
-    </Badge>
-  )
+  const s = ESTADO_BADGE[estado] ?? { label: estado, variant: "neutral" as const }
+  return <Badge variant={s.variant}>{s.label}</Badge>
 }
 
 function Field({ label, value }: { label: string; value?: string | number | null }) {
   if (value == null || value === "") return null
   return (
-    <div className="space-y-0.5">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">{label}</p>
-      <p className="text-sm text-foreground font-medium">{value}</p>
-    </div>
-  )
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-brand dark:text-[#6b7aff]">{title}</span>
-        <div className="flex-1 h-px bg-border/60" />
-      </div>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 pl-0.5">
-        {children}
-      </div>
+    <div className="min-w-0">
+      <small className="block text-sm text-muted-foreground">{label}</small>
+      <b className="mt-0.5 block break-words text-[1.0625rem] font-bold leading-snug text-foreground">{value}</b>
     </div>
   )
 }
@@ -57,10 +46,187 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function FullRow({ label, value }: { label: string; value?: string | number | null }) {
   if (value == null || value === "") return null
   return (
-    <div className="col-span-2 space-y-0.5">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">{label}</p>
-      <p className="text-sm text-foreground font-medium">{value}</p>
+    <div className="col-span-full">
+      <Field label={label} value={value} />
     </div>
+  )
+}
+
+/** Tarjeta del bento (`.card` de la maqueta): ícono en círculo suave + título de sección. */
+function Tarjeta({
+  icon: Icon, title, action, className = "", children,
+}: {
+  icon: LucideIcon
+  title: string
+  action?: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className={`rounded-3xl bg-card p-5 shadow-card sm:px-7 sm:py-[1.625rem] dark:border dark:border-border ${className}`}>
+      <div className="mb-4 flex items-center gap-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle text-lila">
+          <Icon className="size-5" strokeWidth={1.75} />
+        </span>
+        <h3 className="min-w-0 flex-1 font-display text-[1.3125rem] font-bold text-foreground">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Tarjeta con sus datos en dos columnas (una sola en la columna lateral). */
+function Section({
+  icon, title, children, uno = false, className = "",
+}: { icon: LucideIcon; title: string; children: React.ReactNode; uno?: boolean; className?: string }) {
+  return (
+    <Tarjeta icon={icon} title={title} className={className}>
+      <div className={`grid gap-x-[1.125rem] gap-y-4 ${uno ? "grid-cols-1" : "grid-cols-2"}`}>{children}</div>
+    </Tarjeta>
+  )
+}
+
+// ─── Hero: el pedido y el recorrido por las cinco etapas ────────────────────
+
+type EstadoPaso = "hecho" | "ahora" | "falta"
+
+const ICONO_PASO: Record<ClavePaso, LucideIcon> = {
+  orden_trabajo: ClipboardList,
+  extrusion:     Layers,
+  impresion:     Droplet,
+  troquelado:    Scissors,
+  finalizado:    Check,
+}
+
+/** «Tomás Aparicio» → «Tomás A.»: cabe en el mosaico y se lee igual en la planta. */
+function nombreCorto(nombre?: string | null): string {
+  const p = (nombre ?? "").trim().split(/\s+/).filter(Boolean)
+  if (p.length === 0) return ""
+  return p.length === 1 ? p[0] : `${p[0]} ${p[1][0].toUpperCase()}.`
+}
+
+/** «11/12» a partir de un día suelto o un momento ISO (la maqueta no lleva el año). */
+const diaMes = (iso: string | null | undefined) => (iso ? fechaCorta(iso).slice(0, 5) : "")
+
+/** Une las partes que existan con « · ». */
+const unir = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(" · ")
+
+/**
+ * En qué paso está la orden, para pintar los cinco mosaicos.
+ *
+ * La fuente buena es el tablero de planta (`claveActual`: en qué paso lo
+ * encontró). Si la orden no aparece ahí —el tablero trae sólo las 20 más
+ * recientes de cada paso, o la consulta falló— se deduce de lo que la propia
+ * orden sabe: su estado y las fechas que escribió cada escaneo.
+ *
+ * Devuelve cuántos pasos están HECHOS (desde el primero) y cuál es el «ahora»
+ * (`-1` si ninguno: orden completada o cancelada).
+ */
+function recorrido(orden: OrdenTrabajo, claveActual: ClavePaso | null): { hechos: number; ahora: number } {
+  if (orden.estado === "completada" || claveActual === "finalizado") return { hechos: 5, ahora: -1 }
+  if (orden.estado === "cancelada") return { hechos: 1, ahora: -1 }
+  if (claveActual) {
+    const i = PASOS_ORDENADOS.indexOf(claveActual)
+    return { hechos: i, ahora: i }
+  }
+  if (orden.estado === "borrador" || orden.estado === "pendiente") return { hechos: 0, ahora: 0 }
+  // En proceso sin ubicación conocida: el último paso con fecha es el que viene.
+  const fechas = [true, !!orden.fecha_extrusion, !!orden.fecha_impresion, !!orden.fecha_troquelado]
+  let ultimo = 0
+  fechas.forEach((hay, i) => { if (hay) ultimo = i })
+  const sig = Math.max(ultimo, 1)
+  return { hechos: sig, ahora: Math.min(sig, 3) }
+}
+
+function Hero({ orden, ubicacion }: {
+  orden: OrdenTrabajo
+  ubicacion: { clave: ClavePaso; lugar: string; desde: string | null; operario: string | null; enMaquina: boolean } | null
+}) {
+  const { hechos, ahora } = recorrido(orden, ubicacion?.clave ?? null)
+  const estadoDe = (i: number): EstadoPaso => (i < hechos ? "hecho" : i === ahora ? "ahora" : "falta")
+
+  const nombreProducto = orden.producto_nombre
+    ? unir(orden.producto_nombre, orden.producto_volumen_cantidad != null &&
+        `${orden.producto_volumen_cantidad} ${orden.producto_volumen_unidad ?? ""}`.trim())
+    : null
+
+  // Lo que cada mosaico dice debajo del nombre: cuándo y quién, o «Todavía no».
+  const detalle = (i: number, st: EstadoPaso): string => {
+    if (st === "falta") return "Todavía no"
+    switch (PASOS_ORDENADOS[i]) {
+      case "orden_trabajo":
+        return unir(diaMes(orden.fecha), nombreCorto(orden.creador_nombre ?? orden.responsable_nombre))
+      case "extrusion":
+        return unir(diaMes(orden.fecha_extrusion), nombreCorto(orden.operador_extrusion))
+      case "impresion":
+        return st === "ahora" && ubicacion
+          ? unir(desdeHace(ubicacion.desde), nombreCorto(ubicacion.operario))
+          : unir(diaMes(orden.fecha_impresion), nombreCorto(orden.operador_impresion))
+      case "troquelado":
+        return st === "ahora" && ubicacion
+          ? unir(desdeHace(ubicacion.desde), nombreCorto(ubicacion.operario))
+          : unir(diaMes(orden.fecha_troquelado), nombreCorto(orden.operador_troquelado))
+      case "finalizado":
+        return unir(diaMes(orden.fecha_cierre), nombreCorto(orden.operador_cierre))
+    }
+  }
+
+  return (
+    <section className="bg-hero relative isolate flex flex-col gap-1.5 overflow-hidden rounded-3xl px-5 py-6 text-white sm:px-7 sm:py-[1.625rem]">
+      <MarcaAgua />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0 text-xl font-bold">{nombreProducto ?? "Sin producto específico"}</span>
+        {ubicacion?.enMaquina && (
+          <span className="inline-flex h-[2.125rem] items-center gap-2 rounded-full bg-white/15 px-3.5 text-[0.9375rem] font-semibold">
+            <i className="size-[0.5625rem] rounded-full bg-gold" />
+            {unir(`En ${ubicacion.lugar}`, desdeHace(ubicacion.desde))}
+          </span>
+        )}
+      </div>
+
+      {orden.cantidad != null && (
+        <p className="mt-2 flex flex-wrap items-end gap-x-3">
+          <b className="font-display text-[3.5rem] font-normal leading-none tabular-nums sm:text-[5rem]">
+            {orden.cantidad.toLocaleString("es-AR")}
+          </b>
+          <span className="pb-2.5 text-xl font-bold">etiquetas</span>
+        </p>
+      )}
+
+      <p className="text-base text-white/85">
+        {orden.cliente_nombre ?? `Cliente #${orden.cliente_id}`}
+        {orden.lote && <> · lote <span className="font-mono">{orden.lote}</span></>}
+      </p>
+
+      <ol className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-5">
+        {PASOS_ORDENADOS.map((clave, i) => {
+          const st = estadoDe(i)
+          const Icono = ICONO_PASO[clave]
+          return (
+            <li
+              key={clave}
+              aria-current={st === "ahora" ? "step" : undefined}
+              className={`flex flex-col gap-2.5 rounded-[1.125rem] p-3.5 ${
+                st === "ahora" ? "bg-white text-[#1D206B]" : st === "falta" ? "bg-white/10 opacity-70" : "bg-white/10"
+              }`}
+            >
+              <span className={`grid size-9 place-items-center rounded-full ${
+                st === "ahora" ? "bg-[#1D206B] text-white" : st === "hecho" ? "bg-white text-[#1D206B]" : "bg-white/15"
+              }`}>
+                {st === "hecho" ? <Check className="size-[1.125rem]" strokeWidth={2.6} /> : <Icono className="size-[1.125rem]" strokeWidth={2.2} />}
+              </span>
+              <span>
+                <b className="block text-[0.9375rem] font-bold leading-tight">{TITULO_PASO[clave]}</b>
+                <small className={`mt-0.5 block text-sm ${st === "ahora" ? "text-[#1D206B]" : "opacity-85"}`}>
+                  {detalle(i, st)}
+                </small>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
   )
 }
 
@@ -71,18 +237,15 @@ type QcRegistroExt = QcRegistro & {
   usuario_nombre?: string | null
 }
 
+const RESULTADO_BADGE: Record<ResultadoQc, { label: string; variant: "ok" | "bad" | "warn" }> = {
+  aprobado:  { label: "Aprobado",  variant: "ok" },
+  rechazado: { label: "Rechazado", variant: "bad" },
+  observado: { label: "Observado", variant: "warn" },
+}
+
 function resultadoBadge(resultado: ResultadoQc) {
-  const map: Record<ResultadoQc, { label: string; className: string }> = {
-    aprobado:  { label: "Aprobado",  className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
-    rechazado: { label: "Rechazado", className: "bg-red-500/15 text-red-400 border-red-500/30" },
-    observado: { label: "Observado", className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
-  }
-  const s = map[resultado] ?? { label: resultado, className: "" }
-  return (
-    <Badge variant="outline" className={`text-[11px] px-2 py-0.5 font-semibold ${s.className}`}>
-      {s.label}
-    </Badge>
-  )
+  const s = RESULTADO_BADGE[resultado] ?? { label: resultado, variant: "warn" as const }
+  return <Badge variant={s.variant}>{s.label}</Badge>
 }
 
 const QC_ETAPA_LABEL: Record<string, string> = {
@@ -119,95 +282,84 @@ function QcControlesSection({ ordenId, open }: { ordenId: number; open: boolean 
     d ? new Date(d).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-brand dark:text-[#6b7aff]">
-          Control de Calidad
-        </span>
-        <div className="flex-1 h-px bg-border/60" />
-        <Button
-          size="sm" variant="outline"
-          onClick={() => setNuevoControl(true)}
-          className="gap-1.5 text-xs h-7"
-        >
-          <Plus className="w-3.5 h-3.5" /> Nuevo control
+    <Tarjeta
+      icon={ClipboardCheck}
+      title="Control de calidad"
+      action={
+        <Button size="sm" variant="outline" onClick={() => setNuevoControl(true)} className="gap-1.5">
+          <Plus className="size-4" /> Nuevo control
         </Button>
-      </div>
-
+      }
+    >
       {loading ? (
         <div className="flex justify-center py-4">
-          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+          <Loader2 className="size-5 animate-spin text-muted-foreground" />
         </div>
       ) : error ? (
-        <div className="flex items-center gap-3 rounded-lg border border-dashed border-destructive/30 bg-destructive/5 px-3 py-2.5">
-          <p className="text-sm text-red-400 flex-1">{error}</p>
-          <Button
-            size="sm" variant="outline"
-            onClick={() => fetchRegistros()}
-            className="gap-1.5 text-xs h-7 shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Reintentar
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-bad-soft px-4 py-3">
+          <p className="min-w-0 flex-1 text-[0.9375rem] font-semibold text-bad">{error}</p>
+          <Button size="sm" variant="outline" onClick={() => fetchRegistros()} className="shrink-0 gap-1.5">
+            <RotateCcw className="size-4" /> Reintentar
           </Button>
         </div>
       ) : registros.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Sin controles registrados.</p>
+        <p className="text-base text-foreground-2">Sin controles registrados.</p>
       ) : (
-        <div className="space-y-1.5">
+        <div className="divide-y divide-border">
           {registros.map((r) => {
             const abierto = expandido === r.id
             return (
-              <div key={r.id} className="rounded-lg border border-border overflow-hidden">
+              <div key={r.id}>
                 <button
                   type="button"
                   onClick={() => setExpandido(abierto ? null : r.id)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-accent/20 transition-colors"
+                  aria-expanded={abierto}
+                  className="flex min-h-14 w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left"
                 >
-                  {abierto
-                    ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                    : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
-                  <span className="text-xs text-muted-foreground font-medium shrink-0">
+                  <span className="font-mono text-[0.9375rem] text-foreground-2 shrink-0">
                     {fmtFechaHora(r.created_at)}
                   </span>
-                  <span className="text-xs font-semibold shrink-0">
+                  <span className="text-[1.0625rem] font-bold text-foreground shrink-0">
                     {QC_ETAPA_LABEL[r.etapa] ?? r.etapa}
                   </span>
                   {resultadoBadge(r.resultado)}
-                  <span className="text-xs text-muted-foreground truncate ml-auto">
+                  <span className="ml-auto truncate text-[0.9375rem] text-foreground-2">
                     {r.usuario_nombre || r.user_email || "—"}
                   </span>
+                  <ChevronDown className={`size-5 shrink-0 text-foreground-2 transition-transform ${abierto ? "rotate-180" : ""}`} />
                 </button>
 
                 {abierto && (
-                  <div className="px-3 pb-3 pt-1 border-t border-border/60 space-y-2">
+                  <div className="space-y-2 pb-4">
                     {r.plantilla_nombre && (
-                      <p className="text-[11px] text-muted-foreground">
-                        Plantilla: <span className="font-medium text-foreground">{r.plantilla_nombre}</span>
+                      <p className="text-[0.9375rem] text-foreground-2">
+                        Plantilla: <span className="font-semibold text-foreground">{r.plantilla_nombre}</span>
                       </p>
                     )}
                     {r.items.length > 0 ? (
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         {r.items.map((item) => (
-                          <div key={item.id} className="flex items-start gap-2 text-xs">
+                          <div key={item.id} className="flex items-start gap-2 text-[0.9375rem]">
                             {item.cumple
-                              ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                              : <X className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />}
+                              ? <Check className="size-4 text-ok shrink-0 mt-1" />
+                              : <X className="size-4 text-bad shrink-0 mt-1" />}
                             <div className="min-w-0">
-                              <span className="font-medium">{item.item_descripcion}</span>
+                              <span className="font-semibold text-foreground">{item.item_descripcion}</span>
                               {item.valor && (
-                                <span className="text-muted-foreground"> · {item.valor}</span>
+                                <span className="text-foreground-2"> · {item.valor}</span>
                               )}
                               {item.observacion && (
-                                <p className="text-muted-foreground">{item.observacion}</p>
+                                <p className="text-foreground-2">{item.observacion}</p>
                               )}
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-muted-foreground">Sin ítems de checklist.</p>
+                      <p className="text-[0.9375rem] text-foreground-2">Sin ítems de checklist.</p>
                     )}
                     {r.observaciones && (
-                      <p className="text-xs text-muted-foreground border-t border-border/40 pt-2">
+                      <p className="border-t border-border pt-2 text-[0.9375rem] text-foreground-2">
                         {r.observaciones}
                       </p>
                     )}
@@ -226,7 +378,7 @@ function QcControlesSection({ ordenId, open }: { ordenId: number; open: boolean 
           onSaved={fetchRegistros}
         />
       )}
-    </div>
+    </Tarjeta>
   )
 }
 
@@ -249,170 +401,209 @@ export function OrdenDetailDialog({ orden, open, onOpenChange, onEdit, onCambio 
   const fmtFecha = (d?: string | null) =>
     d ? new Date(d + "T00:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "long", year: "numeric" }) : null
 
+  // Dónde está la orden AHORA, del tablero de planta: alimenta el «En ReinaFlex ·
+  // hace 3 h» y el mosaico «ahora» del recorrido. Si la consulta falla el
+  // recorrido se deduce de la propia orden (ver `recorrido`): no vale romper el detalle.
+  const [ubicacion, setUbicacion] = useState<{
+    clave: ClavePaso; lugar: string; desde: string | null; operario: string | null; enMaquina: boolean
+  } | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    let vivo = true
+    api.produccion.tablero()
+      .then((t) => {
+        if (!vivo) return
+        for (const paso of t.pasos) {
+          const o = paso.ordenes.find((x) => x.id === orden.id)
+          if (!o) continue
+          setUbicacion({
+            clave: paso.clave,
+            lugar: o.maquina ?? TITULO_PASO[paso.clave],
+            desde: o.desde,
+            operario: o.operario,
+            enMaquina: o.en_maquina && PASOS_DE_PLANTA.includes(paso.clave),
+          })
+          return
+        }
+        setUbicacion(null)
+      })
+      .catch(() => { /* sin tablero: el recorrido se deduce de la orden */ })
+    return () => { vivo = false }
+  }, [open, orden.id])
+
+    const hayImpresion = !!(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0)
+  const hayTroquelado = !!(orden.troquelado_cierre != null || orden.troquelado_ancho != null || orden.troquelado_alto != null || orden.troquelado_envase || orden.troquelado_maquina || orden.operador_troquelado || orden.troquelado_observaciones)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent className="max-w-[81.25rem] gap-0 overflow-y-auto bg-background p-0 sm:max-w-[81.25rem]">
 
-        {/* Header */}
-        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border sticky top-0 bg-background z-10">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="font-mono font-bold text-xl text-brand dark:text-[#6b7aff] tracking-wide">
+        {/* Cabecera de la página: volver, número + estado, acciones */}
+        <DialogHeader className="gap-1 px-4 pb-3 pt-4 pr-16 sm:px-8 sm:pt-5">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="-ml-2 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-2 text-base font-semibold text-foreground-2 transition-colors hover:text-foreground"
+          >
+            <ChevronLeft className="size-[1.125rem]" /> Órdenes de trabajo
+          </button>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="font-mono text-[1.75rem] leading-none tracking-[0.02em] text-foreground md:text-[2.5rem]">
                 {orden.numero}
               </span>
               {estadoBadge(orden.estado)}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2.5">
               <Button
-                size="sm" variant="outline"
+                variant="outline"
                 onClick={() => window.open(`/print/ordenes/${orden.id}`, "_blank")}
-                className="gap-1.5 text-xs text-brand border-brand/30 hover:bg-brand/5 dark:text-[#6b7aff] dark:border-[#6b7aff]/30"
+                className="gap-2"
               >
-                <FileText className="w-3.5 h-3.5" /> Ver PDF
+                <FileText className="size-5" /> Ver PDF
               </Button>
-              <Button size="sm" variant="outline" onClick={onEdit} className="gap-1.5 text-xs">
-                <Pencil className="w-3.5 h-3.5" /> Editar
+              <Button onClick={onEdit} className="gap-2">
+                <Pencil className="size-5" /> Editar
               </Button>
             </div>
           </div>
           <DialogTitle className="sr-only">Detalle de {orden.numero}</DialogTitle>
         </DialogHeader>
 
-        <div className="px-6 py-5 space-y-6">
+        <div className="grid items-start gap-5 px-4 pb-6 pt-2 sm:px-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
 
-          {/* Datos Generales */}
-          <Section title="Datos Generales">
-            <Field label="Cliente" value={
-              orden.cliente_nombre
-                ? (orden.cliente_numero != null ? `#${orden.cliente_numero} · ${orden.cliente_nombre}` : orden.cliente_nombre)
-                : `#${orden.cliente_id}`
-            } />
-            <Field label="Fecha" value={fmtFecha(orden.fecha)} />
-            <Field label="Responsable" value={orden.responsable_nombre} />
-          </Section>
+          {/* ── Columna principal ── */}
+          <div className="flex min-w-0 flex-col gap-5">
+            <Hero orden={orden} ubicacion={ubicacion} />
 
-          {/* Plazo, verificación y retrabajo (RF-05 · RF-11 · RF-16).
-              Va ARRIBA de la ficha de producción a propósito: lo primero que
-              se pregunta de una orden abierta es si sale en fecha, no con qué
-              formulación se extrudó. */}
-          <OrdenPlazoPanel orden={orden} onCambio={onCambio} />
-
-          {/* Extrusión */}
-          <Section title="Extrusión">
-            <Field label="Color" value={orden.extrusion_color} />
-            <Field label="Tratamiento" value={orden.extrusion_trat} />
-            <Field label="Micronaje" value={orden.extrusion_espesor != null ? `${orden.extrusion_espesor} µ` : "60 µ"} />
-            <Field label="Ancho" value={orden.extrusion_ancho != null ? `${orden.extrusion_ancho} mm` : null} />
-            <Field label="Formulación" value={orden.extrusion_formulacion} />
-            <Field label="Cant. Bobinas" value={orden.extrusion_cant_bob} />
-            <Field label="Máquina" value={orden.extrusion_maquina} />
-            <Field label="Operador" value={orden.operador_extrusion} />
-            <FullRow label="Observaciones" value={orden.extrusion_observaciones} />
-            {orden.bobinas && orden.bobinas.length > 0 && (
-              <div className="col-span-2">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 mb-2">Bobinas</p>
-                <div className="rounded-lg border border-border overflow-hidden">
-                  <table className="w-full text-xs">
-                    <thead className="bg-muted/40 border-b border-border">
-                      <tr>
-                        <th className="text-left px-3 py-2 font-semibold text-muted-foreground uppercase">#</th>
-                        <th className="text-left px-3 py-2 font-semibold text-muted-foreground uppercase">Metros</th>
-                        <th className="text-left px-3 py-2 font-semibold text-muted-foreground uppercase">KG/Bob</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {orden.bobinas.map((b, i) => (
-                        <tr key={b.id ?? i} className="hover:bg-muted/20 transition-colors">
-                          <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
-                          <td className="px-3 py-2 font-medium">{b.metros ?? "—"}</td>
-                          <td className="px-3 py-2 font-medium">{b.kg_bob ?? "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </Section>
-
-          {/* Impresión */}
-          {(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0) && (
-            <Section title="Impresión">
-              <Field label="Frente" value={orden.impresion_frente} />
-              <Field label="Cilindro" value={orden.impresion_cilindro != null ? `${orden.impresion_cilindro} mm` : null} />
-              <Field label="Máquina" value={orden.impresion_maquina} />
-              <Field label="Operador" value={orden.operador_impresion} />
-              <FullRow label="Observaciones" value={orden.impresion_observaciones} />
-              {coloresActivos.length > 0 && (
-                <div className="col-span-2 space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">Colores</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {coloresActivos.map((c, i) => (
-                      <span key={i} className="text-xs bg-muted border border-border rounded-md px-2 py-0.5 font-medium">
-                        {i + 1}. {c}
+            <div className="grid gap-5 md:grid-cols-2">
+              {/* Extrusión */}
+              <Section icon={Layers} title="Extrusión" className={hayImpresion ? "" : "md:col-span-2"}>
+                <Field label="Color" value={orden.extrusion_color} />
+                <Field label="Micronaje" value={orden.extrusion_espesor != null ? `${orden.extrusion_espesor} µ` : "60 µ"} />
+                <Field label="Ancho" value={orden.extrusion_ancho != null ? `${orden.extrusion_ancho} mm` : null} />
+                <Field label="Cant. bobinas" value={orden.extrusion_cant_bob} />
+                <Field label="Tratamiento" value={orden.extrusion_trat} />
+                <Field label="Formulación" value={orden.extrusion_formulacion} />
+                <Field label="Máquina" value={orden.extrusion_maquina} />
+                <Field label="Operador" value={orden.operador_extrusion} />
+                <FullRow label="Observaciones" value={orden.extrusion_observaciones} />
+                {orden.bobinas && orden.bobinas.length > 0 && (
+                  <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-border pt-3.5">
+                    <span className="w-full text-sm font-semibold text-muted-foreground">Bobinas</span>
+                    {orden.bobinas.map((b, i) => (
+                      <span key={b.id ?? i} className="flex items-baseline gap-2 rounded-[0.875rem] bg-subtle px-3 py-2 text-[0.9375rem]">
+                        <span className="font-semibold text-muted-foreground">#{i + 1}</span>
+                        <b className="font-bold text-foreground">{b.metros ?? "—"} m</b>
+                        <small className="text-sm text-foreground-2">{b.kg_bob ?? "—"} kg</small>
                       </span>
                     ))}
                   </div>
-                </div>
+                )}
+              </Section>
+
+              {/* Impresión */}
+              {hayImpresion && (
+                <Section icon={Droplet} title="Impresión">
+                  <Field label="Frente" value={orden.impresion_frente} />
+                  <Field label="Cilindro" value={orden.impresion_cilindro != null ? `${orden.impresion_cilindro} mm` : null} />
+                  <Field label="Máquina" value={orden.impresion_maquina} />
+                  <Field label="Operador" value={orden.operador_impresion} />
+                  <FullRow label="Observaciones" value={orden.impresion_observaciones} />
+                  {coloresActivos.length > 0 && (
+                    <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-border pt-3.5">
+                      <span className="w-full text-sm font-semibold text-muted-foreground">Colores</span>
+                      {coloresActivos.map((c, i) => (
+                        <span key={i} className="inline-flex h-[2.125rem] items-center rounded-full bg-subtle px-3.5 text-[0.9375rem] font-semibold text-foreground">
+                          {i + 1}. {c}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </Section>
               )}
+
+              {/* Troquelado */}
+              {hayTroquelado && (
+                <Section icon={Scissors} title="Troquelado">
+                  <Field label="Cierre" value={orden.troquelado_cierre != null ? String(orden.troquelado_cierre) : null} />
+                  {/* Las órdenes viejas tienen ancho y no cierre: el dato ya cargado
+                      se sigue mostrando en vez de desaparecer del historial. */}
+                  <Field label="Ancho" value={orden.troquelado_ancho != null ? `${orden.troquelado_ancho} mm` : null} />
+                  <Field label="Alto" value={orden.troquelado_alto != null ? `${orden.troquelado_alto} mm` : null} />
+                  <Field label="Envase" value={orden.troquelado_envase} />
+                  <Field label="Máquina" value={orden.troquelado_maquina} />
+                  <Field label="Operador" value={orden.operador_troquelado} />
+                  <FullRow label="Observaciones" value={orden.troquelado_observaciones} />
+                </Section>
+              )}
+
+              {/* Control de Calidad (observaciones de la orden) */}
+              {orden.control_calidad && (
+                <Section icon={ClipboardCheck} title="Observaciones de calidad">
+                  <FullRow label="Observaciones" value={orden.control_calidad} />
+                </Section>
+              )}
+
+              {/* Totales */}
+              {(orden.total_final != null || orden.observaciones) && (
+                <Section icon={Receipt} title="Totales">
+                  <Field label="Total final" value={orden.total_final?.toLocaleString("es-AR", { style: "currency", currency: "ARS" })} />
+                  <FullRow label="Observaciones" value={orden.observaciones} />
+                </Section>
+              )}
+            </div>
+
+            {/* Control de calidad — registros QC */}
+            <QcControlesSection ordenId={orden.id} open={open} />
+          </div>
+
+          {/* ── Columna lateral ── */}
+          <div className="flex min-w-0 flex-col gap-5">
+            <Section icon={Users} title="Datos generales" uno>
+              <Field
+                label="Cliente"
+                value={orden.cliente_nombre
+                  ? (orden.cliente_numero != null ? `#${orden.cliente_numero} · ${orden.cliente_nombre}` : orden.cliente_nombre)
+                  : `#${orden.cliente_id}`}
+              />
+              <Field label="Fecha" value={fmtFecha(orden.fecha)} />
+              <Field label="Responsable" value={orden.responsable_nombre} />
             </Section>
-          )}
 
-          {/* Troquelado */}
-          {(orden.troquelado_cierre != null || orden.troquelado_ancho != null || orden.troquelado_alto != null || orden.troquelado_envase || orden.troquelado_maquina || orden.operador_troquelado || orden.troquelado_observaciones) && (
-            <Section title="Troquelado">
-              <Field label="Cierre" value={orden.troquelado_cierre != null ? String(orden.troquelado_cierre) : null} />
-            {/* Las órdenes viejas tienen ancho y no cierre: el dato ya cargado
-                se sigue mostrando en vez de desaparecer del historial. */}
-            <Field label="Ancho" value={orden.troquelado_ancho != null ? `${orden.troquelado_ancho} mm` : null} />
-              <Field label="Alto" value={orden.troquelado_alto != null ? `${orden.troquelado_alto} mm` : null} />
-              <Field label="Envase" value={orden.troquelado_envase} />
-              <Field label="Máquina" value={orden.troquelado_maquina} />
-              <Field label="Operador" value={orden.operador_troquelado} />
-              <FullRow label="Observaciones" value={orden.troquelado_observaciones} />
-            </Section>
-          )}
+            {/* Plazo, verificación y retrabajo (RF-05 · RF-11 · RF-16).
+                Va ARRIBA de las fechas a propósito: lo primero que se
+                pregunta de una orden abierta es si sale en fecha. */}
+            <OrdenPlazoPanel orden={orden} onCambio={onCambio} />
 
-          {/* Control de Calidad */}
-          {orden.control_calidad && (
-            <Section title="Control de Calidad">
-              <FullRow label="Observaciones" value={orden.control_calidad} />
-            </Section>
-          )}
+            {/* Fechas por etapa */}
+            <Tarjeta icon={Clock} title="Fechas por etapa">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {[
+                  ["Diseño",     orden.fecha_diseno],
+                  ["Preprensa",  orden.fecha_preprensa],
+                  ["Extrusión",  orden.fecha_extrusion],
+                  ["Impresión",  orden.fecha_impresion],
+                  ["Troquelado", orden.fecha_troquelado],
+                  ["Entrega",    orden.fecha_entrega],
+                ].map(([label, val]) => (
+                  <div key={label as string} className="rounded-2xl bg-subtle px-3.5 py-3">
+                    <small className="block text-sm text-muted-foreground">{label as string}</small>
+                    <b className="mt-0.5 block text-[1.0625rem] font-bold text-foreground" title={val ? fechaCorta(val as string) : undefined}>
+                      {val ? diaMes(val as string) : "—"}
+                    </b>
+                  </div>
+                ))}
+              </div>
+            </Tarjeta>
 
-          {/* Fechas por Etapa */}
-          {(orden.fecha_diseno || orden.fecha_preprensa || orden.fecha_extrusion ||
-            orden.fecha_impresion || orden.fecha_troquelado || orden.fecha_entrega) && (
-            <Section title="Fechas por Etapa">
-              {[
-                ["Diseño",     orden.fecha_diseno],
-                ["Preprensa",  orden.fecha_preprensa],
-                ["Extrusión",  orden.fecha_extrusion],
-                ["Impresión",  orden.fecha_impresion],
-                ["Troquelado", orden.fecha_troquelado],
-                ["Entrega",    orden.fecha_entrega],
-              ].filter(([, v]) => v).map(([label, val]) => (
-                <Field key={label as string} label={label as string} value={fmtFecha(val as string)} />
-              ))}
-            </Section>
-          )}
-
-          {/* Totales */}
-          {(orden.cantidad != null || orden.total_final != null || orden.observaciones) && (
-            <Section title="Totales">
-              <Field label="Cantidad" value={orden.cantidad?.toLocaleString("es-AR")} />
-              <Field label="Total Final" value={orden.total_final?.toLocaleString("es-AR", { style: "currency", currency: "ARS" })} />
-              <FullRow label="Observaciones" value={orden.observaciones} />
-            </Section>
-          )}
-
-          {/* Control de Calidad — registros QC */}
-          <QcControlesSection ordenId={orden.id} open={open} />
-
-          {/* Metadata */}
-          <div className="text-[11px] text-muted-foreground/60 pt-3 border-t border-border/50 flex gap-4">
-            {orden.created_at && <span>Creada: {new Date(orden.created_at).toLocaleString("es-AR")}</span>}
-            {orden.updated_at && <span>Modificada: {new Date(orden.updated_at).toLocaleString("es-AR")}</span>}
+            {/* Metadata */}
+            <p className="text-center text-sm text-muted-foreground">
+              {orden.created_at && <>Creada: {new Date(orden.created_at).toLocaleString("es-AR")}</>}
+              {orden.created_at && orden.updated_at && " · "}
+              {orden.updated_at && <>Modificada: {new Date(orden.updated_at).toLocaleString("es-AR")}</>}
+            </p>
           </div>
         </div>
       </DialogContent>

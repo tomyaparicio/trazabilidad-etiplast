@@ -7,13 +7,13 @@ import { api } from "@/lib/api"
 import type { AuditEntry } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Pagination } from "@/components/ui/pagination"
 import { PageHeader } from "@/components/ui/page-header"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Select } from "@/components/ui/select"
-import {
-  ScrollText, Search, ChevronLeft, ChevronRight, AlertCircle, RefreshCw,
-} from "lucide-react"
+import { ScrollText, Search, AlertCircle, RefreshCw, Wrench } from "lucide-react"
 
 const PER_PAGE = 20
 
@@ -42,13 +42,13 @@ const ETIQUETAS: Record<string, string> = {
 
 const etiquetaEntidad = (e: string) => ETIQUETAS[e] ?? e
 
-/** Colores por acción para el badge. */
-const ACCION_STYLES: Record<string, string> = {
-  crear: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  actualizar: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  eliminar: "bg-red-500/10 text-red-400 border-red-500/20",
-  convertir: "bg-violet-500/10 text-violet-400 border-violet-500/20",
-  despachar: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+/** Variante del Badge por acción. */
+const ACCION_VARIANT: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> = {
+  crear: "ok",
+  actualizar: "info",
+  eliminar: "bad",
+  convertir: "info",
+  despachar: "warn",
 }
 
 function accionLabel(a: string) {
@@ -69,7 +69,6 @@ export default function AuditoriaPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   const [entidad, setEntidad] = useState("")
   const [entidades, setEntidades] = useState<string[]>([])
@@ -85,7 +84,6 @@ export default function AuditoriaPage() {
         per_page: PER_PAGE,
       })
       setItems(res.data ?? [])
-      setTotalPages(res.total_pages || 1)
       setTotal(res.total ?? 0)
       // Sólo cuando no hay filtro: filtrando, la lista vendría recortada a una.
       if (!entidad && res.entidades) setEntidades(res.entidades)
@@ -94,7 +92,6 @@ export default function AuditoriaPage() {
       setError(msg)
       toast.error(msg)
       setItems([])
-      setTotalPages(1)
       setTotal(0)
     } finally {
       setLoading(false)
@@ -120,37 +117,33 @@ export default function AuditoriaPage() {
     {
       key: "created_at",
       header: "Fecha",
-      cellClassName: "whitespace-nowrap text-xs text-muted-foreground tabular-nums",
+      cellClassName: "whitespace-nowrap font-mono text-sm text-foreground-2 tabular-nums",
       cell: (r) => fechaHora(r.created_at),
     },
     {
       key: "user_email",
       header: "Usuario",
       cell: (r) => (
-        <span className="text-sm text-foreground">{r.user_email ?? "Sistema"}</span>
+        r.user_email
+          ? <span className="text-[0.9375rem] text-foreground-2">{r.user_email}</span>
+          : <span className="inline-flex items-center gap-1.5 font-mono text-[0.9375rem] font-bold text-lila"><Wrench className="size-4" />Sistema</span>
       ),
     },
     {
       key: "accion",
       header: "Acción",
       cell: (r) => (
-        <span
-          className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
-            ACCION_STYLES[r.accion] ?? "bg-muted text-muted-foreground border-border"
-          }`}
-        >
-          {accionLabel(r.accion)}
-        </span>
+        <Badge variant={ACCION_VARIANT[r.accion] ?? "neutral"}>{accionLabel(r.accion)}</Badge>
       ),
     },
     {
       key: "entidad",
       header: "Entidad",
       cell: (r) => (
-        <span className="text-xs font-medium text-foreground">
+        <span className="text-[0.9375rem] font-semibold text-foreground">
           {etiquetaEntidad(r.entidad)}
           {r.entidad_id != null && (
-            <span className="ml-1 font-mono text-muted-foreground">#{r.entidad_id}</span>
+            <span className="ml-1 font-mono text-foreground-2">#{r.entidad_id}</span>
           )}
         </span>
       ),
@@ -160,7 +153,7 @@ export default function AuditoriaPage() {
       header: "Descripción",
       cellClassName: "max-w-[420px]",
       cell: (r) => (
-        <span className="text-sm text-muted-foreground">{r.descripcion ?? "—"}</span>
+        <span className="text-[0.9375rem] text-foreground-2">{r.descripcion ?? "—"}</span>
       ),
     },
   ]
@@ -169,30 +162,29 @@ export default function AuditoriaPage() {
     <PageContainer>
       {/* ── Header ── */}
       <PageHeader
-        icon={ScrollText}
-        iconClassName="text-white"
         title="Auditoría"
-        subtitle={total > 0 ? `${total} registros de actividad` : "Registro de actividad del sistema"}
+        subtitle={total > 0 ? `${total.toLocaleString("es-AR")} registros de actividad` : "Registro de actividad del sistema"}
       />
 
       {/* ── Filtros ── */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        <div className="relative min-w-[13.75rem] flex-1">
+          <Search className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-foreground-2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por descripción, usuario o acción..."
-            className="h-10 pl-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15"
+            aria-label="Buscar en la página actual"
+            className="h-[3.25rem] rounded-full border-0 bg-card pl-12 shadow-card"
           />
         </div>
-        <div className="w-full sm:w-60">
+        <div className="w-full sm:w-64">
           <Select
             value={entidad}
             onChange={(e) => handleEntidad(e.target.value)}
             disabled={loading}
             aria-label="Filtrar por entidad"
-            className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15 cursor-pointer"
+            className="h-[3.25rem] rounded-full border-0 bg-card px-5 font-semibold shadow-card"
           >
             <option value="">Todas las entidades</option>
             {entidades.map((e) => (
@@ -209,8 +201,8 @@ export default function AuditoriaPage() {
           title="No se pudieron cargar los datos"
           description={error}
           action={
-            <Button variant="outline" size="sm" onClick={fetchData} className="gap-2">
-              <RefreshCw className="w-3.5 h-3.5" />
+            <Button variant="outline" size="sm" onClick={fetchData}>
+              <RefreshCw />
               Reintentar
             </Button>
           }
@@ -229,36 +221,7 @@ export default function AuditoriaPage() {
               : "Todavía no se registró actividad en el sistema."
           }
         >
-          {/* Paginación */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border px-5 py-3">
-              <span className="text-xs text-muted-foreground">
-                Página {page} de {totalPages}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 1 || loading}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-8 rounded-lg border-border text-muted-foreground hover:text-foreground gap-1"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  Anterior
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= totalPages || loading}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="h-8 rounded-lg border-border text-muted-foreground hover:text-foreground gap-1"
-                >
-                  Siguiente
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination page={page} perPage={PER_PAGE} total={total} onPageChange={setPage} />
         </DataTable>
       )}
     </PageContainer>

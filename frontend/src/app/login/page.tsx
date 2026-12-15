@@ -1,17 +1,17 @@
 "use client"
 
 import { useState, useEffect, Suspense } from "react"
+import { MarcaAgua } from "@/components/marca-agua"
 import { api } from "@/lib/api"
 import { useRouter, useSearchParams } from "next/navigation"
-import Image from "next/image"
-import { Eye, EyeOff, Loader2, AlertCircle, Mail, Lock, ArrowRight } from "lucide-react"
+import { LogoMark } from "@/components/logo-mark"
+import { Eye, EyeOff, Loader2, AlertCircle, ArrowRight } from "lucide-react"
 
 /**
- * Login — diseño aprobado "split de marca":
- * izquierda azul pleno con wordmark, titular editorial gigante, datos reales y
- * la cinta de etiquetas en movimiento (lo que produce la planta); derecha el
- * formulario en navy con inputs de 60px pensados para usuarios mayores.
- * Animaciones (.login-tape / .login-swirl) viven en globals.css.
+ * Login — rediseño 2027: a la izquierda una tarjeta hero (gradiente azul de
+ * marca) con el wordmark, el titular y dos datos de la empresa; a la derecha
+ * la tarjeta del formulario, con campos de 60px pensados para usuarios mayores.
+ * En celular queda sólo el wordmark y el formulario.
  */
 
 // ── Formulario ────────────────────────────────────────────────────────────────
@@ -57,135 +57,119 @@ function LoginForm() {
   }
 
   const fieldCls =
-    "w-full h-[60px] rounded-[15px] border-[1.5px] border-border bg-input pl-12 pr-4 text-[18px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground outline-none transition-all focus:border-gold focus:ring-4 focus:ring-gold/15"
+    "w-full h-[3.75rem] rounded-2xl border-2 border-transparent bg-subtle px-5 text-[1.125rem] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground outline-none transition-all focus:border-primary focus:bg-card focus:ring-4 focus:ring-primary/15"
+  const labelCls = "mb-2 block text-[0.9375rem] font-bold text-foreground-2"
 
   return (
-    <div className="w-full max-w-[430px]">
-      <h1 className="font-brand text-[36px] leading-tight tracking-tight text-foreground">
-        Buen día
-      </h1>
-      <p className="mt-2 text-[17px] text-muted-foreground">Entrá con tu cuenta para abrir el sistema.</p>
+    <div className="w-full max-w-[480px]">
+      <div className="rounded-3xl bg-card p-7 shadow-card sm:p-10">
+        <h1 className="font-display text-[2.125rem] font-bold leading-tight tracking-tight text-foreground sm:text-[2.375rem]">
+          Buen día
+        </h1>
+        <p className="mt-2 text-[1.0625rem] text-foreground-2">Entrá con tu cuenta para abrir el sistema.</p>
 
-      {sessionExpired && (
-        <div className="mt-7 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-[14.5px] leading-snug text-amber-200" role="alert">
-          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0" />
-          <span>Tu sesión expiró. Ingresá de nuevo para continuar.</span>
-        </div>
-      )}
+        {sessionExpired && (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl bg-warn-soft p-4 text-[1rem] font-semibold leading-snug text-warn" role="alert">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>Tu sesión expiró. Ingresá de nuevo para continuar.</span>
+          </div>
+        )}
 
-      {error && (
-        <div className="mt-7 flex items-start gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-[14.5px] leading-snug text-red-200" role="alert">
-          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+        {error && (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl bg-bad-soft p-4 text-[1rem] font-semibold leading-snug text-bad" role="alert">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-6" noValidate>
-        <div>
-          <label htmlFor="login-email" className="mb-2.5 block text-[13.5px] font-extrabold uppercase tracking-[0.05em] text-muted-foreground">Email</label>
-          <div className="relative">
-            <Mail className="absolute left-[17px] top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+        <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
+          <div>
+            <label htmlFor="login-email" className={labelCls}>Email</label>
             <input
               id="login-email" name="email" type="email" autoComplete="email" required spellCheck={false}
               value={email} onChange={(e) => setEmail(e.target.value)}
               placeholder="usuario@etiplast.com" className={fieldCls}
             />
           </div>
-        </div>
 
-        <div>
-          <label htmlFor="login-password" className="mb-2.5 block text-[13.5px] font-extrabold uppercase tracking-[0.05em] text-muted-foreground">Contraseña</label>
-          <div className="relative">
-            <Lock className="absolute left-[17px] top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-            <input
-              id="login-password" name="password" type={showPassword ? "text" : "password"}
-              autoComplete="current-password" required
-              value={password} onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••" className={`${fieldCls} pr-14`}
-            />
-            <button
-              type="button" onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-              className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-            </button>
+          <div>
+            <label htmlFor="login-password" className={labelCls}>Contraseña</label>
+            <div className="relative">
+              <input
+                id="login-password" name="password" type={showPassword ? "text" : "password"}
+                autoComplete="current-password" required
+                value={password} onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••" className={`${fieldCls} pr-14`}
+              />
+              <button
+                type="button" onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                className="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-foreground-2 transition-colors hover:bg-card hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
           </div>
-        </div>
 
-        <label className="flex w-fit cursor-pointer items-center gap-2.5 text-[15px] font-semibold text-muted-foreground">
-          <input type="checkbox" defaultChecked className="h-[20px] w-[20px] rounded-[6px] border-[1.5px] border-border accent-gold" />
-          Recordarme
-        </label>
+          <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-[1rem] font-bold text-foreground">
+            <input type="checkbox" defaultChecked className="size-[1.375rem] rounded-md accent-primary" />
+            Recordarme
+          </label>
 
-        <button
-          type="submit" disabled={loading}
-          className="flex h-[60px] w-full items-center justify-center gap-2.5 rounded-[15px] bg-gold text-[19px] font-extrabold text-gold-foreground shadow-[0_18px_34px_-16px_rgba(245,235,74,0.45)] transition hover:-translate-y-px hover:brightness-95 disabled:pointer-events-none disabled:opacity-60"
-        >
-          {loading ? (
-            <><Loader2 className="h-5 w-5 animate-spin" />Ingresando…</>
-          ) : (
-            <>Entrar al sistema<ArrowRight className="h-5 w-5" strokeWidth={2.6} /></>
-          )}
-        </button>
-      </form>
+          <button
+            type="submit" disabled={loading}
+            className="flex h-[3.75rem] w-full items-center justify-center gap-2.5 rounded-full bg-primary text-[1.1875rem] font-bold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-60"
+          >
+            {loading ? (
+              <><Loader2 className="h-5 w-5 animate-spin" />Ingresando…</>
+            ) : (
+              <>Entrar al sistema<ArrowRight className="h-5 w-5" strokeWidth={2.6} /></>
+            )}
+          </button>
+        </form>
+      </div>
 
-      <p className="mt-8 text-center text-[13.5px] text-muted-foreground/70">
+      <p className="mt-6 text-center text-[0.875rem] text-muted-foreground">
         Etiplast ERP · © {new Date().getFullYear()} · Todos los derechos reservados
       </p>
     </div>
   )
 }
 
-// ── Página — split: marca (azul pleno) + formulario (navy) ───────────────────
+function Wordmark({ onHero = false }: { onHero?: boolean }) {
+  return (
+    <div className="flex items-center gap-3">
+      <LogoMark className={`size-12 ${onHero ? "text-white" : "text-brand dark:text-white"}`} />
+      <span className={`font-brand text-[1.875rem] font-bold lowercase leading-none tracking-tight ${onHero ? "text-white" : "text-foreground"}`}>
+        etiplast
+      </span>
+    </div>
+  )
+}
+
 export default function LoginPage() {
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-background text-foreground lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid min-h-dvh grid-cols-1 bg-background text-foreground lg:grid-cols-[1.05fr_1fr]">
+      {/* Hero de marca a sangre (sin tarjeta): de borde a borde y de arriba a abajo.
+          En celular queda como banda superior con wordmark + titular. */}
+      <section className="bg-hero relative isolate flex flex-col justify-between gap-10 overflow-hidden p-7 text-white sm:p-10 lg:p-14">
+        <MarcaAgua />
+        <Wordmark onHero />
 
-      {/* ══ Izquierda: la marca trabajando ══ */}
-      {/* Azul de la empresa PLANO (#292d96) — igual que el hero de etiplastargentina.com (bg-primary-500). */}
-      <section className="bg-brand relative flex flex-col justify-between overflow-hidden px-7 pt-8 text-white sm:px-12 sm:pt-11">
-        {/* Swirl gigante girando imperceptible */}
-        <Image
-          src="/logoSOLO.png" alt="" aria-hidden width={560} height={560} priority
-          className="login-swirl pointer-events-none select-none absolute -bottom-40 -right-40 w-[560px] max-w-none object-contain opacity-10 brightness-0 invert"
-        />
-
-        {/* Wordmark */}
-        <div className="relative flex items-center gap-3.5">
-          <Image src="/logoSOLO.png" alt="Etiplast" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
-          <span className="font-brand text-[30px] lowercase leading-none tracking-tight text-etiplast-500">
-            etiplast
-          </span>
-        </div>
-
-        {/* Titular editorial + datos reales */}
-        <div className="relative my-8 lg:my-10">
-          {/* Mismo tamaño que el hero de etiplastargentina.com (text-5xl→8xl, leading 0.92) */}
-          <h2 className="font-brand text-5xl font-bold leading-[0.92] tracking-tight sm:text-7xl lg:text-8xl">
+        <div>
+          <h2 className="font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-7xl lg:text-[5rem] xl:text-[6rem]">
             La planta,<br />en <span className="text-etiplast-500">una sola</span><br />pantalla.
           </h2>
-          <p className="mt-6 hidden max-w-[46ch] text-[18.5px] leading-relaxed text-white/75 lg:block">
+          <p className="mt-6 hidden max-w-[46ch] text-[1.1875rem] leading-relaxed text-white/80 lg:block">
             Clientes, presentaciones, órdenes de trabajo y stock — todo el circuito de Etiplast, ordenado y al alcance de un click.
           </p>
-          <div className="mt-9 hidden gap-10 lg:flex">
-            <div>
-              <div className="font-brand text-[32px] leading-none tracking-tight">Desde <span className="text-etiplast-500">2008</span></div>
-              <div className="mt-1.5 text-[12.5px] font-bold uppercase tracking-[0.14em] text-white/55">Fabricando en Córdoba</div>
-            </div>
-            <div>
-              <div className="font-brand text-[32px] leading-none tracking-tight">8 <span className="text-etiplast-500">colores</span></div>
-              <div className="mt-1.5 text-[12.5px] font-bold uppercase tracking-[0.14em] text-white/55">Impresión fotográfica</div>
-            </div>
-          </div>
         </div>
 
-        <div className="pb-10" />
       </section>
 
-      {/* ══ Derecha: formulario ══ */}
-      <section className="flex items-center justify-center px-6 py-12 sm:px-10">
-        <Suspense fallback={<div className="h-[520px] w-full max-w-[430px] animate-pulse rounded-3xl bg-white/5" />}>
+      {/* Formulario */}
+      <section className="flex flex-col items-center justify-center px-4 py-8 sm:px-8 lg:py-12">
+        <Suspense fallback={<div className="h-[32.5rem] w-full max-w-[480px] animate-pulse rounded-3xl bg-card" />}>
           <LoginForm />
         </Suspense>
       </section>

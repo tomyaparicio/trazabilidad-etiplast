@@ -9,14 +9,13 @@ import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog"
 import {
-  ShieldCheck, Plus, Check, Trash2, Loader2, Lock, AlertCircle, RefreshCw, Save, Eye,
+  ShieldCheck, Plus, Check, Trash2, Loader2, Lock, AlertCircle, RefreshCw, Save, User,
 } from "lucide-react"
 
 // Vistas/módulos que pertenecen a la sección Administración del sistema. La UI
@@ -141,16 +140,12 @@ export default function RolesPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow="ADMINISTRACIÓN"
+        eyebrow="Administración"
         title="Roles y permisos"
         subtitle="Definí qué secciones ve y qué acciones puede hacer cada rol."
-        icon={ShieldCheck}
         actions={
-          <Button
-            onClick={() => setNuevoOpen(true)}
-            className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95"
-          >
-            <Plus className="h-4 w-4" />
+          <Button onClick={() => setNuevoOpen(true)}>
+            <Plus />
             Nuevo rol
           </Button>
         }
@@ -162,93 +157,91 @@ export default function RolesPage() {
           title="No se pudieron cargar los roles"
           description={error}
           action={
-            <Button variant="outline" size="sm" onClick={fetchAll} className="gap-1.5">
-              <RefreshCw className="h-3.5 w-3.5" />
+            <Button variant="outline" size="sm" onClick={fetchAll}>
+              <RefreshCw />
               Reintentar
             </Button>
           }
         />
       ) : loading ? (
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-          <div className="h-72 animate-pulse rounded-2xl bg-muted" />
-          <div className="h-[28rem] animate-pulse rounded-2xl bg-muted" />
+        <div className="grid gap-5 lg:grid-cols-[22.5rem_1fr]">
+          <div className="h-72 animate-pulse rounded-3xl bg-card shadow-card" />
+          <div className="h-[28rem] animate-pulse rounded-3xl bg-card shadow-card" />
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+        <div className="grid items-start gap-5 lg:grid-cols-[22.5rem_1fr]">
           {/* ── Lista de roles ── */}
-          <aside className="space-y-2 lg:sticky lg:top-6 lg:self-start">
-            {roles.map((r) => {
-              const active = r.id === selectedId
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setSelectedId(r.id)}
-                  className={`w-full rounded-2xl border p-4 text-left transition-colors ${
-                    active
-                      ? "border-gold/40 bg-gold/[0.07] ring-1 ring-gold/25"
-                      : "border-border bg-card hover:bg-muted/60"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-foreground">{r.nombre}</span>
-                    {r.protegido && (
-                      <Lock className="h-3.5 w-3.5 shrink-0 text-gold" aria-label="Rol protegido" />
-                    )}
-                  </div>
-                  <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{r.clave}</p>
-                  <p className="mt-2 text-[11px] text-muted-foreground">
-                    {r.vistas.length} vistas · {r.acciones.length} acciones
-                  </p>
-                </button>
-              )
-            })}
+          <aside className="rounded-3xl bg-card p-[1.125rem_1.25rem] shadow-card lg:sticky lg:top-6">
+            <div className="mb-3 flex items-baseline gap-2">
+              <h2 className="font-display text-[1.3125rem] font-bold">Roles</h2>
+              <span className="text-sm font-medium text-muted-foreground">{roles.length} roles</span>
+            </div>
+            <div className="space-y-2">
+              {roles.map((r) => {
+                const active = r.id === selectedId
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setSelectedId(r.id)}
+                    aria-pressed={active}
+                    className={`flex w-full items-center gap-3.5 rounded-2xl p-3 text-left transition-colors ${
+                      active ? "bg-subtle ring-2 ring-lila" : "hover:bg-subtle"
+                    }`}
+                  >
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila">
+                      {r.protegido ? <ShieldCheck className="size-5" /> : <User className="size-5" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[1.0625rem] font-semibold text-foreground">{r.nombre}</span>
+                        {r.protegido && (
+                          <Lock className="size-4 shrink-0 text-foreground-2" aria-label="Rol protegido" />
+                        )}
+                        <span className="truncate font-mono text-sm text-foreground-2">{r.clave}</span>
+                      </span>
+                      <span className="mt-0.5 block text-sm text-foreground-2">
+                        {r.vistas.length} vistas · {r.acciones.length} acciones
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </aside>
 
           {/* ── Editor del rol seleccionado ── */}
           {selected && catalogo ? (
-            <section className="min-w-0 space-y-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <section className="min-w-0 space-y-6 rounded-3xl bg-card p-5 shadow-card sm:p-[1.625rem_1.875rem]">
               {/* Cabecera del editor */}
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="min-w-[13.75rem] flex-1">
+                  <label htmlFor="rol-nombre" className="mb-1.5 block text-sm font-bold text-foreground">
                     Nombre del rol
                   </label>
                   <Input
+                    id="rol-nombre"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
                     disabled={readOnly}
-                    className="h-11 max-w-sm rounded-xl bg-input text-base font-semibold"
+                    className="font-semibold"
                   />
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Badge className="border border-border bg-muted font-mono text-[11px] text-muted-foreground">
-                      {selected.clave}
-                    </Badge>
-                    {selected.protegido && (
-                      <Badge className="border border-gold/25 bg-gold/10 text-gold">
-                        <Lock className="mr-1 h-3 w-3" /> Protegido · acceso total
-                      </Badge>
-                    )}
-                  </div>
+                </div>
+                <div>
+                  <span className="mb-1.5 block text-sm font-bold text-foreground">Clave</span>
+                  <span className="flex h-12 items-center rounded-2xl bg-subtle px-5 font-mono text-base font-bold text-lila">
+                    {selected.clave}
+                  </span>
                 </div>
 
                 {!selected.protegido && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setToDelete(selected)}
-                      className="h-10 gap-1.5 rounded-xl border-red-500/20 text-red-400 hover:bg-red-500/10"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" onClick={() => setToDelete(selected)} className="text-bad">
+                      <Trash2 />
                       Eliminar
                     </Button>
-                    <Button
-                      onClick={handleSave}
-                      disabled={!dirty || saving}
-                      className="h-10 gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
-                    >
-                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    <Button onClick={handleSave} disabled={!dirty || saving}>
+                      {saving ? <Loader2 className="animate-spin" /> : <Save />}
                       Guardar cambios
                     </Button>
                   </div>
@@ -256,17 +249,19 @@ export default function RolesPage() {
               </div>
 
               {selected.protegido && (
-                <p className="rounded-xl border border-gold/20 bg-gold/[0.06] px-4 py-3 text-sm text-muted-foreground">
-                  El rol <strong className="text-foreground">Administrador</strong> tiene acceso total y no puede
-                  modificarse: garantiza que el sistema nunca quede sin administrador.
+                <p className="flex items-start gap-3 rounded-2xl bg-lila-soft px-4 py-3 text-base text-foreground">
+                  <Lock className="mt-0.5 size-5 shrink-0 text-lila" />
+                  <span>
+                    <strong>Protegido · acceso total.</strong> El rol <strong>Administrador</strong> no puede
+                    modificarse: garantiza que el sistema nunca quede sin administrador.
+                  </span>
                 </p>
               )}
 
               {/* ── Vistas ── */}
               <PermSection
-                icon={<Eye className="h-4 w-4 text-gold" />}
                 titulo="Vistas"
-                descripcion="Secciones que el rol ve en el menú lateral."
+                descripcion="Secciones que el rol ve en el menú."
               >
                 <VistasGrid
                   vistas={catalogo.vistas.filter((v) => !VISTAS_ADMIN.has(v.clave))}
@@ -286,32 +281,25 @@ export default function RolesPage() {
 
               {/* ── Acciones ── */}
               <PermSection
-                icon={<ShieldCheck className="h-4 w-4 text-gold" />}
                 titulo="Acciones"
                 descripcion="Qué puede hacer el rol dentro de cada módulo."
               >
-                <div className="space-y-3">
-                  {catalogo.modulos.filter((m) => !MODULOS_ADMIN.has(m.clave)).map((mod) => (
-                    <ModuloRow
-                      key={mod.clave} mod={mod} acciones={acciones} protegido={selected.protegido}
-                      disabled={readOnly} onToggleAccion={toggleAccion} onToggleModulo={() => toggleModulo(mod)}
-                    />
-                  ))}
-                </div>
+                <MatrizAcciones
+                  modulos={catalogo.modulos.filter((m) => !MODULOS_ADMIN.has(m.clave))}
+                  acciones={acciones} protegido={selected.protegido} disabled={readOnly}
+                  onToggleAccion={toggleAccion} onToggleModulo={toggleModulo}
+                />
                 <GrupoAdmin>
-                  <div className="space-y-3">
-                    {catalogo.modulos.filter((m) => MODULOS_ADMIN.has(m.clave)).map((mod) => (
-                      <ModuloRow
-                        key={mod.clave} mod={mod} acciones={acciones} protegido={selected.protegido}
-                        disabled={readOnly} onToggleAccion={toggleAccion} onToggleModulo={() => toggleModulo(mod)}
-                      />
-                    ))}
-                  </div>
+                  <MatrizAcciones
+                    modulos={catalogo.modulos.filter((m) => MODULOS_ADMIN.has(m.clave))}
+                    acciones={acciones} protegido={selected.protegido} disabled={readOnly}
+                    onToggleAccion={toggleAccion} onToggleModulo={toggleModulo}
+                  />
                 </GrupoAdmin>
               </PermSection>
             </section>
           ) : (
-            <section className="rounded-2xl border border-border bg-card p-10">
+            <section className="rounded-3xl bg-card p-10 shadow-card">
               <EmptyState
                 icon={<ShieldCheck className="h-8 w-8 text-muted-foreground" strokeWidth={1.5} />}
                 title="Elegí un rol"
@@ -347,16 +335,15 @@ export default function RolesPage() {
 // Subcomponentes de presentación
 // ─────────────────────────────────────────────────────────────────────────────
 
-function PermSection({ icon, titulo, descripcion, children }: {
-  icon: React.ReactNode; titulo: string; descripcion: string; children: React.ReactNode
+function PermSection({ titulo, descripcion, children }: {
+  titulo: string; descripcion: string; children: React.ReactNode
 }) {
   return (
-    <div className="space-y-3 border-t border-border pt-5">
-      <div className="flex items-center gap-2">
-        {icon}
-        <h3 className="text-sm font-semibold text-foreground">{titulo}</h3>
+    <div className="space-y-3 border-t border-border pt-6">
+      <div>
+        <h3 className="font-display text-[1.3125rem] font-bold text-foreground">{titulo}</h3>
+        <p className="text-base text-foreground-2">{descripcion}</p>
       </div>
-      <p className="text-xs text-muted-foreground">{descripcion}</p>
       <div className="space-y-4 pt-1">{children}</div>
     </div>
   )
@@ -365,9 +352,9 @@ function PermSection({ icon, titulo, descripcion, children }: {
 /** Envuelve el bloque "Administración (reservado)" con una etiqueta discreta. */
 function GrupoAdmin({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-border/70 bg-muted/30 p-3">
-      <p className="mb-3 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        <Lock className="h-3 w-3" /> Administración · reservado a administradores
+    <div className="space-y-3 pt-2">
+      <p className="flex items-center gap-2 text-base font-bold text-foreground-2">
+        <Lock className="size-4" /> Administración (reservado)
       </p>
       {children}
     </div>
@@ -381,82 +368,134 @@ function VistasGrid({ vistas, isOn, onToggle, disabled }: {
   disabled: boolean
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {vistas.map((v) => (
-        <Toggle key={v.clave} label={v.nombre} on={isOn(v.clave)} disabled={disabled} onClick={() => onToggle(v.clave)} />
+        <button
+          key={v.clave}
+          type="button"
+          role="switch"
+          aria-checked={isOn(v.clave)}
+          disabled={disabled}
+          onClick={() => onToggle(v.clave)}
+          className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-subtle px-4 py-2.5 text-left text-base font-bold text-foreground transition-colors hover:bg-subtle/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          <span className="min-w-0">{v.nombre}</span>
+          <Switch on={isOn(v.clave)} />
+        </button>
       ))}
     </div>
   )
 }
 
-function ModuloRow({ mod, acciones, protegido, disabled, onToggleAccion, onToggleModulo }: {
-  mod: RoleCatalogo["modulos"][number]
+/** Interruptor visual (el botón que lo envuelve lleva el rol y el estado). */
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`relative inline-flex h-[1.625rem] w-[2.875rem] shrink-0 items-center rounded-full transition-colors ${
+        on ? "bg-primary" : "bg-neutral-soft ring-1 ring-inset ring-border"
+      }`}
+    >
+      <span
+        className={`absolute size-5 rounded-full shadow-sm transition-all ${
+          on ? "left-[1.4375rem] bg-white" : "left-[0.1875rem] bg-muted-foreground"
+        }`}
+      />
+    </span>
+  )
+}
+
+/** Casilla visual (el botón que la envuelve lleva el rol y el estado). */
+function Casilla({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex size-7 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
+        on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"
+      }`}
+    >
+      {on && <Check className="size-4" strokeWidth={3} />}
+    </span>
+  )
+}
+
+const ACCIONES_ORDEN = ["ver", "crear", "editar", "borrar", "aprobar"]
+
+function MatrizAcciones({ modulos, acciones, protegido, disabled, onToggleAccion, onToggleModulo }: {
+  modulos: RoleCatalogo["modulos"]
   acciones: Set<string>
   protegido: boolean
   disabled: boolean
   onToggleAccion: (key: string) => void
-  onToggleModulo: () => void
+  onToggleModulo: (mod: RoleCatalogo["modulos"][number]) => void
 }) {
-  const keys = mod.acciones.map((a) => `${mod.clave}:${a}`)
-  const allOn = protegido || keys.every((k) => acciones.has(k))
+  // Columnas = las acciones que existan en estos módulos (en el orden de siempre).
+  const presentes = new Set(modulos.flatMap((m) => m.acciones))
+  const columnas = [
+    ...ACCIONES_ORDEN.filter((a) => presentes.has(a)),
+    ...[...presentes].filter((a) => !ACCIONES_ORDEN.includes(a)),
+  ]
+  const grilla = { gridTemplateColumns: `minmax(130px,1.5fr) 90px repeat(${columnas.length}, minmax(64px,1fr))` }
+
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-background/40 px-4 py-3">
-      <button
-        type="button"
-        onClick={onToggleModulo}
-        disabled={disabled}
-        className="w-32 shrink-0 text-left text-sm font-medium text-foreground disabled:cursor-not-allowed"
-      >
-        {mod.nombre}
-        <span className={`ml-1.5 text-[11px] ${allOn ? "text-gold" : "text-muted-foreground"}`}>
-          {allOn ? "· todo" : ""}
-        </span>
-      </button>
-      <div className="flex flex-1 flex-wrap gap-2">
-        {mod.acciones.map((a) => {
-          const key = `${mod.clave}:${a}`
+    <div>
+      {/* Encabezado: sólo en pantallas anchas (en celular cada fila rotula sus casillas). */}
+      <div className="hidden gap-2 border-b border-border px-1 pb-2 text-sm font-semibold text-foreground-2 md:grid" style={grilla}>
+        <span>Módulo</span>
+        <span>Todo</span>
+        {columnas.map((a) => <span key={a} className="text-center">{ACCION_LABEL[a] ?? a}</span>)}
+      </div>
+      <div className="space-y-2 md:space-y-0">
+        {modulos.map((mod) => {
+          const keys = mod.acciones.map((a) => `${mod.clave}:${a}`)
+          const allOn = protegido || keys.every((k) => acciones.has(k))
           return (
-            <Toggle
-              key={key}
-              label={ACCION_LABEL[a] ?? a}
-              on={protegido ? true : acciones.has(key)}
-              disabled={disabled}
-              onClick={() => onToggleAccion(key)}
-              size="sm"
-            />
+            <div
+              key={mod.clave}
+              className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-subtle px-4 py-3 md:block md:rounded-none md:border-b md:border-border md:bg-transparent md:px-1 md:py-2.5"
+            >
+              <div className="contents md:grid md:items-center md:gap-2" style={grilla}>
+                <span className="min-w-[8rem] flex-1 text-base font-bold text-foreground md:flex-none">{mod.nombre}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={allOn}
+                  aria-label={`Todo en ${mod.nombre}`}
+                  disabled={disabled}
+                  onClick={() => onToggleModulo(mod)}
+                  className="flex items-center gap-2 rounded-full text-sm font-semibold text-foreground-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  <Switch on={allOn} />
+                  <span className="md:sr-only">Todo</span>
+                </button>
+                {columnas.map((a) => {
+                  if (!mod.acciones.includes(a)) {
+                    return <span key={a} aria-hidden className="hidden md:block" />
+                  }
+                  const key = `${mod.clave}:${a}`
+                  const on = protegido ? true : acciones.has(key)
+                  return (
+                    <button
+                      key={a}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      aria-label={`${ACCION_LABEL[a] ?? a} en ${mod.nombre}`}
+                      disabled={disabled}
+                      onClick={() => onToggleAccion(key)}
+                      className="flex min-h-11 items-center justify-center gap-2 rounded-full px-1 text-sm font-semibold text-foreground-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      <Casilla on={on} />
+                      <span className="md:sr-only">{ACCION_LABEL[a] ?? a}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )
         })}
       </div>
     </div>
-  )
-}
-
-function Toggle({ label, on, disabled, onClick, size = "md" }: {
-  label: string; on: boolean; disabled: boolean; onClick: () => void; size?: "sm" | "md"
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={on}
-      className={`inline-flex items-center gap-1.5 rounded-lg border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
-        size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-[13px]"
-      } ${
-        on
-          ? "border-gold/40 bg-gold/15 text-gold"
-          : "border-border bg-background text-muted-foreground hover:bg-muted"
-      }`}
-    >
-      <span
-        className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
-          on ? "border-gold bg-gold text-gold-foreground" : "border-muted-foreground/40"
-        }`}
-      >
-        {on && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-      </span>
-      {label}
-    </button>
   )
 }
 
@@ -495,40 +534,35 @@ function CrearRolDialog({ open, onClose, onCreated }: {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v && !saving) onClose() }}>
-      <DialogContent className="border-border bg-card sm:max-w-[440px]">
+      <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-foreground">
-            <ShieldCheck className="h-5 w-5 text-gold" />
+          <DialogTitle className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila"><ShieldCheck className="size-5" /></span>
             Nuevo rol
           </DialogTitle>
           <DialogDescription>Dale un nombre. Después configurás sus vistas y acciones.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">{error}</div>
+            <div className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">{error}</div>
           )}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Nombre del rol <span className="text-red-400">*</span>
+            <label className="block text-sm font-bold text-foreground">
+              Nombre del rol <span className="text-bad">*</span>
             </label>
             <Input
               autoFocus
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej. Vendedor, Supervisor de producción…"
-              className="h-11 rounded-xl bg-input"
             />
           </div>
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-xl border-border">
+            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
               Cancelar
             </Button>
-            <Button
-              type="submit"
-              disabled={saving || !nombre.trim()}
-              className="gap-2 rounded-xl bg-gold text-gold-foreground hover:bg-gold hover:brightness-95"
-            >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={saving || !nombre.trim()}>
+              {saving && <Loader2 className="animate-spin" />}
               Crear rol
             </Button>
           </DialogFooter>

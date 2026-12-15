@@ -1,349 +1,250 @@
 "use client"
 
 /**
- * Qué pedidos hay en la planta, uno por renglón, el más viejo arriba.
+ * Qué hay en la planta ahora, en la columna de la derecha (maqueta «Inicio»):
  *
- * Es la única parte del dashboard que dice QUÉ HACER. Los cinco números de
- * `OrdenesPorEtapa` contestan «cuánto hay en cada paso»; esto contesta «a cuál
- * voy a buscar», que es la pregunta del que mira el tablero parado en la
- * planta.
+ *  - «Impresoras»: cada impresora con la orden que tiene cargada, quién la
+ *    escaneó y hace cuánto; las libres, con «Libre».
+ *  - «Esperan …»: las órdenes trabadas — pasaron por una etapa y nadie las
+ *    escaneó en la siguiente, así que están en la planta pero en ninguna
+ *    máquina. Es lo único accionable de la pantalla, por eso va primero.
+ *  - «En máquina ahora»: las que tienen el pase abierto en extrusión,
+ *    impresión o troquelado (las de impresión que ya se ven en la grilla de
+ *    impresoras no se repiten).
  *
- * Reemplaza a «En planta ahora» (`planta-en-vivo.tsx`), que mostraba lo mismo
- * pero leyendo `maquinas` + `etapas`. Esos dos campos se arman con los pases
- * ABIERTOS, así que se comen las órdenes cuyo último pase lo cerró el escaneo
- * de la orden siguiente al entrar a la misma máquina — justo las trabadas, que
- * son las únicas accionables. Esta lista sale de `pasos`, donde el backend
- * reparte cada orden no cancelada en exactamente un paso: no se pierde
- * ninguna.
- *
- * El orden es por antigüedad y no por número de orden ni por paso: el pedido
- * que hace tres días que no se mueve es el que hay que ir a buscar, y en una
- * lista ordenada por OT queda sexto.
- *
- * Entran los pasos 1 a 4. El 5 (finalizado) no: esas órdenes ya salieron de la
- * planta y no hay nada que hacer con ellas acá.
+ * Todo sale de `useTablero()` (`GET /api/produccion/tablero`): `maquinas` para
+ * las impresoras y `pasos` para el resto, que reparte cada orden en exactamente
+ * un paso y no se come las trabadas. Cada paso trae como mucho las 20 órdenes
+ * más recientes; si alguno vino recortado se avisa abajo.
  */
 import {
-  PASOS_ORDENADOS, SIGUIENTE_DE, estaTrabada,
-  type ClavePaso, type OrdenEnPaso, type PasoTablero,
+  PASOS_DE_PLANTA, SIGUIENTE_DE, TITULO_PASO, estaTrabada,
+  type ClavePaso, type MaquinaTablero, type OrdenEnPaso, type TableroProduccion,
 } from "@/lib/api/types"
 import { desdeHaceCorto } from "@/lib/fechas"
-import { useTablero } from "@/lib/use-tablero"
-import { AlertTriangle, ArrowRight, CircleSlash } from "lucide-react"
+import { nombreMaquina } from "@/lib/recorrido-ordenes"
+import { Badge } from "@/components/ui/badge"
+import { AlertTriangle, ArrowUpRight } from "lucide-react"
 import Link from "next/link"
+import { BotonFant, SUP, TIT, iniciales, nf, nombreCorto } from "./piezas"
+import { ICONO_PASO } from "./ordenes-por-etapa"
 
-const nf = new Intl.NumberFormat("es-AR")
-
-/** Los cuatro pasos que todavía están DENTRO del recorrido. */
-const EN_RECORRIDO: ClavePaso[] = ["orden_trabajo", "extrusion", "impresion", "troquelado"]
-
-/** Cuántos pedidos hay, con el singular bien, que es lo que se lee en voz alta. */
-const pedidos = (n: number) => (n === 1 ? "1 pedido" : `${nf.format(n)} pedidos`)
-
-type Fila = {
-  orden: OrdenEnPaso
-  paso: PasoTablero
-  /** Pasó por la etapa y nadie la escaneó en la siguiente: está entre dos máquinas. */
-  trabada: boolean
-  /** Hace cuánto que está donde está, en ms. `-1` = sin fecha, van al final. */
-  antiguedad: number
+/** «hace 3 h», «hace 1 día», «recién». */
+export function hace(iso: string | null): string {
+  const c = desdeHaceCorto(iso)
+  if (!c) return ""
+  return c === "recién" ? c : `hace ${c}`
 }
 
-/** `-1` y no `NaN` ni `0`: `NaN` rompe el `sort` y `0` la mandaría al principio. */
-function antiguedadMs(iso: string | null, ahora: number): number {
-  if (!iso) return -1
-  const t = new Date(iso).getTime()
-  return Number.isNaN(t) ? -1 : ahora - t
+/** «Impresión lista», «Troquelado listo»: el paso que la orden ya terminó. */
+const LISTA: Partial<Record<ClavePaso, string>> = {
+  extrusion: "Extrusión lista",
+  impresion: "Impresión lista",
+  troquelado: "Troquelado listo",
 }
 
-/**
- * Aplana los pasos 1 a 4 en una sola lista, la más vieja primero.
- *
- * `total` es la suma de los `paso.total`, no el largo de la lista: cada paso
- * viene con tope de 20 órdenes, así que las dos cosas no son lo mismo y el
- * número que se muestra tiene que ser el de verdad.
- */
-function aplanar(pasos: PasoTablero[]): { filas: Fila[]; total: number } {
-  const ahora = Date.now()
-  const enRecorrido = pasos.filter((p) => EN_RECORRIDO.includes(p.clave))
-  const filas = enRecorrido.flatMap((paso) =>
-    paso.ordenes.map((orden) => ({
-      orden,
-      paso,
-      trabada: estaTrabada(paso.clave, orden.en_maquina),
-      antiguedad: antiguedadMs(orden.desde, ahora),
-    })),
+type Fila = { orden: OrdenEnPaso; clave: ClavePaso }
+
+const msDe = (iso: string | null) => {
+  const t = iso ? new Date(iso).getTime() : NaN
+  return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
+}
+
+// ── Impresoras ──────────────────────────────────────────────────────────────
+
+export function Impresoras({ datos }: { datos: TableroProduccion | null }) {
+  // Las ocupadas primero, como en la maqueta; dentro de cada grupo, el orden del backend.
+  const maquinas = [...(datos?.maquinas ?? [])].sort((a, b) => Number(b.orden !== null) - Number(a.orden !== null))
+  const ocupadas = maquinas.filter((m) => m.orden).length
+  const libres = maquinas.length - ocupadas
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className={TIT}>
+          Impresoras
+          <span className={SUP}>
+            {datos
+              ? maquinas.length === 0
+                ? "Sin impresoras cargadas"
+                : `${nf.format(ocupadas)} imprimiendo, ${nf.format(libres)} ${libres === 1 ? "libre" : "libres"}`
+              : "Leyendo el tablero…"}
+          </span>
+        </h2>
+        <BotonFant href="/planificacion">
+          Tablero <ArrowUpRight aria-hidden className="size-[1.125rem]" strokeWidth={2.4} />
+        </BotonFant>
+      </div>
+
+      {datos && maquinas.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5">
+          {maquinas.map((m) => <Impresora key={m.id} maquina={m} />)}
+        </div>
+      )}
+    </div>
   )
-  filas.sort((a, b) => b.antiguedad - a.antiguedad)
-  return { filas, total: enRecorrido.reduce((n, p) => n + p.total, 0) }
 }
 
-export function PedidosEnPlanta() {
-  const { datos } = useTablero()
-
-  // Mientras no hay dato la tarjeta se dibuja igual, con un renglón neutro: si
-  // desapareciera, el dashboard saltaría cuando contesta Railway. El error de
-  // la API lo canta `OrdenesPorEtapa` arriba — repetirlo acá es ruido.
-  if (!datos) {
+function Impresora({ maquina }: { maquina: MaquinaTablero }) {
+  const o = maquina.orden
+  if (!o) {
     return (
-      <Marco total={null} truncada={null} cabecera={false}>
-        <p className="px-5 py-8 text-base font-semibold text-muted-foreground sm:px-6">
-          Leyendo el tablero de planta…
-        </p>
-      </Marco>
+      <div className="flex min-h-[5.25rem] min-w-0 flex-col justify-between gap-1.5 rounded-[1.25rem] p-3 ring-[1.5px] ring-inset ring-border">
+        <div className="flex items-center justify-between gap-1.5">
+          <b className="truncate text-base font-bold">{maquina.nombre}</b>
+          <Badge variant="ok" className="h-[1.625rem] px-2.5 text-[0.8125rem]">Libre</Badge>
+        </div>
+        <span className="text-sm text-muted-foreground">Sin orden cargada</span>
+      </div>
     )
   }
-
-  const { filas, total } = aplanar(datos.pasos)
-  // Misma redacción que los otros bloques, pero diciendo la verdad entera: la
-  // lista llega ordenada por antigüedad y el recorte del backend se queda con
-  // las 20 MÁS RECIENTES de cada paso, así que lo que puede faltar es
-  // justamente lo más viejo — que es lo que esta pantalla ordena primero.
-  const truncada = filas.length < total ? filas.length : null
-  // `?.` aunque el tipo diga que `resumen` viene siempre: `normalizar()` en
-  // `use-tablero` le pone default a `maquinas`, `etapas`, `pendientes`… pero
-  // NO a `resumen`. Vercel y Railway se deployan por separado, así que hay una
-  // ventana en la que esta pantalla ya es nueva y la API todavía no manda la
-  // clave; sin esto el bloque entero se cae. Misma defensa que `Canceladas` en
-  // `OrdenesPorEtapa`.
-  const sinUbicar = datos.resumen?.sin_ubicar ?? 0
-
-  return (
-    <Marco total={total} truncada={truncada} cabecera={filas.length > 0}>
-      {filas.length === 0 ? (
-        <div className="px-5 py-8 sm:px-6">
-          <p className="text-lg font-bold text-foreground">No hay ningún pedido en la planta.</p>
-          <p className="mt-2 max-w-[70ch] text-base font-semibold text-muted-foreground">
-            Acá aparece cada pedido desde que se carga la orden hasta que se cierra. En cuanto
-            alguien escanee un QR en una máquina, el pedido entra a esta lista.
-          </p>
-        </div>
-      ) : (
-        <ul>
-          {filas.map((f) => (
-            <li key={`${f.paso.clave}-${f.orden.id}`} className="border-b border-border last:border-b-0">
-              <Renglon fila={f} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* Las que están en producción y nadie escaneó nunca. Caen en el paso 1 y
-          salen en la lista de arriba, pero mezcladas con las recién cargadas:
-          una orden sin arrancar es normal, una EN PRODUCCIÓN sin un solo
-          escaneo es un agujero en el seguimiento y hay que decirlo aparte.
-          Este aviso venía de «En planta ahora» y se conserva tal cual. */}
-      {sinUbicar > 0 && (
-        <p className="m-5 flex items-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-base font-bold text-amber-700 sm:mx-6 dark:text-amber-300">
-          <CircleSlash aria-hidden className="size-5 shrink-0" />
-          {sinUbicar === 1
-            ? "1 orden en producción sin escanear: no se sabe dónde está."
-            : `${nf.format(sinUbicar)} órdenes en producción sin escanear: no se sabe dónde están.`}
-        </p>
-      )}
-    </Marco>
-  )
-}
-
-/** La tarjeta, con el encabezado y la cabecera de columnas. */
-function Marco({
-  total, truncada, cabecera, children,
-}: {
-  total: number | null
-  truncada: number | null
-  /** La cabecera de columnas sólo tiene sentido si abajo hay renglones. */
-  cabecera: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <section className="eti-in overflow-hidden rounded-3xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="font-display text-[21px] tracking-tight text-foreground">
-            Qué hay en la planta
-          </h2>
-          {total !== null && (
-            <span className="rounded-full bg-primary/15 px-3 py-1 text-[13px] font-bold text-primary-700 dark:text-primary-300">
-              {pedidos(total)}
-            </span>
-          )}
-        </div>
-        <Link
-          href="/planificacion"
-          className="inline-flex shrink-0 items-center gap-1.5 border-b-2 border-gold pb-0.5 text-[13.5px] font-semibold text-foreground hover:text-brand dark:hover:text-primary-300"
-        >
-          Ver tablero <ArrowRight aria-hidden className="size-3.5" />
-        </Link>
-      </div>
-
-      {truncada !== null && (
-        <p className="px-5 pb-3 text-[13px] font-semibold text-muted-foreground sm:px-6">
-          Se ven {nf.format(truncada)}: de cada paso llegan como mucho las 20 más recientes, así
-          que puede faltar alguna todavía más vieja.
-        </p>
-      )}
-
-      {/* La cabecera sólo en pantalla ancha: abajo de md el renglón se apila y
-          una cabecera de tres columnas no tendría a qué apuntar. Y sólo si hay
-          renglones: rotular columnas vacías arriba de «no hay ningún pedido»
-          es decorado que confunde. */}
-      {cabecera && (
-        <div className="hidden grid-cols-[minmax(0,1fr)_248px_148px] gap-4 border-y border-border px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.15em] text-muted-foreground sm:px-6 md:grid">
-          <span>Pedido</span>
-          <span>Dónde está</span>
-          <span className="text-right">Hace</span>
-        </div>
-      )}
-
-      {children}
-    </section>
-  )
-}
-
-/**
- * Un pedido.
- *
- * La trabada se marca con TRES señales y no sólo con color: barra gruesa a la
- * izquierda, ícono y texto. El que mira el tablero puede ser daltónico y la
- * pantalla de la oficina se mira de lejos y de costado — la barra es lo que se
- * ve primero desde tres metros.
- *
- * El ámbar es el mismo que usa `OrdenesPorEtapa` para lo trabado: en esta
- * pantalla ámbar significa una sola cosa. El dorado queda reservado a «acá
- * está ahora» (la marca del carril), que es otra cosa distinta.
- */
-function Renglon({ fila }: { fila: Fila }) {
-  const { orden, paso, trabada } = fila
-  const siguiente = SIGUIENTE_DE[paso.clave]
-  const hace = desdeHaceCorto(orden.desde)
-  // Debajo del tiempo: quién o qué máquina lo tiene. En el paso 1 no hay ni
-  // uno ni otro porque la orden todavía no entró a ninguna máquina.
-  const quien = trabada
-    ? siguiente
-      ? `esperando ${siguiente}`
-      : "esperando"
-    : (orden.operario ?? orden.maquina ?? (paso.clave === "orden_trabajo" ? "sin arrancar" : ""))
-
-  // El `pl` compensa los 5 px de la barra para que el renglón trabado no
-  // quede corrido respecto de los demás.
-  //
-  // `amber-600` en claro y `amber-300` en oscuro, no un ámbar único: contra la
-  // tarjeta blanca, `amber-500` da 2,13:1 y WCAG 1.4.11 pide 3:1 para un
-  // elemento gráfico. `amber-600` da 3,22:1 y `amber-300` sobre la tarjeta
-  // oscura, 12,16:1.
+  const quien = nombreCorto(o.operario)
   return (
     <Link
-      href={`/ordenes?buscar=${orden.numero}`}
-      className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4 pr-5 transition hover:bg-accent sm:pr-6 md:grid md:grid-cols-[minmax(0,1fr)_248px_148px] md:items-center ${
-        trabada
-          ? "border-l-[5px] border-l-amber-600 bg-amber-400/[0.07] pl-[15px] sm:pl-[19px] dark:border-l-amber-300"
-          : "pl-5 sm:pl-6"
-      }`}
+      href={`/ordenes?buscar=${o.numero}`}
+      className="flex min-w-0 flex-col gap-1 rounded-[1.25rem] bg-subtle p-3 transition-colors hover:bg-lila-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[17px] font-extrabold leading-tight text-foreground">
-          {orden.producto ?? "Sin producto cargado"}
-        </p>
-        {/* El número de orden resalta por PESO y no por color. Dos razones,
-            las dos medidas:
-             - Adentro de esta tarjeta el dorado significa una sola cosa, «acá
-               está ahora» (la marca del carril). Pintar también el OT de
-               dorado rompe esa lectura.
-             - `text-gold` no sirve igual: `globals.css` declara
-               `@utility text-gold { color: var(--gold-text) }` justamente para
-               esto, pero Tailwind emite DESPUÉS su propia
-               `.text-gold { color: var(--gold) }` (sale de `--color-gold` en
-               el `@theme`) con la misma especificidad, así que gana la última
-               y el override no hace nada. Verificado en el CSS servido: las
-               dos reglas están, la de `--gold` segunda. En tema claro eso deja
-               el OT en #f5eb4a sobre blanco = 1,25:1.
-            Así queda 17,5:1 en claro y 16,05:1 en oscuro. */}
-        <p className="mt-1 truncate text-sm font-semibold text-muted-foreground">
-          <span className="font-bold text-foreground">{orden.numero}</span>
-          {" · "}
-          {orden.cliente ?? "Sin cliente"}
-          {orden.cantidad !== null && <> · {nf.format(orden.cantidad)} u</>}
-        </p>
+      <div className="flex items-center justify-between gap-1.5">
+        <b className="truncate text-base font-bold">{maquina.nombre}</b>
+        {/* Punto «imprimiendo»: azul de marca en claro, amarillo en oscuro. */}
+        <span
+          role="img"
+          aria-label="Imprimiendo"
+          className="size-2.5 shrink-0 rounded-full bg-primary ring-4 ring-info-soft dark:bg-gold dark:ring-gold/25"
+        />
       </div>
-
-      {/* En el celular el carril se va al renglón de abajo (`order-last` +
-          `w-full`): arriba quedan el pedido y el tiempo, que es lo que se lee
-          de un barrido. En md manda el grid y estas clases no aplican. */}
-      <div className="order-last flex w-full items-center gap-2 md:order-none md:w-auto">
-        <Carril paso={paso.numero} />
-        <span className="text-[13px] font-bold text-primary-700 dark:text-primary-300">
-          <span className="sr-only">Paso {paso.numero} de 5: </span>
-          {paso.titulo}
-        </span>
-      </div>
-
-      <div className="shrink-0 md:text-right">
-        <p
-          className={`flex items-center gap-1.5 text-[15px] font-bold tabular-nums md:justify-end ${
-            trabada ? "text-amber-700 dark:text-amber-300" : "text-foreground"
-          }`}
-        >
-          {trabada && <AlertTriangle aria-hidden className="size-4 shrink-0" />}
-          {hace || "sin fecha"}
-        </p>
-        {/* Sin `truncate`: acá dice QUÉ falta («esperando troquelado»), y
-            cortado a «esperando troquel…» deja de servir. Si no entra,
-            envuelve. */}
+      <span className="mt-0.5 font-mono text-xl font-medium leading-tight text-lila">{o.numero}</span>
+      <span className="truncate text-[0.9375rem] font-semibold">{o.producto ?? "Sin producto cargado"}</span>
+      <span className="mt-0.5 flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground-2">
         {quien && (
-          <p
-            className={`mt-0.5 text-[13px] font-semibold ${
-              trabada ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"
-            }`}
-          >
-            {quien}
-          </p>
+          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-lila-soft text-xs font-bold text-lila">
+            {iniciales(o.operario)}
+          </span>
         )}
-      </div>
+        <span className="truncate">{quien ?? "Sin operario"}</span>
+        <small className="ml-auto shrink-0 text-[0.8125rem] font-medium text-muted-foreground">{hace(o.desde)}</small>
+      </span>
     </Link>
   )
 }
 
-/**
- * Las cinco marcas del recorrido: dónde está este pedido.
- *
- * Decorativo: `aria-hidden` y el dato en texto al lado («Paso 3 de 5:
- * Impresión»). Un carril de colores no se lee en voz alta.
- *
- * Los colores no salen de la paleta del mockup tal cual porque esa maqueta es
- * sólo tema oscuro:
- *
- *  - recorrido → `bg-primary`, no `primary-300`: #8a8dff sobre la tarjeta
- *    blanca del tema claro da 2,86:1 y WCAG 1.4.11 pide 3:1 para un elemento
- *    gráfico. `--primary` es el mismo azul de marca por tema (#5b61e6 oscuro /
- *    #292d96 claro) y da 3,67:1 y 10,91:1.
- *  - acá está ahora → `--gold-text`, no `--gold`: #f5eb4a sobre blanco da
- *    1,25:1, o sea invisible en tema claro. `--gold-text` vale #f5eb4a en
- *    oscuro (14,25:1) y #8a7200 en claro (4,73:1).
- *  - lo que falta → `bg-foreground/15`, que se apaga solo en los dos temas.
- *
- * Y la marca del paso actual además es MÁS ALTA que las otras: así se
- * distingue por forma y no sólo por color.
- */
-function Carril({ paso }: { paso: number }) {
+// ── Esperan la etapa siguiente ──────────────────────────────────────────────
+
+export function EsperanEtapa({ datos }: { datos: TableroProduccion | null }) {
+  if (!datos) return null
+  const filas: Fila[] = datos.pasos
+    .filter((p) => PASOS_DE_PLANTA.includes(p.clave))
+    .flatMap((p) => p.ordenes.filter((o) => estaTrabada(p.clave, o.en_maquina)).map((orden) => ({ orden, clave: p.clave })))
+    // La que hace más que espera, arriba: es la que hay que ir a buscar.
+    .sort((a, b) => msDe(a.orden.desde) - msDe(b.orden.desde))
+
+  // «Esperan troquelado» si todas esperan lo mismo; si no, genérico.
+  const siguientes = new Set(filas.map((f) => SIGUIENTE_DE[f.clave]))
+  const titulo = siguientes.size === 1 ? `Esperan ${[...siguientes][0]}` : "Esperan la etapa siguiente"
+
   return (
-    <span aria-hidden className="flex shrink-0 items-center gap-[5px]">
-      {PASOS_ORDENADOS.map((clave, i) => {
-        const n = i + 1
-        if (n === paso) {
-          return (
-            <span
-              key={clave}
-              className="h-3 w-5 rounded-full bg-gold-text ring-[3px] ring-gold-text/20"
-            />
-          )
-        }
-        return (
-          <span
-            key={clave}
-            className={`h-[7px] w-5 rounded-full ${n < paso ? "bg-primary" : "bg-foreground/15"}`}
-          />
-        )
-      })}
-    </span>
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className={`${TIT} text-lg`}>{titulo}</h2>
+        {filas.length > 0 && <Badge variant="warn">{nf.format(filas.length)} esperando</Badge>}
+      </div>
+      {filas.length === 0 ? (
+        <p className="rounded-[1.125rem] bg-subtle px-3.5 py-3 text-[0.9375rem] font-semibold text-muted-foreground">
+          Ninguna orden quedó esperando entre dos máquinas.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {filas.map(({ orden, clave }) => (
+            <li key={`${clave}-${orden.id}`}>
+              <Link
+                href={`/ordenes?buscar=${orden.numero}`}
+                className="flex items-center gap-3 rounded-[1.125rem] bg-subtle p-[0.625rem_0.75rem] transition-colors hover:brightness-95"
+              >
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-warn-soft text-warn xl:size-9">
+                  <AlertTriangle className="size-5" strokeWidth={2.2} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-base font-bold">{orden.producto ?? "Sin producto cargado"}</b>
+                  <small className="block truncate text-sm text-muted-foreground">
+                    <span className="font-mono font-medium">{orden.numero}</span> · {orden.cliente ?? "Sin cliente"}
+                  </small>
+                </span>
+                <span className="shrink-0 text-right text-[0.9375rem] font-semibold">
+                  {LISTA[clave]}
+                  <small className="block text-[0.8125rem] font-medium text-muted-foreground">{hace(orden.desde)}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// ── En máquina ahora ────────────────────────────────────────────────────────
+
+export function EnMaquinaAhora({ datos }: { datos: TableroProduccion | null }) {
+  if (!datos) return null
+  const enImpresoras = new Set(datos.maquinas.map((m) => m.orden?.id).filter((id): id is number => id != null))
+  const pasosPlanta = datos.pasos.filter((p) => PASOS_DE_PLANTA.includes(p.clave))
+  const filas: Fila[] = pasosPlanta.flatMap((p) =>
+    p.ordenes
+      .filter((o) => o.en_maquina && !(p.clave === "impresion" && enImpresoras.has(o.id)))
+      .map((orden) => ({ orden, clave: p.clave })),
+  )
+  const recortado = pasosPlanta.some((p) => p.ordenes.length < p.total)
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className={`${TIT} text-lg`}>En máquina ahora</h2>
+        <Link href="/planificacion" className="inline-flex min-h-11 items-center text-[0.9375rem] font-semibold text-lila hover:underline xl:min-h-0">
+          Ver tablero
+        </Link>
+      </div>
+      {filas.length === 0 ? (
+        <p className="rounded-[1.125rem] bg-subtle px-3.5 py-3 text-[0.9375rem] font-semibold text-muted-foreground">
+          {enImpresoras.size > 0
+            ? "Fuera de las impresoras, no hay ninguna orden en una máquina."
+            : "No hay ninguna orden en una máquina ahora."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {filas.map(({ orden, clave }) => {
+            const Icono = ICONO_PASO[clave]
+            return (
+              <li key={`${clave}-${orden.id}`}>
+                <Link
+                  href={`/ordenes?buscar=${orden.numero}`}
+                  className="flex items-center gap-3 rounded-[1.125rem] bg-subtle p-[0.625rem_0.75rem] transition-colors hover:brightness-95"
+                >
+                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-lila xl:size-9">
+                    <Icono className="size-5" strokeWidth={2.2} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {/* En extrusión y troquelado las máquinas son intercambiables
+                        y el escaneo no guarda cuál: ahí va el nombre de la etapa. */}
+                    <b className="block truncate text-base font-bold">{nombreMaquina(orden.maquina) ?? TITULO_PASO[clave]}</b>
+                    <small className="block truncate text-sm text-muted-foreground">
+                      <span className="font-mono font-medium">{orden.numero}</span> · {orden.producto ?? "Sin producto cargado"}
+                    </small>
+                  </span>
+                  <span className="shrink-0 text-right text-[0.9375rem] font-semibold">
+                    {nombreCorto(orden.operario) ?? "Sin operario"}
+                    <small className="block text-[0.8125rem] font-medium text-muted-foreground">{hace(orden.desde)}</small>
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {recortado && (
+        <p className="text-sm font-semibold text-muted-foreground">
+          De cada etapa llegan como mucho las 20 órdenes más recientes: puede faltar alguna más vieja.
+        </p>
+      )}
+    </div>
   )
 }

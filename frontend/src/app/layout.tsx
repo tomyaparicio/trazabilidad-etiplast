@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Script from "next/script"
-import { DM_Sans, Questrial, Poppins, Jost } from "next/font/google"
+import { DM_Sans, DM_Mono, Questrial, Poppins, Jost } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { RecargaPorActualizacion } from "@/components/recarga-por-actualizacion"
@@ -10,6 +10,14 @@ import { RecargaPorActualizacion } from "@/components/recarga-por-actualizacion"
 const dmSans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-dm-sans",
+  display: "swap",
+})
+
+// Códigos (OT-0016, lotes, envases): DM Mono, como en el rediseño 2027.
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-dm-mono",
   display: "swap",
 })
 
@@ -44,7 +52,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es" className={`${dmSans.variable} ${questrial.variable} ${display.variable} ${brand.variable}`} suppressHydrationWarning>
+    <html lang="es" className={`${dmSans.variable} ${dmMono.variable} ${questrial.variable} ${display.variable} ${brand.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <Script
           id="theme-init"

@@ -40,12 +40,12 @@ export const claveNombre = (t: string) => t.trim().replace(/\s+/g, " ").toLowerC
 // compacto, el de la ficha, donde convive con campos chicos.
 const ESTILOS = {
   normal: {
-    input: "h-14 rounded-xl border-[1.5px] bg-input border-border text-[17px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-gold focus-visible:ring-gold/15",
+    input: "h-14 rounded-xl border-[1.5px] bg-input border-border text-[1.0625rem] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-gold focus-visible:ring-gold/15",
     lista: "mt-1.5 max-h-60",
     item: "",
-    nombre: "text-[15px] font-semibold text-foreground",
-    cuit: "text-[12.5px] text-muted-foreground",
-    crear: "py-3 text-[15px] font-semibold",
+    nombre: "text-[0.9375rem] font-semibold text-foreground",
+    cuit: "text-[0.7812rem] text-muted-foreground",
+    crear: "py-3 text-[0.9375rem] font-semibold",
     icono: "w-4 h-4",
   },
   compacto: {

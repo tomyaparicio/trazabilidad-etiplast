@@ -20,15 +20,28 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { Shield, Plus, UserCheck, UserX, Loader2, Users, Pencil, AlertCircle, RefreshCw, KeyRound, Eye, EyeOff } from "lucide-react"
+import { Shield, Plus, Loader2, Users, Pencil, AlertCircle, RefreshCw, KeyRound, Eye, EyeOff } from "lucide-react"
 
-/** Colores por rol para el <Select> de la tabla (incluye variante dark explícita
- * para no depender del orden de cascada con el `dark:bg-white/[0.04]` base). */
-const ROLE_SELECT_CLASS: Record<string, string> = {
-  admin: "bg-amber-500/10 text-amber-400 border-amber-500/20 dark:bg-amber-500/10",
-  operario: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 dark:bg-emerald-500/10",
-  user: "bg-blue-500/10 text-blue-400 border-blue-500/20 dark:bg-blue-500/10",
+/** Avatar de iniciales: tono estable según el id (tokens, claro y oscuro). */
+const AVATAR_TONOS = [
+  "bg-lila-soft text-lila",
+  "bg-warn-soft text-warn",
+  "bg-ok-soft text-ok",
+  "bg-bad-soft text-bad",
+  "bg-info-soft text-info",
+  "bg-neutral-soft text-neutral",
+]
+
+/** Dos iniciales (nombre + apellido); si falta alguno, las dos primeras del email. */
+function iniciales(u: UserAdmin): string {
+  const a = (u.nombre || "")[0]
+  const b = (u.apellido || "")[0]
+  const par = a && b ? a + b : (u.nombre_completo || u.email).slice(0, 2)
+  return par.toUpperCase()
 }
+
+/** Etiqueta de campo de los diálogos: 14px+ y en negrita para lectura cómoda. */
+const LABEL_CLASS = "block text-sm font-bold text-foreground"
 
 /** Roles de fallback: si el catálogo no carga, al menos se ven los de siempre. */
 const ROLES_FALLBACK: { clave: string; nombre: string }[] = [
@@ -106,7 +119,7 @@ export default function AdminUsuariosPage() {
     {
       key: "id",
       header: "ID",
-      cellClassName: "font-mono text-xs text-muted-foreground tabular-nums",
+      cellClassName: "font-mono text-sm text-muted-foreground tabular-nums",
       cell: (u) => u.id,
     },
     {
@@ -114,17 +127,17 @@ export default function AdminUsuariosPage() {
       header: "Usuario",
       cell: (u) => (
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-primary-foreground shrink-0 border border-border">
-            {(u.nombre || u.email)[0]?.toUpperCase()}
+          <div className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${AVATAR_TONOS[u.id % AVATAR_TONOS.length]}`}>
+            {iniciales(u)}
           </div>
-          <span className="text-sm font-medium text-foreground">{u.nombre_completo}</span>
+          <span className="min-w-0 truncate text-base font-semibold text-foreground">{u.nombre_completo}</span>
         </div>
       ),
     },
     {
       key: "email",
       header: "Email",
-      cell: (u) => <span className="text-sm text-muted-foreground">{u.email}</span>,
+      cell: (u) => <span className="text-base text-foreground-2">{u.email}</span>,
     },
     {
       key: "rol",
@@ -134,7 +147,7 @@ export default function AdminUsuariosPage() {
           aria-label={`Rol de ${u.nombre_completo}`}
           value={u.role}
           onChange={(e) => handleRoleChange(u, e.target.value)}
-          className={`h-8 text-xs md:text-xs font-medium ${ROLE_SELECT_CLASS[u.role] ?? ""}`}
+          className="h-11 min-w-40 rounded-[0.875rem] bg-subtle text-base font-semibold"
         >
           {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
           {/* Si el usuario tiene un rol que ya no existe en el catálogo, se
@@ -148,9 +161,9 @@ export default function AdminUsuariosPage() {
       header: "Estado",
       cell: (u) =>
         u.is_active ? (
-          <Badge className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Activo</Badge>
+          <Badge variant="ok">Activo</Badge>
         ) : (
-          <Badge className="bg-red-500/10 text-red-400 border border-red-500/20">Inactivo</Badge>
+          <Badge variant="neutral">Inactivo</Badge>
         ),
     },
     {
@@ -159,41 +172,26 @@ export default function AdminUsuariosPage() {
       headerClassName: "text-right",
       cellClassName: "text-right",
       cell: (u) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setEditUser(u)}
-            className="h-8 rounded-lg text-xs gap-1.5 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
-          >
-            <Pencil className="w-3.5 h-3.5" />
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <Button variant="outline" size="sm" className="shadow-none" onClick={() => setEditUser(u)}>
             Editar
           </Button>
           <Button
             variant="outline"
             size="sm"
+            className="shadow-none"
             onClick={() => setPasswordUser(u)}
             aria-label={`Cambiar la contraseña de ${u.nombre_completo}`}
-            className="h-8 rounded-lg text-xs gap-1.5 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
           >
-            <KeyRound className="w-3.5 h-3.5" />
             Contraseña
           </Button>
           <Button
             variant="outline"
             size="sm"
+            className={`shadow-none ${u.is_active ? "text-bad" : ""}`}
             onClick={() => handleToggleActive(u)}
-            className={`h-8 rounded-lg text-xs gap-1.5 transition-all ${
-              u.is_active
-                ? "border-red-500/20 text-red-400 hover:bg-red-500/10"
-                : "border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/10"
-            }`}
           >
-            {u.is_active ? (
-              <><UserX className="w-3.5 h-3.5" />Desactivar</>
-            ) : (
-              <><UserCheck className="w-3.5 h-3.5" />Activar</>
-            )}
+            {u.is_active ? "Desactivar" : "Activar"}
           </Button>
         </div>
       ),
@@ -208,11 +206,8 @@ export default function AdminUsuariosPage() {
         title="Usuarios"
         subtitle={`${users.length} usuarios registrados`}
         actions={
-          <Button
-            onClick={() => setNuevoOpen(true)}
-            className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95"
-          >
-            <Plus className="w-4 h-4" />
+          <Button onClick={() => setNuevoOpen(true)}>
+            <Plus />
             Nuevo usuario
           </Button>
         }
@@ -225,8 +220,8 @@ export default function AdminUsuariosPage() {
           title="No se pudieron cargar los usuarios"
           description={error}
           action={
-            <Button variant="outline" size="sm" onClick={fetchUsers} className="gap-1.5">
-              <RefreshCw className="w-3.5 h-3.5" />
+            <Button variant="outline" size="sm" onClick={fetchUsers}>
+              <RefreshCw />
               Reintentar
             </Button>
           }
@@ -310,49 +305,49 @@ function CrearUsuarioDialog({ open, onClose, onCreated, roles }: {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v && !saving) onClose() }}>
-      <DialogContent className="sm:max-w-[460px] bg-card border-border">
+      <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Shield className="w-5 h-5 text-gold" />
+          <DialogTitle className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila"><Shield className="size-5" /></span>
             Nuevo usuario
           </DialogTitle>
           <DialogDescription>Completa los datos del nuevo usuario.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">{error}</div>}
+          {error && <div className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">{error}</div>}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Nombre</label>
-              <Input autoFocus value={form.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Juan" className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+              <label className={LABEL_CLASS}>Nombre</label>
+              <Input autoFocus value={form.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Juan" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Apellido</label>
-              <Input value={form.apellido} onChange={(e) => set("apellido", e.target.value)} placeholder="Perez" className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+              <label className={LABEL_CLASS}>Apellido</label>
+              <Input value={form.apellido} onChange={(e) => set("apellido", e.target.value)} placeholder="Perez" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Email <span className="text-red-400">*</span></label>
-            <Input type="email" required value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="usuario@etiplast.com" className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+            <label className={LABEL_CLASS}>Email <span className="text-bad">*</span></label>
+            <Input type="email" required value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="usuario@etiplast.com" />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Contrasena <span className="text-red-400">*</span></label>
-            <Input type="password" required minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Minimo 6 caracteres" className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+            <label className={LABEL_CLASS}>Contrasena <span className="text-bad">*</span></label>
+            <Input type="password" required minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Minimo 6 caracteres" />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Rol</label>
-            <Select value={form.role} onChange={(e) => set("role", e.target.value)} className="h-10 text-sm">
+            <label className={LABEL_CLASS}>Rol</label>
+            <Select value={form.role} onChange={(e) => set("role", e.target.value)}>
               {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
             </Select>
           </div>
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-xl border-border">Cancelar</Button>
-            <Button type="submit" disabled={saving || !form.email.trim() || !form.password.trim()} className="rounded-xl bg-gold/10 hover:bg-gold/20 text-gold border border-gold/25 gap-2">
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+            <Button type="submit" disabled={saving || !form.email.trim() || !form.password.trim()}>
+              {saving && <Loader2 className="animate-spin" />}
               Crear usuario
             </Button>
           </DialogFooter>
@@ -398,32 +393,32 @@ function EditarUsuarioDialog({ user, onClose, onUpdated }: {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !saving) onClose() }}>
-      <DialogContent className="sm:max-w-[420px] bg-card border-border">
+      <DialogContent className="sm:max-w-[420px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Pencil className="w-4 h-4 text-gold" />
+          <DialogTitle className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila"><Pencil className="size-5" /></span>
             Editar usuario
           </DialogTitle>
           <DialogDescription>{user.email}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">{error}</div>}
+          {error && <div className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">{error}</div>}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Nombre</label>
-              <Input autoFocus value={form.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Juan" className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+              <label className={LABEL_CLASS}>Nombre</label>
+              <Input autoFocus value={form.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Juan" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Apellido</label>
-              <Input value={form.apellido} onChange={(e) => set("apellido", e.target.value)} placeholder="Perez" className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+              <label className={LABEL_CLASS}>Apellido</label>
+              <Input value={form.apellido} onChange={(e) => set("apellido", e.target.value)} placeholder="Perez" />
             </div>
           </div>
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-xl border-border">Cancelar</Button>
-            <Button type="submit" disabled={saving} className="rounded-xl bg-gold/10 hover:bg-gold/20 text-gold border border-gold/25 gap-2">
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="animate-spin" />}
               Guardar
             </Button>
           </DialogFooter>
@@ -478,30 +473,30 @@ function CambiarPasswordDialog({ user, onClose }: {
     }
   }
 
-  const inputClass = "h-12 rounded-xl bg-input border-border pr-12 text-base font-semibold text-foreground focus-visible:border-gold/40 focus-visible:ring-gold/15"
+  const inputClass = "pr-12 font-semibold"
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !saving) onClose() }}>
-      <DialogContent className="sm:max-w-[460px] bg-card border-border">
+      <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-            <KeyRound className="w-5 h-5 text-gold" />
+          <DialogTitle className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila"><KeyRound className="size-5" /></span>
             Cambiar contraseña
           </DialogTitle>
-          <DialogDescription className="text-base text-foreground/80">
+          <DialogDescription>
             {user.nombre_completo} · {user.email}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm font-medium text-foreground">
+          <p className="rounded-2xl bg-subtle px-4 py-3 text-sm font-medium text-foreground">
             La contraseña actual no se puede ver. Al guardar, la vieja deja de servir
             y el usuario entra con esta nueva. Pasásela en persona.
           </p>
 
-          {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-500">{error}</div>}
+          {error && <div role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">{error}</div>}
 
           <div className="space-y-1.5">
-            <label htmlFor="password-nueva" className="block text-sm font-bold text-foreground">Contraseña nueva</label>
+            <label htmlFor="password-nueva" className={LABEL_CLASS}>Contraseña nueva</label>
             <div className="relative">
               <Input
                 id="password-nueva"
@@ -517,7 +512,7 @@ function CambiarPasswordDialog({ user, onClose }: {
                 type="button"
                 onClick={() => setVisible((v) => !v)}
                 aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-muted"
+                className="absolute right-2 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-foreground-2 hover:bg-card hover:text-foreground"
               >
                 {visible ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -525,7 +520,7 @@ function CambiarPasswordDialog({ user, onClose }: {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="password-repetida" className="block text-sm font-bold text-foreground">Repetila</label>
+            <label htmlFor="password-repetida" className={LABEL_CLASS}>Repetila</label>
             <Input
               id="password-repetida"
               type={visible ? "text" : "password"}
@@ -538,9 +533,9 @@ function CambiarPasswordDialog({ user, onClose }: {
           </div>
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving} className="h-11 rounded-xl border-border text-base">Cancelar</Button>
-            <Button type="submit" disabled={saving || !nueva || !repetida} className="h-11 rounded-xl bg-brand hover:bg-brand-strong text-white text-base font-bold gap-2">
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+            <Button type="submit" disabled={saving || !nueva || !repetida}>
+              {saving && <Loader2 className="animate-spin" />}
               Guardar contraseña
             </Button>
           </DialogFooter>

@@ -1,0 +1,215 @@
+/*
+ * Pestaña «Producción» del Panel de control — copia de la maqueta aprobada
+ * «PanelProd» del canvas (panel-prod.css), con las mismas medidas y los mismos
+ * nombres de colores del ERP. Las piezas comunes (.pa-card, .pa-tt, .pa-gr,
+ * .pa-ch, .pa-circ, .pa-pildora) vienen de panel-admin.css.
+ *
+ * Monitor (≥1280px de ancho y ≥600px de alto): llena la pantalla sin bajar.
+ * Las tarjetas de máquina miden su propio alto (container-type: size) y, si
+ * quedan bajas (monitor de 768 de alto), pasan a tres renglones.
+ * Más chico: todo se apila y la página baja con el scroll.
+ */
+
+/* ── Grilla ── */
+.pp-grid {
+  display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "flujo" "maq" "lado" "res";
+}
+@media (min-width: 1280px) {
+  .pp-grid {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.9fr);
+    grid-template-areas: "flujo lado" "maq lado" "res lado";
+  }
+}
+
+/* ── El recorrido, en azul ── */
+.pp-flujo {
+  grid-area: flujo; position: relative; isolation: isolate; overflow: hidden; border-radius: 1.75rem;
+  padding: 1.125rem 1.5rem 1.25rem; color: #fff;
+}
+.pp-f-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; font-weight: 700; font-size: 1.125rem; }
+.pp-f-top > span:first-child { white-space: nowrap; }
+.pp-vivo { display: inline-flex; align-items: center; gap: 0.5rem; height: 1.875rem; padding: 0 0.75rem; border-radius: 999px; background: rgba(255, 255, 255, 0.14); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.pp-vivo i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #6fdb9e; box-shadow: 0 0 0 3px rgba(111, 219, 158, 0.25); }
+.pp-vivo.mal i { background: #efe37a; box-shadow: 0 0 0 3px rgba(239, 227, 122, 0.25); }
+.pp-f-top .pa-circ { margin-left: auto; background: rgba(255, 255, 255, 0.16); color: #fff; }
+.pp-f-top .pa-circ:hover { background: rgba(255, 255, 255, 0.26); }
+.pp-pasos { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0.75rem; margin-top: 0.875rem; }
+/* Celular: «Se actualiza solo» baja a su propio renglón y el título queda con la flecha. */
+@media (max-width: 639.98px) {
+  .pp-vivo { order: 3; }
+}
+@media (min-width: 640px) {
+  .pp-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pp-sep { display: none; width: 1.25rem; height: 1.25rem; opacity: 0.5; }
+@media (min-width: 768px) {
+  .pp-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .pp-pasos { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .pp-sep { display: block; }
+}
+.pp-paso { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.pp-p-i { width: 2.75rem; height: 2.75rem; border-radius: 50%; background: rgba(255, 255, 255, 0.16); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.pp-p-i svg { width: 1.25rem; height: 1.25rem; }
+.pp-paso b { font-size: 3rem; flex: none; }
+.pp-paso > span:last-child { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.pp-paso strong { font-size: 1.0625rem; line-height: 1.2; }
+.pp-paso small { font-size: 0.9375rem; opacity: 0.82; line-height: 1.3; }
+
+/* ── En máquina ahora ── */
+.pp-pild { gap: 0.375rem; transition: background-color 0.15s; }
+.pp-pild:hover { background: var(--lila-soft); }
+.pp-pild svg { width: 1rem; height: 1rem; }
+@media (max-width: 1279.98px) {
+  .pp-pild { height: 2.75rem; }
+}
+.pp-maq { grid-area: maq; display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 1.5rem 1.5rem; min-height: 0; }
+.pp-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 640px) {
+  .pp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .pp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.pp-tile { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.375rem; padding: 1rem 1.25rem; border-radius: 1.25rem; background: var(--subtle); overflow: hidden; color: var(--foreground); }
+a.pp-tile { transition: background-color 0.15s; }
+a.pp-tile:hover { background: var(--lila-soft); }
+a.pp-tile:focus-visible, .pp-et:focus-visible, .pp-fila:focus-visible, .pp-rec a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.pp-tile.libre { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border); }
+.pp-t-top { display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.25rem; min-width: 0; }
+.pp-t-i { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--card); display: inline-flex; align-items: center; justify-content: center; color: var(--lila); flex: none; }
+.pp-t-i svg { width: 1.0625rem; height: 1.0625rem; }
+.pp-tile.libre .pp-t-i { background: var(--subtle); color: var(--muted-foreground); }
+.pp-t-top b { font-size: 1.1875rem; line-height: 1.2; color: var(--foreground); min-width: 0; }
+.pp-t-top .pp-chip { margin-left: auto; }
+.pp-chip { display: inline-flex; align-items: center; gap: 0.375rem; height: 1.75rem; padding: 0 0.625rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; white-space: nowrap; flex: none; }
+.pp-chip.ok { background: var(--ok-soft); color: var(--ok); }
+.pp-t-top .pp-chip.ok::before { content: ""; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: currentColor; }
+.pp-chip.neu { background: var(--subtle); color: var(--foreground-2); }
+.pp-chip.info { background: var(--lila-soft); color: var(--lila); }
+.pp-chip.warn { background: var(--warn-soft); color: var(--warn); }
+.pp-chip.bad { background: var(--bad-soft); color: var(--bad); }
+.pp-ot { font-family: var(--font-dm-mono), ui-monospace, monospace; font-weight: 500; font-size: 0.9375rem; color: var(--lila); }
+.pp-t-cuerpo { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.pp-cli { font-size: 1.375rem; line-height: 1.2; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-prod { font-size: 0.9375rem; color: var(--foreground-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-t-pie { margin-top: auto; padding-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.pp-cant { font-size: 2.25rem; line-height: 1; color: var(--foreground); white-space: nowrap; }
+.pp-cant small { font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif; font-size: 0.9375rem; color: var(--muted-foreground); margin-left: 0.375rem; letter-spacing: 0; }
+.pp-quien { display: flex; align-items: center; gap: 0.5rem; padding-top: 0.625rem; border-top: 1px solid var(--border); font-size: 0.875rem; color: var(--foreground-2); min-width: 0; }
+.pp-av { width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--card); display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; color: var(--foreground); flex: none; }
+.pp-op { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-quien em { margin-left: auto; font-style: normal; color: var(--muted-foreground); white-space: nowrap; }
+.pp-vacio { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1.25rem 0; font-size: 0.9375rem; color: var(--muted-foreground); }
+.pp-aviso { padding: 2rem 0; text-align: center; font-size: 1rem; color: var(--foreground-2); }
+
+/* Extrusión y troquelado: una lista, porque puede haber varias órdenes a la vez */
+.pp-et-lista { display: flex; flex-direction: column; gap: 0.375rem; min-height: 0; }
+.pp-et { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0.625rem; padding: 0.4375rem 0.625rem; border-radius: 0.875rem; background: var(--card); transition: background-color 0.15s; }
+.pp-et:hover { background: var(--lila-soft); }
+.pp-et .pp-av { background: var(--subtle); }
+.pp-et b { font-size: 1rem; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-et em { font-style: normal; font-size: 0.875rem; color: var(--muted-foreground); white-space: nowrap; }
+.pp-et-mas { display: none; }
+.pp-mas { margin-top: auto; font-size: 0.875rem; font-weight: 600; color: var(--lila); }
+
+/* ── Columna de la derecha ── */
+.pp-lado { grid-area: lado; display: grid; gap: 1.25rem; min-height: 0; }
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .pp-lado { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (min-width: 1280px) {
+  .pp-lado { display: flex; flex-direction: column; }
+}
+.pp-box { flex: none; min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; padding: 1.25rem 1.375rem; }
+.pp-lado > .pp-box:last-child { flex: 1 1 auto; }
+.pp-lista { display: flex; flex-direction: column; gap: 0.5rem; margin: 0 -0.25rem; padding: 0 0.25rem; }
+/* Fuera del monitor la lista no se corta: entran las primeras cinco y «Ver órdenes» lleva al resto. */
+.pp-lista.tope > .pp-fila:nth-child(n + 6) { display: none; }
+.pp-fila { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.625rem 0.75rem; border-radius: 1rem; background: var(--subtle); flex: none; color: var(--foreground); }
+a.pp-fila { transition: background-color 0.15s; }
+a.pp-fila:hover { background: var(--lila-soft); }
+.pp-f-i { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--card); display: inline-flex; align-items: center; justify-content: center; color: var(--lila); }
+.pp-f-i svg { width: 1.125rem; height: 1.125rem; }
+.pp-f-i.warn { background: var(--warn-soft); color: var(--warn); }
+.pp-f-i.bad { background: var(--bad-soft); color: var(--bad); }
+.pp-fila b { display: block; font-size: 1rem; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-fila small { display: block; font-size: 0.875rem; color: var(--foreground-2); }
+.pp-fila em { font-style: normal; text-align: right; font-size: 0.8125rem; color: var(--muted-foreground); white-space: nowrap; }
+.pp-fila em b { font-size: 0.875rem; color: var(--foreground); }
+.pp-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 0.9375rem; font-weight: 600; color: var(--lila); white-space: nowrap; }
+.pp-link:hover { text-decoration: underline; }
+.pp-nada { border-radius: 1rem; background: var(--subtle); padding: 0.75rem 0.875rem; font-size: 0.9375rem; font-weight: 600; color: var(--muted-foreground); }
+
+/* ── Resumen, chico ── */
+.pp-res { grid-area: res; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+@media (min-width: 768px) {
+  .pp-res { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-res > :last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1280px) {
+  .pp-res { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.35fr); }
+  .pp-res > :last-child { grid-column: auto; }
+}
+.pp-mini { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.875rem 1.25rem; min-width: 0; }
+.pp-m-t { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--foreground-2); }
+.pp-act { display: flex; align-items: flex-end; gap: 1rem; }
+.pp-act b { font-size: 2.5rem; color: var(--foreground); }
+.pp-act small { font-size: 0.875rem; color: var(--muted-foreground); line-height: 1.3; padding-bottom: 0.25rem; }
+.pp-spark { margin-left: auto; display: flex; align-items: flex-end; gap: 0.25rem; height: 2.75rem; }
+.pp-spark i { width: 0.625rem; min-height: 0.1875rem; border-radius: 0.25rem; background: var(--lila-soft); }
+.pp-spark i.on { background: var(--lila); }
+.pp-barra { display: flex; height: 0.75rem; border-radius: 999px; overflow: hidden; gap: 2px; margin-top: 0.25rem; background: var(--subtle); }
+.pp-barra i { display: block; height: 100%; }
+.pp-ley { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; color: var(--foreground-2); }
+.pp-ley span { display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; }
+.pp-ley i { width: 0.625rem; height: 0.625rem; border-radius: 0.1875rem; }
+.pp-ley b { color: var(--foreground); }
+.pp-rec { display: flex; flex-direction: column; gap: 0.25rem; }
+.pp-rec a { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.625rem; min-height: 2.75rem; font-size: 0.9375rem; border-radius: 0.5rem; }
+.pp-rec a:hover span:nth-child(2) { text-decoration: underline; }
+.pp-rec span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--foreground); }
+.pp-rec .pp-chip { height: 1.5rem; font-size: 0.75rem; }
+.pp-rec p { font-size: 0.9375rem; color: var(--muted-foreground); }
+
+/* ── Monitor: llena la pantalla sin bajar ── */
+@media (min-width: 1280px) and (min-height: 600px) {
+  .pp-grid { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .pp-tiles { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+  .pp-tile { container-type: size; }
+  .pp-cli { font-size: min(1.625rem, max(1.1875rem, 9cqh)); }
+  .pp-cant { font-size: min(3.25rem, max(1.75rem, 17cqh)); }
+  .pp-lista { flex: 1; min-height: 0; overflow-y: auto; }
+  .pp-lista.tope > .pp-fila:nth-child(n + 6) { display: grid; }
+  .pp-link { min-height: 0; }
+  .pp-rec a { min-height: 0; }
+  /* En el monitor cada cosa en un renglón: lo largo se corta con «…». */
+  .pp-t-top b, .pp-fila small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* Monitor angosto (1280–1599): sin los círculos del recorrido, para que entren los nombres. */
+@media (min-width: 1280px) and (max-width: 1599.98px) {
+  .pp-p-i { display: none; }
+  .pp-paso b { font-size: 2.625rem; }
+}
+
+/* Tarjeta baja (monitor de 768 de alto): todo en tres renglones */
+@container (max-height: 9.5rem) {
+  .pp-t-top { margin-bottom: 0; }
+  .pp-t-i { width: 1.875rem; height: 1.875rem; }
+  .pp-t-cuerpo { flex-direction: row; align-items: baseline; gap: 0.5rem; }
+  .pp-cli { font-size: 1.0625rem; }
+  .pp-prod { display: none; }
+  .pp-t-pie { flex-direction: row; align-items: center; gap: 0.75rem; padding-top: 0; }
+  .pp-cant { font-size: 1.125rem; }
+  .pp-cant small { display: none; }
+  .pp-quien { flex: 1; padding: 0; border: 0; }
+  .pp-av { display: none; }
+  .pp-vacio { padding: 0; }
+  .pp-et { grid-template-columns: auto minmax(0, 1fr) auto auto; padding: 0.3125rem 0.5rem; }
+  .pp-et:nth-child(n + 2), .pp-mas { display: none; }
+  .pp-et em { font-size: 0.8125rem; }
+  .pp-et-cant { display: none; }
+  .pp-et-mas { display: inline-flex; align-items: center; height: 1.375rem; padding: 0 0.4375rem; border-radius: 999px; background: var(--lila-soft); color: var(--lila); font-size: 0.75rem; font-weight: 700; }
+}

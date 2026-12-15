@@ -35,6 +35,10 @@ export function useClientes() {
   const [sortBy, setSortBy] = useState("marca")
   const [sortDir, setSortDir] = useState<SortDir>("asc")
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Número del último pedido de la lista. Si se cambia un filtro mientras otro
+  // pedido sigue en viaje, la respuesta vieja llega tarde y no debe pisar la
+  // nueva: sólo se usa la del último pedido.
+  const ultimoPedido = useRef(0)
 
   // Catálogos de filtros (una vez)
   useEffect(() => {
@@ -51,6 +55,7 @@ export function useClientes() {
   }, [search])
 
   const fetchClientes = useCallback(async () => {
+    const pedido = ++ultimoPedido.current
     setLoading(true)
     setError(false)
     try {
@@ -64,12 +69,13 @@ export function useClientes() {
         sort_by: sortBy,
         sort_dir: sortDir,
       })
+      if (pedido !== ultimoPedido.current) return
       setClientes((res.data as Cliente[]) ?? [])
       setTotal(res.total ?? 0)
     } catch {
-      setError(true)
+      if (pedido === ultimoPedido.current) setError(true)
     } finally {
-      setLoading(false)
+      if (pedido === ultimoPedido.current) setLoading(false)
     }
   }, [page, debouncedSearch, rubro, provincia, razonSocial, sortBy, sortDir])
 

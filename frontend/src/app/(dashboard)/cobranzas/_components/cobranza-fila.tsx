@@ -27,7 +27,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  CLASE_ESTADO, ESTADOS_CHEQUE, MedioEtiqueta, claseImporte, datosCheque,
+  ESTADOS_CHEQUE, MedioEtiqueta, VARIANTE_ESTADO, claseImporte, datosCheque,
   fmtFecha, labelEstado, money,
 } from "./cobranza-presentacion"
 
@@ -54,20 +54,13 @@ export function EstadoCelda({
   // Efectivo y transferencia no tienen recorrido: la plata ya está.
   if (cobranza.medio !== "cheque") {
     return (
-      <Badge
-        variant="outline"
-        className="px-2.5 py-1 text-[13px] font-bold border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-      >
-        Ya entró
-      </Badge>
+      <Badge variant="ok">Ya entró</Badge>
     )
   }
 
   const estado = cobranza.cheque_estado ?? "en_cartera"
   const ficha = (
-    <Badge variant="outline" className={`px-2.5 py-1 text-[13px] font-bold ${CLASE_ESTADO[estado]}`}>
-      {labelEstado(estado)}
-    </Badge>
+    <Badge variant={VARIANTE_ESTADO[estado]}>{labelEstado(estado)}</Badge>
   )
   if (!editable) return ficha
 
@@ -81,13 +74,13 @@ export function EstadoCelda({
           type="button"
           onClick={(e) => e.stopPropagation()}
           aria-label={`Cambiar el estado del cheque (hoy: ${labelEstado(estado)})`}
-          className="rounded-full outline-none transition-[filter] hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="inline-flex min-h-11 items-center rounded-full outline-none transition-[filter] hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
         >
           {ficha}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[200px]">
-        <DropdownMenuLabel className="text-[12px] uppercase tracking-wider text-muted-foreground">
+      <DropdownMenuContent align="start" className="min-w-[12.5rem]">
+        <DropdownMenuLabel className="text-sm font-semibold text-muted-foreground">
           Pasar el cheque a
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -95,7 +88,7 @@ export function EstadoCelda({
           <DropdownMenuItem
             key={e.valor}
             variant={e.valor === "rechazado" ? "destructive" : "default"}
-            className="py-2.5 text-[15px] font-semibold"
+            className="py-2.5 text-base font-semibold"
             onSelect={() => {
               // Rechazar abre confirmación; los demás se aplican con «Deshacer»
               // en el aviso (ver `cambiarEstado` en `cobranzas-view.tsx`).
@@ -129,7 +122,7 @@ export function DatosCheque({ cobranza }: { cobranza: Cobranza }) {
   const { numero, banco } = datosCheque(cobranza)
   if (!numero && !banco) return null
   return (
-    <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-snug text-muted-foreground">
+    <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-sm leading-snug text-foreground-2 lg:pl-[3.25rem]">
       {numero && <span className="whitespace-nowrap">{numero}</span>}
       {numero && banco && <span aria-hidden="true">·</span>}
       {banco && <span>{banco}</span>}
@@ -152,23 +145,23 @@ export function AccionesFila({
 }) {
   if (!editable && !borrable) return null
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex items-center justify-end gap-2">
       {editable && (
         <button
           type="button" title="Editar" aria-label={`Editar la cobranza ${cobranza.numero}`}
           onClick={(e) => { e.stopPropagation(); onEditar(cobranza) }}
-          className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          className="grid size-11 place-items-center rounded-full border border-border text-foreground-2 transition-colors hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Pencil className="size-[18px]" />
+          <Pencil className="size-5" />
         </button>
       )}
       {borrable && (
         <button
           type="button" title="Eliminar" aria-label={`Eliminar la cobranza ${cobranza.numero}`}
           onClick={(e) => { e.stopPropagation(); onBorrar(cobranza) }}
-          className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          className="grid size-11 place-items-center rounded-full border border-border text-foreground-2 transition-colors hover:border-bad hover:bg-bad-soft hover:text-bad focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Trash2 className="size-[18px]" />
+          <Trash2 className="size-5" />
         </button>
       )}
     </div>
@@ -179,14 +172,14 @@ export function AccionesFila({
  * La cobranza en un celular.
  *
  * El orden en que se lee: DE QUIÉN es → CUÁNTA PLATA → cómo pagó → cuándo se
- * hace efectiva → el N° de la cobranza. El importe va en `ed-figure` a 30 px,
+ * hace efectiva → el N° de la cobranza. El importe va en `stat-num--sm` (38 px),
  * que es la cifra más grande de la ficha, con el mismo color que en la tabla.
  */
 export function FilaChica({ cobranza: c, acciones }: { cobranza: Cobranza; acciones: AccionesCobranza }) {
   return (
-    <li className="rounded-2xl border border-border bg-card px-4 py-4">
+    <li className="rounded-3xl bg-card px-5 py-5 shadow-card dark:border dark:border-border">
       <div className="flex items-start justify-between gap-3">
-        <span className="min-w-0 break-words text-[17px] font-extrabold leading-tight text-foreground">
+        <span className="min-w-0 break-words text-[1.125rem] font-bold leading-tight text-foreground">
           {c.cliente_nombre ?? "Sin cliente"}
         </span>
         <EstadoCelda
@@ -199,11 +192,11 @@ export function FilaChica({ cobranza: c, acciones }: { cobranza: Cobranza; accio
 
       {/* La plata: el dato por el que se entra a esta pantalla. En la tabla
           quedaba a 572 px de deslizamiento; acá es lo primero que se ve. */}
-      <p className={`ed-figure mt-3 text-[30px] ${claseImporte(c)}`}>{money(c.importe)}</p>
+      <p className={`stat-num stat-num--sm mt-3 ${claseImporte(c)}`}>{money(c.importe)}</p>
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <MedioEtiqueta medio={c.medio} />
-        <span className="text-[14.5px] font-semibold text-muted-foreground">
+        <span className="text-[0.9375rem] font-semibold text-foreground-2">
           {c.medio === "cheque"
             ? `se acredita el ${fmtFecha(c.cheque_fecha_pago)}`
             : "entra en el acto"}
@@ -211,9 +204,9 @@ export function FilaChica({ cobranza: c, acciones }: { cobranza: Cobranza; accio
       </div>
       {c.medio === "cheque" && <DatosCheque cobranza={c} />}
 
-      <div className="mt-3 flex items-end justify-between gap-3 border-t border-border/60 pt-3">
-        <p className="min-w-0 text-[13px] font-semibold text-muted-foreground">
-          <span className="font-mono font-bold text-foreground">{c.numero}</span>
+      <div className="mt-4 flex items-end justify-between gap-3 border-t border-border pt-4">
+        <p className="min-w-0 text-sm font-semibold text-foreground-2">
+          <span className="ot-code">{c.numero}</span>
           <span className="block">recibida el {fmtFecha(c.fecha)}</span>
         </p>
         <AccionesFila

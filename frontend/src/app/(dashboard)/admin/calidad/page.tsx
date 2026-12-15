@@ -1,24 +1,22 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import { PageContainer } from "@/components/ui/page-container"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import type { QcPlantilla } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Select } from "@/components/ui/select"
 import { PageHeader } from "@/components/ui/page-header"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-  DialogDescription, DialogFooter,
-} from "@/components/ui/dialog"
-import {
   ClipboardCheck, Plus, Pencil, Trash2, Loader2,
-  ArrowUp, ArrowDown, X, ListChecks, AlertCircle, RefreshCw,
+  ArrowUp, ArrowDown, X, AlertCircle, RefreshCw,
+  Layers, Droplet, Scissors, type LucideIcon,
 } from "lucide-react"
 
 // ─── Etapas ───────────────────────────────────────────────────────────────────
@@ -28,22 +26,22 @@ const ETAPAS = [
   { value: "troquelado", label: "Troquelado" },
 ] as const
 
-const ETAPA_COLOR: Record<string, string> = {
-  extrusion:  "bg-blue-500/10 text-blue-400 border-blue-500/30",
-  impresion:  "bg-violet-500/10 text-violet-400 border-violet-500/30",
-  troquelado: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+const ETAPA_ICONO: Record<string, LucideIcon> = {
+  extrusion: Layers,
+  impresion: Droplet,
+  troquelado: Scissors,
 }
 
 const etapaLabel = (etapa: string) =>
   ETAPAS.find((e) => e.value === etapa)?.label ?? etapa
 
-const etapaClass = (etapa: string) =>
-  ETAPA_COLOR[etapa] ?? "bg-muted/40 text-muted-foreground border-border"
+/** Etiqueta de campo de los diálogos: 14px+ y en negrita para lectura cómoda. */
+const LABEL_CLASS = "block text-sm font-bold text-foreground"
 
-// ─── Crear / Editar dialog ────────────────────────────────────────────────────
+// ─── Crear / Editar: panel lateral ────────────────────────────────────────────
 type ItemDraft = { descripcion: string }
 
-function PlantillaFormDialog({
+function PlantillaFormPanel({
   plantilla,
   onClose,
   onSaved,
@@ -60,6 +58,13 @@ function PlantillaFormDialog({
   )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const panelRef = useRef<HTMLElement>(null)
+
+  // En celular el panel queda debajo de la lista: se lo trae a la vista.
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 1024px)").matches) return
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [])
 
   const moverItem = (idx: number, dir: -1 | 1) => {
     const destino = idx + dir
@@ -110,20 +115,24 @@ function PlantillaFormDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v && !loading) onClose() }}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{plantilla ? "Editar plantilla" : "Nueva plantilla"}</DialogTitle>
-          <DialogDescription>
+    <section ref={panelRef} aria-label={plantilla ? "Editar plantilla" : "Nueva plantilla"} className="rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card lg:sticky lg:top-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-[1.375rem] font-bold text-foreground">{plantilla ? "Editar plantilla" : "Nueva plantilla"}</h2>
+          <p className="mt-1 text-base text-foreground-2">
             {plantilla
               ? `Editando "${plantilla.nombre}"`
               : "Definí el checklist de control de calidad para una etapa."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          </p>
+        </div>
+        <Button type="button" size="icon-sm" variant="outline" className="shrink-0 shadow-none" onClick={onClose} disabled={loading} aria-label="Cerrar el panel">
+          <X />
+        </Button>
+      </div>
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Etapa</label>
+              <label className={LABEL_CLASS}>Etapa</label>
               <Select value={etapa} onChange={(e) => setEtapa(e.target.value)}>
                 {ETAPAS.map((e) => (
                   <option key={e.value} value={e.value}>{e.label}</option>
@@ -131,24 +140,29 @@ function PlantillaFormDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Estado</label>
+              <span className={LABEL_CLASS}>Estado</span>
               <button
                 type="button"
+                role="switch"
+                aria-checked={activa}
                 onClick={() => setActiva((a) => !a)}
-                aria-pressed={activa}
-                className={`w-full px-3 py-2 rounded-md text-sm font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                  activa
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                    : "bg-muted/40 text-muted-foreground border-border"
-                }`}
+                className="flex h-12 items-center gap-3 rounded-2xl bg-subtle px-4 text-base font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
+                <span
+                  aria-hidden
+                  className={`relative inline-flex h-[1.625rem] w-[2.875rem] shrink-0 items-center rounded-full transition-colors ${
+                    activa ? "bg-primary" : "bg-neutral-soft ring-1 ring-inset ring-border"
+                  }`}
+                >
+                  <span className={`absolute size-5 rounded-full shadow-sm transition-all ${activa ? "left-[1.4375rem] bg-white" : "left-[0.1875rem] bg-muted-foreground"}`} />
+                </span>
                 {activa ? "Activa" : "Inactiva"}
               </button>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Nombre</label>
+            <label className={LABEL_CLASS}>Nombre</label>
             <Input
               autoFocus
               placeholder="Nombre de la plantilla"
@@ -160,75 +174,73 @@ function PlantillaFormDialog({
           {/* Items dinámicos */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">
+              <span className={LABEL_CLASS}>
                 Ítems del checklist ({itemsValidos.length})
-              </label>
+              </span>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="gap-1 h-7 text-xs"
                 onClick={() => setItems((prev) => [...prev, { descripcion: "" }])}
               >
-                <Plus className="w-3 h-3" />
+                <Plus />
                 Agregar ítem
               </Button>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {items.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-1.5">
-                  <span className="w-5 text-center text-xs text-muted-foreground font-mono shrink-0">
+                <div key={idx} className="flex items-center gap-2">
+                  <span className="w-6 shrink-0 text-center font-mono text-sm font-bold text-foreground-2">
                     {idx + 1}
                   </span>
                   <Input
                     placeholder="Descripción del control"
                     value={item.descripcion}
                     onChange={(e) => setDescripcion(idx, e.target.value)}
-                    className="h-8 text-sm"
+                    className="min-w-0 flex-1"
                   />
                   <Button
-                    type="button" size="icon" variant="ghost"
-                    className="w-7 h-7 shrink-0 text-muted-foreground hover:text-foreground"
+                    type="button" size="icon-sm" variant="outline"
+                    className="shrink-0 shadow-none"
                     disabled={idx === 0}
                     onClick={() => moverItem(idx, -1)}
                     aria-label={`Mover ítem ${idx + 1} hacia arriba`}
                   >
-                    <ArrowUp className="w-3.5 h-3.5" />
+                    <ArrowUp />
                   </Button>
                   <Button
-                    type="button" size="icon" variant="ghost"
-                    className="w-7 h-7 shrink-0 text-muted-foreground hover:text-foreground"
+                    type="button" size="icon-sm" variant="outline"
+                    className="shrink-0 shadow-none"
                     disabled={idx === items.length - 1}
                     onClick={() => moverItem(idx, 1)}
                     aria-label={`Mover ítem ${idx + 1} hacia abajo`}
                   >
-                    <ArrowDown className="w-3.5 h-3.5" />
+                    <ArrowDown />
                   </Button>
                   <Button
-                    type="button" size="icon" variant="ghost"
-                    className="w-7 h-7 shrink-0 text-muted-foreground hover:text-red-400"
+                    type="button" size="icon-sm" variant="outline"
+                    className="shrink-0 text-bad shadow-none"
                     disabled={items.length === 1}
                     onClick={() => quitarItem(idx)}
                     aria-label={`Quitar ítem ${idx + 1}`}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X />
                   </Button>
                 </div>
               ))}
             </div>
           </div>
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>Cancelar</Button>
+          {error && <p role="alert" className="text-sm font-semibold text-bad">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+            <Button type="button" variant="outline" onClick={onClose} disabled={loading}>Cancelar</Button>
             <Button type="submit" disabled={loading || !nombre.trim() || itemsValidos.length === 0}>
-              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {loading && <Loader2 className="animate-spin" />}
               {plantilla ? "Guardar" : "Crear"}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+    </section>
   )
 }
 
@@ -259,39 +271,34 @@ export default function CalidadPage() {
     {
       key: "etapa",
       header: "Etapa",
-      cell: (p) => (
-        <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${etapaClass(p.etapa)}`}>
-          {etapaLabel(p.etapa)}
-        </span>
-      ),
+      cell: (p) => {
+        const Icono = ETAPA_ICONO[p.etapa] ?? ClipboardCheck
+        return (
+          <span className="inline-flex items-center gap-2.5 text-base font-semibold text-foreground">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila">
+              <Icono className="size-5" />
+            </span>
+            {etapaLabel(p.etapa)}
+          </span>
+        )
+      },
     },
     {
       key: "nombre",
       header: "Nombre",
-      cell: (p) => <span className="text-sm font-medium text-foreground">{p.nombre}</span>,
+      cell: (p) => <span className="text-base font-semibold text-foreground">{p.nombre}</span>,
     },
     {
       key: "items",
       header: "Ítems",
       cell: (p) => (
-        <span className="flex items-center gap-1.5 text-muted-foreground text-sm">
-          <ListChecks className="w-3.5 h-3.5" />
-          {p.items.length}
-        </span>
+        <span className="text-base font-semibold tabular-nums text-foreground-2">{p.items.length}</span>
       ),
     },
     {
       key: "estado",
       header: "Estado",
-      cell: (p) => (
-        <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
-          p.activa
-            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-            : "bg-muted/40 text-muted-foreground border-border"
-        }`}>
-          {p.activa ? "Activa" : "Inactiva"}
-        </span>
-      ),
+      cell: (p) => <Badge variant={p.activa ? "ok" : "neutral"}>{p.activa ? "Activa" : "Inactiva"}</Badge>,
     },
     {
       key: "acciones",
@@ -299,24 +306,24 @@ export default function CalidadPage() {
       headerClassName: "text-right",
       cellClassName: "text-right",
       cell: (p) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-2">
           <Button
-            size="icon"
-            variant="ghost"
-            className="w-8 h-8 text-muted-foreground hover:text-foreground"
+            size="icon-sm"
+            variant="outline"
+            className="shadow-none"
             onClick={() => setFormPlantilla(p)}
             aria-label={`Editar plantilla ${p.nombre}`}
           >
-            <Pencil className="w-3.5 h-3.5" />
+            <Pencil />
           </Button>
           <Button
-            size="icon"
-            variant="ghost"
-            className="w-8 h-8 text-muted-foreground hover:text-red-400"
+            size="icon-sm"
+            variant="outline"
+            className="text-bad shadow-none"
             onClick={() => setDeletePlantilla(p)}
             aria-label={`Eliminar plantilla ${p.nombre}`}
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 />
           </Button>
         </div>
       ),
@@ -327,51 +334,62 @@ export default function CalidadPage() {
     <PageContainer>
       {/* Header */}
       <PageHeader
-        icon={ClipboardCheck}
-        iconClassName="text-brand dark:text-[#6b7aff]"
         title="Control de Calidad"
         subtitle={`${plantillas.length} plantilla${plantillas.length === 1 ? "" : "s"} de checklist por etapa`}
         actions={
-          <Button onClick={() => setFormPlantilla(null)} className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95">
-            <Plus className="w-4 h-4" />
+          <Button onClick={() => setFormPlantilla(null)}>
+            <Plus />
             Nueva plantilla
           </Button>
         }
       />
 
-      {/* Content */}
-      {error ? (
-        <EmptyState
-          icon={<AlertCircle className="w-8 h-8" strokeWidth={1.5} />}
-          title="No se pudieron cargar las plantillas"
-          description={error}
-          action={
-            <Button variant="outline" size="sm" onClick={fetchPlantillas} className="gap-1.5">
-              <RefreshCw className="w-3.5 h-3.5" />
-              Reintentar
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={plantillas}
-          loading={loading}
-          keyExtractor={(p) => p.id}
-          emptyIcon={<ClipboardCheck className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
-          emptyTitle="Sin plantillas"
-          emptyDescription="Todavía no se cargaron plantillas de checklist."
-        />
-      )}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_min(31.25rem,38%)]">
+        {/* ── Lista de plantillas ── */}
+        <div className="min-w-0">
+          {error ? (
+            <EmptyState
+              icon={<AlertCircle className="w-8 h-8" strokeWidth={1.5} />}
+              title="No se pudieron cargar las plantillas"
+              description={error}
+              action={
+                <Button variant="outline" size="sm" onClick={fetchPlantillas}>
+                  <RefreshCw />
+                  Reintentar
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable
+              columns={columns}
+              data={plantillas}
+              loading={loading}
+              keyExtractor={(p) => p.id}
+              emptyIcon={<ClipboardCheck className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
+              emptyTitle="Sin plantillas"
+              emptyDescription="Todavía no se cargaron plantillas de checklist."
+            />
+          )}
+        </div>
 
-      {/* Dialogs */}
-      {formPlantilla !== undefined && (
-        <PlantillaFormDialog
-          plantilla={formPlantilla}
-          onClose={() => setFormPlantilla(undefined)}
-          onSaved={fetchPlantillas}
-        />
-      )}
+        {/* ── Columna lateral: el formulario (en celular queda debajo de la lista) ── */}
+        {formPlantilla !== undefined ? (
+          <PlantillaFormPanel
+            key={formPlantilla?.id ?? "nueva"}
+            plantilla={formPlantilla}
+            onClose={() => setFormPlantilla(undefined)}
+            onSaved={fetchPlantillas}
+          />
+        ) : (
+          <section className="rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card">
+            <h2 className="font-display text-[1.375rem] font-bold text-foreground">Editar plantilla</h2>
+            <p className="mt-1 text-base text-foreground-2">
+              Tocá el lápiz de una plantilla para editarla, o creá una con «Nueva plantilla».
+            </p>
+          </section>
+        )}
+      </div>
+
       <ConfirmDialog
         open={!!deletePlantilla}
         onOpenChange={(o) => { if (!o) setDeletePlantilla(null) }}

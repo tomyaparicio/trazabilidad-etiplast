@@ -59,20 +59,20 @@ export function RecargaPorActualizacion() {
       aria-live="polite"
       className="fixed inset-x-0 bottom-0 z-[9999] flex flex-wrap items-center justify-center gap-3 border-t border-gold/40 bg-card px-5 py-4 shadow-2xl"
     >
-      <p className="text-[17px] font-semibold text-foreground">
+      <p className="text-[1.0625rem] font-semibold text-foreground">
         Se actualizó el sistema. Recargá para seguir con la versión nueva.
       </p>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="rounded-xl bg-brand px-5 py-2.5 text-[16px] font-bold text-white hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+        className="rounded-xl bg-brand px-5 py-2.5 text-[1rem] font-bold text-white hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
       >
         Recargar ahora
       </button>
       <button
         type="button"
         onClick={() => setHayVersionNueva(false)}
-        className="rounded-xl px-4 py-2.5 text-[16px] font-semibold text-muted-foreground hover:text-foreground"
+        className="rounded-xl px-4 py-2.5 text-[1rem] font-semibold text-muted-foreground hover:text-foreground"
       >
         Ahora no
       </button>

@@ -1,14 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Toaster } from "sonner"
-import { Header } from "@/components/header"
-import { Sidebar } from "@/components/sidebar"
+import { TopNav } from "@/components/top-nav"
 import { VoiceAgent } from "@/components/voice-agent"
 import { AiAssistant } from "@/components/ai-assistant"
 import { CommandPalette } from "@/components/command-palette"
 import { AccesorioSeguro } from "@/components/accesorio-seguro"
-import { AppDock } from "@/components/app-dock"
 import { useTheme } from "@/components/theme-provider"
 import { PermisosProvider } from "@/components/permisos-provider"
 import { RouteGuard } from "@/components/route-guard"
@@ -25,41 +23,21 @@ export function DashboardShell({ userEmail, userName, userRole, children }: Dash
   // Botón del dock oculto por pedido del usuario; los asistentes se invocan
   // por voz ("Hola Eti") o Ctrl+Espacio. Volver a un useState si se re-muestra.
   const aiDockOpen = false
-  // Colapsar el sidebar en desktop (recordado entre navegaciones/recargas).
-  const [collapsed, setCollapsed] = useState(false)
   const themeCtx = useTheme()
   const isAdmin = userRole === "admin"
 
-  useEffect(() => {
-    if (localStorage.getItem("eti:sidebar-collapsed") === "1") setCollapsed(true)
-  }, [])
-  useEffect(() => {
-    localStorage.setItem("eti:sidebar-collapsed", collapsed ? "1" : "0")
-  }, [collapsed])
-
   return (
     <PermisosProvider userRole={userRole}>
-    <div className="flex h-screen bg-background text-foreground">
+    <div className="flex h-screen flex-col bg-background text-foreground">
       <RouteGuard />
-      <Sidebar
-        userEmail={userEmail}
+      <TopNav
         userName={userName}
-        userRole={userRole}
+        userEmail={userEmail}
         menuOpen={menuOpen}
         onMenuOpenChange={setMenuOpen}
-        collapsed={collapsed}
-        visible
       />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header
-          userName={userName}
-          userEmail={userEmail}
-          onMenuClick={() => setMenuOpen(true)}
-          onToggleSidebar={() => setCollapsed((v) => !v)}
-          sidebarCollapsed={collapsed}
-        />
-        <AppDock onMoreClick={() => setMenuOpen(true)} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {children}
       </div>
 

@@ -37,7 +37,7 @@ export default function EditarOrdenPage() {
   if (loading) {
     return (
       <div className="grid min-h-[60vh] place-items-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="size-8 animate-spin text-muted-foreground" />
       </div>
     )
   }
@@ -45,16 +45,16 @@ export default function EditarOrdenPage() {
   if (error || !orden) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-destructive">
-          <AlertCircle className="h-7 w-7" strokeWidth={1.5} />
+        <div className="rounded-full bg-bad-soft p-4 text-bad">
+          <AlertCircle className="size-7" strokeWidth={1.5} />
         </div>
-        <p className="text-sm font-medium text-foreground">{error || "Orden no encontrada"}</p>
+        <p className="text-lg font-semibold text-foreground">{error || "Orden no encontrada"}</p>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={volver} className="gap-1.5">
-            <ArrowLeft className="h-3.5 w-3.5" /> Volver
+          <Button variant="outline" onClick={volver} className="gap-1.5">
+            <ArrowLeft className="size-4" /> Volver
           </Button>
-          <Button variant="outline" size="sm" onClick={fetchOrden} className="gap-1.5">
-            <RefreshCw className="h-3.5 w-3.5" /> Reintentar
+          <Button variant="outline" onClick={fetchOrden} className="gap-1.5">
+            <RefreshCw className="size-4" /> Reintentar
           </Button>
         </div>
       </div>

@@ -12,21 +12,21 @@ interface EmptyStateProps {
 
 /**
  * Estado vacío reutilizable: ícono + título + descripción + acción opcional.
- * Estilo del tema (card translúcida, ícono en cápsula muted).
+ * Rediseño 2027: tarjeta bento con ícono en círculo suave.
  */
 export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card/80 px-6 py-16 text-center ${className ?? ""}`}
+      className={`flex flex-col items-center justify-center gap-3 rounded-3xl bg-card px-6 py-16 shadow-card dark:border dark:border-border text-center ${className ?? ""}`}
     >
       {icon && (
-        <div className="rounded-2xl border border-border bg-muted/50 p-5 text-muted-foreground">
+        <div className="flex size-16 items-center justify-center rounded-full bg-subtle text-muted-foreground">
           {icon}
         </div>
       )}
-      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="text-lg font-semibold text-foreground">{title}</p>
       {description && (
-        <p className="max-w-sm text-xs text-muted-foreground">{description}</p>
+        <p className="max-w-md text-base text-foreground-2">{description}</p>
       )}
       {action && <div className="mt-1">{action}</div>}
     </div>

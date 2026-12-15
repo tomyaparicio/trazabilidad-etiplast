@@ -11,10 +11,11 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  PackageSearch, Search, Loader2, ClipboardList, Truck, ArrowDownUp, Disc3, ExternalLink,
+  PackageSearch, Search, Loader2, ClipboardList, Truck, ListChecks, CalendarDays,
   AlertCircle, RefreshCw,
 } from "lucide-react"
 import { PageHeader } from "@/components/ui/page-header"
+import { Iniciales } from "./_components/iniciales"
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -35,34 +36,62 @@ function fmtFecha(f: string | null | undefined, conHora = false) {
     : d.toLocaleDateString("es-AR")
 }
 
+/** Un tramo de la cadena: círculo con ícono, título con su contador y la línea que baja al siguiente. */
 function TimelineSection({
-  icon, title, count, children,
-}: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode }) {
+  icon, title, count, ultimo, children,
+}: { icon: React.ReactNode; title: string; count: number; ultimo?: boolean; children: React.ReactNode }) {
   return (
-    <div className="relative pl-12 pb-8 last:pb-0">
-      {/* Línea vertical */}
-      <div className="absolute left-[18px] top-10 bottom-0 w-px bg-border" />
-      {/* Punto */}
-      <div className="absolute left-0 top-0 w-9 h-9 rounded-full bg-brand text-white flex items-center justify-center">
+    <div className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 pb-8 last:pb-0 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-x-5">
+      {/* Línea vertical hacia el tramo siguiente */}
+      {!ultimo && (
+        <div className="absolute bottom-1.5 left-[1.1875rem] top-11 w-0.5 rounded-full bg-border sm:left-[1.4375rem] sm:top-[3.25rem]" />
+      )}
+      <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground sm:size-12">
         {icon}
-      </div>
-      <div className="pt-1.5">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          {title}
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0">{count}</Badge>
-        </h3>
-        <div className="mt-3 space-y-3">{children}</div>
+      </span>
+      <div className="min-w-0">
+        <div className="flex min-h-10 items-center gap-3 sm:min-h-12">
+          <h3 className="font-display text-[1.3125rem] font-bold text-foreground">{title}</h3>
+          <Badge variant="lleno" className="min-w-7 justify-center">{count}</Badge>
+        </div>
+        <div className="mt-1.5 space-y-2.5">{children}</div>
       </div>
     </div>
   )
 }
 
-function Card({ children }: { children: React.ReactNode }) {
+/** Cliente con sus iniciales, como en la ficha del tablero. */
+function ClienteChip({ nombre }: { nombre: string }) {
   return (
-    <div className="bg-card/80 border border-border rounded-xl px-4 py-3">
-      {children}
-    </div>
+    <span className="flex min-w-0 flex-1 items-center gap-3 sm:min-w-[12.5rem]">
+      <Iniciales nombre={nombre} />
+      <b className="min-w-0 truncate text-base font-semibold text-foreground">{nombre}</b>
+    </span>
   )
+}
+
+function Fecha({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-base text-foreground-2">
+      <CalendarDays aria-hidden="true" className="size-[1.125rem] text-muted-foreground" />
+      {children}
+    </span>
+  )
+}
+
+function Tile({ children }: { children: React.ReactNode }) {
+  return <div className="rounded-[1.375rem] bg-subtle px-[1.125rem] py-4">{children}</div>
+}
+
+function Vacio({ children }: { children: React.ReactNode }) {
+  return <p className="text-base text-foreground-2">{children}</p>
+}
+
+const BADGE_OT: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> = {
+  borrador: "neutral", pendiente: "warn", en_proceso: "info", completada: "ok", cancelada: "bad",
+}
+const BADGE_REMITO: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> = {
+  pendiente: "warn", despachado: "info", entregado: "ok", anulado: "bad",
 }
 
 // ─── Página ─────────────────────────────────────────────────────────────────
@@ -98,30 +127,29 @@ export default function TrazabilidadPage() {
     resultado.movimientos_stock.length === 0
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-[70rem]">
       {/* ── Header ── */}
-      <PageHeader icon={PackageSearch} title="Trazabilidad" subtitle="Seguimiento por lote: órdenes, bobinas, stock y remitos" />
+      <PageHeader title="Trazabilidad" subtitle="Seguimiento por lote: órdenes, bobinas, stock y remitos" />
 
-      {/* ── Búsqueda ── */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Número de lote (ej: L-20260610-0042)"
-            value={lote}
-            onChange={(e) => setLote(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") buscar() }}
-            disabled={loading}
-            aria-label="Número de lote"
-            className="pl-9 h-10 text-sm font-mono"
-          />
-        </div>
-        <Button
-          onClick={buscar}
-          disabled={loading || !lote.trim()}
-          className="bg-brand hover:bg-brand-strong text-white gap-2 h-10 px-5 rounded-xl"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+      {/* ── Búsqueda: el rótulo chico arriba y el lote grande, como en la maqueta ── */}
+      <div className="flex flex-col gap-3 rounded-[2rem] bg-card p-3 shadow-card sm:flex-row sm:items-center sm:rounded-full sm:py-2.5 sm:pl-[1.625rem] sm:pr-2.5">
+        <label className="flex min-w-0 flex-1 items-center gap-4 text-muted-foreground max-sm:px-3 max-sm:pt-2">
+          <Search aria-hidden="true" className="size-6 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <small className="block text-sm text-muted-foreground">Número de lote (ej: L-20260610-0042)</small>
+            <Input
+              placeholder="L-20260610-0042"
+              value={lote}
+              onChange={(e) => setLote(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") buscar() }}
+              disabled={loading}
+              aria-label="Número de lote"
+              className="mt-0.5 h-9 border-0 bg-transparent px-0 font-mono text-2xl tracking-[0.02em] text-foreground shadow-none focus-visible:ring-0"
+            />
+          </span>
+        </label>
+        <Button onClick={buscar} disabled={loading || !lote.trim()} size="lg" className="h-[3.875rem] w-full gap-2 px-[2.125rem] text-lg sm:w-auto">
+          {loading ? <Loader2 className="size-5 animate-spin" /> : <Search className="size-5" />}
           Buscar
         </Button>
       </div>
@@ -129,12 +157,12 @@ export default function TrazabilidadPage() {
       {/* ── Error + reintentar ── */}
       {error && (
         <EmptyState
-          icon={<AlertCircle className="w-8 h-8" strokeWidth={1.5} />}
+          icon={<AlertCircle className="size-8" strokeWidth={1.5} />}
           title="No se pudo buscar el lote"
           description={error}
           action={
-            <Button variant="outline" size="sm" onClick={buscar} className="gap-2">
-              <RefreshCw className="w-3.5 h-3.5" />
+            <Button variant="outline" onClick={buscar} className="gap-2">
+              <RefreshCw className="size-4" />
               Reintentar
             </Button>
           }
@@ -144,7 +172,7 @@ export default function TrazabilidadPage() {
       {/* ── Estado inicial ── */}
       {!buscado && !loading && !error && (
         <EmptyState
-          icon={<PackageSearch className="w-8 h-8" strokeWidth={1.5} />}
+          icon={<PackageSearch className="size-8" strokeWidth={1.5} />}
           title="Buscá un lote para rastrear"
           description="Ingresá el número de lote de una orden, bobina o remito para ver toda su cadena de trazabilidad"
         />
@@ -153,157 +181,149 @@ export default function TrazabilidadPage() {
       {/* ── Sin resultados ── */}
       {resultado && sinResultados && (
         <EmptyState
-          icon={<PackageSearch className="w-8 h-8" strokeWidth={1.5} />}
+          icon={<PackageSearch className="size-8" strokeWidth={1.5} />}
           title="Sin resultados para este lote"
           description={`No se encontraron órdenes, movimientos de stock ni remitos con el lote "${resultado.lote}".`}
         />
       )}
 
-      {/* ── Timeline ── */}
+      {/* ── Cadena de trazabilidad ── */}
       {resultado && !sinResultados && (
-        <div className="bg-card/80 border border-border rounded-2xl p-6">
-          <p className="text-xs text-muted-foreground mb-6">
+        <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.875rem] sm:pb-[1.875rem] sm:pt-[1.625rem]">
+          <h2 className="font-display text-[1.3125rem] font-bold text-foreground">
             Cadena de trazabilidad del lote{" "}
-            <span className="font-mono font-semibold text-gold">{resultado.lote}</span>
-          </p>
+            <span className="ot-code ml-1.5 break-all text-xl tracking-[0.02em]">{resultado.lote}</span>
+          </h2>
 
-          {/* ── Órdenes de trabajo ── */}
-          <TimelineSection
-            icon={<ClipboardList className="w-4 h-4" />}
-            title="Órdenes de trabajo"
-            count={resultado.ordenes.length}
-          >
-            {resultado.ordenes.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Sin órdenes asociadas a este lote</p>
-            ) : resultado.ordenes.map((ot) => (
-              <Card key={ot.id}>
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-3">
+          <div className="mt-6">
+            {/* ── Órdenes de trabajo ── */}
+            <TimelineSection
+              icon={<ClipboardList className="size-[1.375rem]" />}
+              title="Órdenes de trabajo"
+              count={resultado.ordenes.length}
+            >
+              {resultado.ordenes.length === 0 ? (
+                <Vacio>Sin órdenes asociadas a este lote</Vacio>
+              ) : resultado.ordenes.map((ot) => (
+                <Tile key={ot.id}>
+                  <div className="flex flex-wrap items-center gap-x-[1.125rem] gap-y-3">
                     <Link
                       href={`/print/ordenes/${ot.id}`}
                       target="_blank"
-                      className="font-mono font-semibold text-gold text-sm hover:underline inline-flex items-center gap-1"
+                      className="ot-code text-xl underline underline-offset-4"
                     >
-                      {ot.numero} <ExternalLink className="w-3 h-3" />
+                      {ot.numero}
                     </Link>
-                    <span className="text-sm font-medium">{ot.cliente_nombre ?? `Cliente #${ot.cliente_id}`}</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>{fmtFecha(ot.fecha)}</span>
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                    <ClienteChip nombre={ot.cliente_nombre ?? `Cliente #${ot.cliente_id}`} />
+                    <Fecha>{fmtFecha(ot.fecha)}</Fecha>
+                    <Badge variant={BADGE_OT[ot.estado] ?? "neutral"}>
                       {ESTADO_OT[ot.estado] ?? ot.estado}
                     </Badge>
                   </div>
-                </div>
 
-                {/* Bobinas */}
-                {ot.bobinas?.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-border/60">
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                      <Disc3 className="w-3 h-3" /> Bobinas
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {ot.bobinas.map((b, i) => (
-                        <div key={b.id ?? i} className="text-xs text-muted-foreground flex items-center gap-2">
-                          <span className="text-[10px] font-bold">#{i + 1}</span>
-                          <span>{b.metros != null ? `${b.metros} m` : "— m"}</span>
-                          <span>·</span>
-                          <span>{b.kg_bob != null ? `${b.kg_bob} kg` : "— kg"}</span>
-                          {b.numero_lote && (
-                            <span className={`font-mono ${b.numero_lote === resultado.lote ? "text-gold font-semibold" : ""}`}>
-                              {b.numero_lote}
-                            </span>
-                          )}
-                        </div>
-                      ))}
+                  {/* Bobinas: la del lote buscado va en azul */}
+                  {ot.bobinas?.length > 0 && (
+                    <div className="mt-3.5 flex flex-col gap-2 border-t border-border pt-3.5">
+                      <span className="text-sm font-semibold text-muted-foreground">Bobinas</span>
+                      {ot.bobinas.map((b, i) => {
+                        const esLote = !!b.numero_lote && b.numero_lote === resultado.lote
+                        return (
+                          <div
+                            key={b.id ?? i}
+                            className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-3.5 py-2.5 text-base sm:grid sm:grid-cols-[2.75rem_5.625rem_6.25rem_minmax(0,1fr)] sm:gap-x-2.5 ${
+                              esLote ? "bg-hero text-white" : "bg-card text-foreground-2"
+                            }`}
+                          >
+                            <span className={`font-bold ${esLote ? "" : "text-muted-foreground"}`}>#{i + 1}</span>
+                            <b className={`font-bold ${esLote ? "" : "text-foreground"}`}>
+                              {b.metros != null ? `${b.metros} m` : "— m"}
+                            </b>
+                            <span>{b.kg_bob != null ? `${b.kg_bob} kg` : "— kg"}</span>
+                            {b.numero_lote && <span className="min-w-0 break-all font-mono">{b.numero_lote}</span>}
+                          </div>
+                        )
+                      })}
                     </div>
-                  </div>
-                )}
-              </Card>
-            ))}
-          </TimelineSection>
+                  )}
+                </Tile>
+              ))}
+            </TimelineSection>
 
-          {/* ── Movimientos de stock ── */}
-          <TimelineSection
-            icon={<ArrowDownUp className="w-4 h-4" />}
-            title="Movimientos de stock"
-            count={resultado.movimientos_stock.length}
-          >
-            {resultado.movimientos_stock.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Sin movimientos de stock con este lote</p>
-            ) : resultado.movimientos_stock.map((m) => (
-              <Card key={m.id}>
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] px-1.5 py-0 ${
-                        m.tipo === "ingreso"
-                          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                          : m.tipo === "egreso"
-                            ? "bg-red-500/15 text-red-400 border-red-500/30"
-                            : "bg-zinc-500/15 text-zinc-400 border-zinc-500/30"
-                      }`}
-                    >
-                      {m.tipo}
-                    </Badge>
-                    <Link href="/stock" className="text-sm font-medium hover:underline">
-                      {m.stock_item_nombre ?? `Ítem #${m.stock_item_id}`}
-                    </Link>
-                    {m.motivo && <span className="text-xs text-muted-foreground">({m.motivo})</span>}
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {m.cantidad != null ? m.cantidad.toLocaleString("es-AR") : "—"}
+            {/* ── Movimientos de stock ── */}
+            <TimelineSection
+              icon={<ListChecks className="size-[1.375rem]" />}
+              title="Movimientos de stock"
+              count={resultado.movimientos_stock.length}
+            >
+              {resultado.movimientos_stock.length === 0 ? (
+                <Vacio>Sin movimientos de stock con este lote</Vacio>
+              ) : resultado.movimientos_stock.map((m) => (
+                <Tile key={m.id}>
+                  <div className="grid gap-x-3.5 gap-y-2 sm:grid-cols-[6.25rem_minmax(0,1fr)_8.125rem_11.875rem] sm:items-center">
+                    <span>
+                      <Badge variant={m.tipo === "ingreso" ? "ok" : m.tipo === "egreso" ? "bad" : "neutral"} className="capitalize">
+                        {m.tipo}
+                      </Badge>
                     </span>
-                    <span>{fmtFecha(m.created_at, true)}</span>
+                    <div className="min-w-0">
+                      <Link href="/stock" className="block text-[1.0625rem] font-semibold text-foreground hover:underline">
+                        {m.stock_item_nombre ?? `Ítem #${m.stock_item_id}`}
+                      </Link>
+                      {m.motivo && <small className="text-[0.9375rem] text-muted-foreground">({m.motivo})</small>}
+                    </div>
+                    <b className="text-lg font-bold tabular-nums text-foreground sm:text-right">
+                      {m.cantidad != null
+                        ? `${m.tipo === "ingreso" ? "+" : m.tipo === "egreso" ? "−" : ""}${Math.abs(m.cantidad).toLocaleString("es-AR")}`
+                        : "—"}
+                    </b>
+                    <span className="text-[0.9375rem] text-foreground-2 sm:text-right">{fmtFecha(m.created_at, true)}</span>
                   </div>
-                </div>
-              </Card>
-            ))}
-          </TimelineSection>
+                </Tile>
+              ))}
+            </TimelineSection>
 
-          {/* ── Remitos ── */}
-          <TimelineSection
-            icon={<Truck className="w-4 h-4" />}
-            title="Remitos"
-            count={resultado.remitos.length}
-          >
-            {resultado.remitos.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Sin remitos con ítems de este lote</p>
-            ) : resultado.remitos.map((r) => (
-              <Card key={r.id}>
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-3">
+            {/* ── Remitos ── */}
+            <TimelineSection
+              icon={<Truck className="size-[1.375rem]" />}
+              title="Remitos"
+              count={resultado.remitos.length}
+              ultimo
+            >
+              {resultado.remitos.length === 0 ? (
+                <Vacio>Sin remitos con ítems de este lote</Vacio>
+              ) : resultado.remitos.map((r) => (
+                <Tile key={r.id}>
+                  <div className="flex flex-wrap items-center gap-x-[1.125rem] gap-y-3">
                     <Link
                       href={`/print/remitos/${r.id}`}
                       target="_blank"
-                      className="font-mono font-semibold text-gold text-sm hover:underline inline-flex items-center gap-1"
+                      className="ot-code text-xl underline underline-offset-4"
                     >
-                      {r.numero} <ExternalLink className="w-3 h-3" />
+                      {r.numero}
                     </Link>
-                    <span className="text-sm font-medium">{r.cliente_nombre ?? `Cliente #${r.cliente_id}`}</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>{fmtFecha(r.fecha)}</span>
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                    <ClienteChip nombre={r.cliente_nombre ?? `Cliente #${r.cliente_id}`} />
+                    <Fecha>{fmtFecha(r.fecha)}</Fecha>
+                    <Badge variant={BADGE_REMITO[r.estado] ?? "neutral"}>
                       {ESTADO_REMITO[r.estado] ?? r.estado}
                     </Badge>
                   </div>
-                </div>
-                {r.items?.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-border/60 space-y-0.5">
-                    {r.items.filter((i) => i.lote === resultado.lote).map((i) => (
-                      <p key={i.id} className="text-xs text-muted-foreground">
-                        • {i.descripcion ?? "Ítem"} — {i.cantidad != null ? `${i.cantidad.toLocaleString("es-AR")} ${i.unidad ?? ""}`.trim() : "—"}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </Card>
-            ))}
-          </TimelineSection>
-        </div>
+                  {r.items?.length > 0 && (
+                    <ul className="mt-3 space-y-1 border-t border-border pt-3 text-[1.0625rem] text-foreground-2">
+                      {r.items.filter((i) => i.lote === resultado.lote).map((i) => (
+                        <li key={i.id} className="before:text-lila before:content-['•_']">
+                          {i.descripcion ?? "Ítem"} —{" "}
+                          <b className="font-bold text-foreground">
+                            {i.cantidad != null ? `${i.cantidad.toLocaleString("es-AR")} ${i.unidad ?? ""}`.trim() : "—"}
+                          </b>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Tile>
+              ))}
+            </TimelineSection>
+          </div>
+        </section>
       )}
     </PageContainer>
   )

@@ -74,7 +74,7 @@ export function ClienteBuscador({
   return (
     <div ref={caja} className="relative">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           id={id}
           ref={inputRef}
@@ -85,16 +85,16 @@ export function ClienteBuscador({
           aria-describedby={descritoPor}
           onFocus={() => { setOpen(true); setQuery("") }}
           onChange={(e) => { setQuery(e.target.value); setOpen(true) }}
-          className="h-12 pl-11 pr-10 text-[17px] font-semibold placeholder:text-foreground/70 md:text-[17px]"
+          className="pl-12 pr-12 text-base font-semibold"
         />
         {value != null && !open && (
           <button
             type="button"
             aria-label="Quitar cliente"
             onClick={() => onSelect(null)}
-            className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
           >
-            <X className="size-[18px]" />
+            <X className="size-5" />
           </button>
         )}
       </div>
@@ -102,7 +102,7 @@ export function ClienteBuscador({
         <ul
           role="listbox"
           aria-label="Clientes encontrados"
-          className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover py-1 shadow-2xl"
+          className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-64 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-1.5 shadow-2xl"
         >
           {results.map((c) => (
             <li key={c.id} role="option" aria-selected={c.id === value}>
@@ -112,11 +112,11 @@ export function ClienteBuscador({
                 // se adelanta al click y éste nunca llegaría.
                 onMouseDown={() => { onSelect(c); setOpen(false) }}
                 // Alto cómodo a propósito: esto lo usa gente grande.
-                className="flex w-full flex-col gap-0.5 px-4 py-3 text-left hover:bg-gold/15"
+                className="flex min-h-12 w-full flex-col justify-center gap-0.5 rounded-xl px-4 py-2.5 text-left hover:bg-subtle"
               >
-                <span className="text-[16px] font-bold text-foreground">{c.marca}</span>
+                <span className="text-base font-bold text-foreground">{c.marca}</span>
                 {c.razon_social && (
-                  <span className="text-[13px] text-muted-foreground">{c.razon_social}</span>
+                  <span className="text-sm text-foreground-2">{c.razon_social}</span>
                 )}
               </button>
             </li>

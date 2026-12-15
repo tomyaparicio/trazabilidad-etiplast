@@ -1,5 +1,6 @@
 "use client"
 
+import { Box, CheckCircle2, ClipboardList, Clock, TriangleAlert, Wrench, type LucideIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export interface KpiData {
@@ -19,26 +20,49 @@ export interface KpiData {
   itemsBajoStock: number
 }
 
-// Tarjeta KPI monocroma — mismo lenguaje que el dashboard: número (font-display) +
-// regla amarilla (bg-gold). El acento ámbar queda sólo para la alerta de bajo stock.
+type Tono = "neutral" | "ok" | "bad" | "warn"
+
+const TONO_ICONO: Record<Tono, string> = {
+  neutral: "bg-subtle text-lila",
+  ok: "bg-ok-soft text-ok",
+  bad: "bg-bad-soft text-bad",
+  warn: "bg-warn-soft text-warn",
+}
+
+const TONO_NUMERO: Record<Tono, string> = {
+  neutral: "text-foreground",
+  ok: "text-ok",
+  bad: "text-bad",
+  warn: "text-warn",
+}
+
+// Tarjeta KPI de la maqueta (`.kp6`): etiqueta + ícono en círculo, número
+// grande en Century Gothic liviano (peso 400, NO negrita) y una línea de
+// contexto. El número toma el color del tono: verde lo bueno, rojo lo que hay
+// que atender, amarillo oscuro el stock.
 function KpiCard({
-  label, value, sub, alert,
+  label, value, sub, icon: Icon, tono = "neutral",
 }: {
   label: string
   value: number | string
   sub?: string
-  alert?: boolean
+  icon: LucideIcon
+  tono?: Tono
 }) {
   const nf = new Intl.NumberFormat("es-AR")
   return (
-    <div className="rounded-2xl border border-border bg-card/80 p-5 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-      <p className={`mt-2 text-[32px] leading-none tabular-nums font-display ${alert ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>
+    <section className="rounded-3xl bg-card p-[1.125rem_1.25rem] shadow-card dark:border dark:border-border">
+      <div className="flex items-center justify-between gap-2 text-base font-semibold text-foreground-2">
+        <span>{label}</span>
+        <span className={`flex size-[2.375rem] shrink-0 items-center justify-center rounded-full ${TONO_ICONO[tono]}`}>
+          <Icon className="size-5" strokeWidth={1.75} />
+        </span>
+      </div>
+      <p className={`stat-num mt-1 text-[2.875rem] font-normal ${TONO_NUMERO[tono]}`}>
         {typeof value === "number" ? nf.format(value) : value}
       </p>
-      <div className="my-3 h-[3px] w-8 rounded-full bg-gold" />
-      {sub && <p className="text-xs font-medium text-muted-foreground">{sub}</p>}
-    </div>
+      {sub && <p className="mt-1.5 text-[0.875rem] leading-[1.35] text-muted-foreground">{sub}</p>}
+    </section>
   )
 }
 
@@ -48,13 +72,12 @@ function KpiCard({
  */
 export function KpiCardsSkeleton() {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="rounded-2xl border border-border bg-card/80 p-5 shadow-sm">
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="mt-3 h-8 w-16" />
-          <Skeleton className="my-3 h-[3px] w-8 rounded-full" />
-          <Skeleton className="h-3 w-28" />
+    <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="rounded-3xl bg-card p-[1.125rem_1.25rem] shadow-card dark:border dark:border-border">
+          <Skeleton className="h-4 w-24 rounded-full" />
+          <Skeleton className="mt-4 h-9 w-16 rounded-full" />
+          <Skeleton className="mt-3 h-4 w-32 rounded-full" />
         </div>
       ))}
     </div>
@@ -67,14 +90,17 @@ export function KpiCards({ data }: { data: KpiData }) {
   const pctTexto = data.pctATiempo != null ? `${data.pctATiempo}%` : "—"
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+    <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <KpiCard
         label="Total OTs"
+        icon={ClipboardList}
         value={data.totalOts}
         sub="En el rango seleccionado"
       />
       <KpiCard
         label="Completadas"
+        icon={CheckCircle2}
+        tono="ok"
         value={data.completadas}
         sub={
           data.totalOts > 0
@@ -84,6 +110,7 @@ export function KpiCards({ data }: { data: KpiData }) {
       />
       <KpiCard
         label="En proceso"
+        icon={Wrench}
         value={data.enProceso}
         sub="Órdenes activas"
       />
@@ -94,6 +121,8 @@ export function KpiCards({ data }: { data: KpiData }) {
           total de OTs del rango — y eso tiene que verse. */}
       <KpiCard
         label="A tiempo"
+        icon={Clock}
+        tono="ok"
         value={pctTexto}
         sub={
           data.pctATiempo != null
@@ -103,8 +132,9 @@ export function KpiCards({ data }: { data: KpiData }) {
       />
       <KpiCard
         label="Atrasadas"
+        icon={TriangleAlert}
         value={data.atrasadasAbiertas}
-        alert={data.atrasadasAbiertas > 0}
+        tono={data.atrasadasAbiertas > 0 ? "bad" : "neutral"}
         sub={
           data.atrasadasAbiertas > 0
             ? "Sin terminar y con el plazo vencido"
@@ -113,8 +143,9 @@ export function KpiCards({ data }: { data: KpiData }) {
       />
       <KpiCard
         label="Bajo stock"
+        icon={Box}
+        tono="warn"
         value={data.itemsBajoStock}
-        alert={data.itemsBajoStock > 0}
         sub={
           data.itemsBajoStock > 0
             ? `${nf.format(data.itemsBajoStock)} ítems bajo mínimo`

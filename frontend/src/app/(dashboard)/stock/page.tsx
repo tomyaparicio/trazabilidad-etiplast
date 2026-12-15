@@ -7,7 +7,7 @@ import type { StockItem, TipoStockItem } from "@/lib/api/types"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { usePermisos } from "@/components/permisos-provider"
-import { Boxes, Plus, AlertTriangle } from "lucide-react"
+import { Plus, AlertTriangle } from "lucide-react"
 import { StockTable } from "./_components/stock-table"
 import { StockItemDialog } from "./_components/stock-item-dialog"
 
@@ -39,16 +39,12 @@ export default function StockPage() {
 
       {/* ── Header ── */}
       <PageHeader
-        icon={Boxes}
         title="Stock"
         subtitle="Materias primas, producto terminado e insumos"
         actions={
           can("stock:crear") ? (
-            <Button
-              onClick={() => setNuevoOpen(true)}
-              className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95"
-            >
-              <Plus className="w-4 h-4" />
+            <Button onClick={() => setNuevoOpen(true)} className="w-full sm:w-auto">
+              <Plus className="size-5" />
               Nuevo ítem
             </Button>
           ) : undefined
@@ -57,40 +53,54 @@ export default function StockPage() {
 
       {/* ── Banner de alertas de stock bajo mínimo ── */}
       {alertas.length > 0 && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-3.5">
-          <AlertTriangle className="w-4.5 h-4.5 text-amber-400 shrink-0" />
-          <p className="text-sm text-amber-300">
-            <span className="font-semibold">
+        <div className="flex items-center gap-4 rounded-3xl bg-card p-[1.125rem_1.5rem] shadow-card dark:border dark:border-border">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-warn-soft text-warn">
+            <AlertTriangle className="size-6" strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0">
+            <p className="font-display text-[1.1875rem] font-bold text-foreground">
               {alertas.length} {alertas.length === 1 ? "ítem" : "ítems"} bajo stock mínimo
-            </span>
-            <span className="text-amber-300/70">
-              {" — "}
-              {alertas.slice(0, 4).map((a) => a.codigo || a.nombre).join(", ")}
-              {alertas.length > 4 ? "…" : ""}
-            </span>
-          </p>
+            </p>
+            <p className="mt-0.5 flex flex-wrap font-mono text-[0.9375rem] font-medium text-lila">
+              {alertas.slice(0, 4).map((a, i) => (
+                <span key={a.id ?? i}>
+                  {i > 0 && <i className="mr-2 not-italic text-muted-foreground">·</i>}
+                  {a.codigo || a.nombre}
+                </span>
+              ))}
+              {alertas.length > 4 && <span>…</span>}
+            </p>
+          </div>
         </div>
       )}
 
-      {/* ── Tabs por tipo ── */}
-      <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-card/60 p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            onClick={() => setTab(t.value)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              tab === t.value
-                ? "bg-gold/10 text-gold border border-gold/30"
-                : "text-muted-foreground hover:text-foreground border border-transparent"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Tabla ── */}
-      <StockTable tipo={tab} refreshKey={refreshKey} onChanged={handleChanged} />
+      {/* ── Tabla (con las pestañas por tipo y los filtros) ── */}
+      <StockTable
+        tipo={tab}
+        refreshKey={refreshKey}
+        onChanged={handleChanged}
+        tabs={
+          <div className="flex max-w-full overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card dark:border dark:border-border">
+            {TABS.map((t) => {
+              const activa = tab === t.value
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setTab(t.value)}
+                  aria-pressed={activa}
+                  className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    activa ? "bg-nav-on text-nav-on-foreground" : "text-foreground-2 hover:text-foreground"
+                  }`}
+                >
+                  {activa && <span className="size-2 rounded-full bg-nav-dot" />}
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+        }
+      />
 
       {/* ── Dialog: nuevo ítem ── */}
       <StockItemDialog

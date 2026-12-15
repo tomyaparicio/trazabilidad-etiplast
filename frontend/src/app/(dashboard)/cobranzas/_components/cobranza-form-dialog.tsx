@@ -37,10 +37,11 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { toast } from "sonner"
-import { Check, Loader2, TriangleAlert, X } from "lucide-react"
+import { Check, Loader2, TriangleAlert } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Cobranza, EstadoCheque, MedioCobranza } from "@/lib/api/types"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Selector } from "@/components/ui/selector"
 import { ClienteBuscador } from "./cliente-buscador"
@@ -49,8 +50,8 @@ import { ESTADOS_CHEQUE, MEDIOS, money } from "./cobranza-presentacion"
 const hoy = () => new Date().toISOString().slice(0, 10)
 
 /** Campos grandes: los carga gente grande, mirando un papel. */
-const CAMPO = "h-12 text-[17px] font-semibold placeholder:text-foreground/70 md:text-[17px]"
-const ETIQUETA = "mb-2 block text-[13px] font-bold uppercase tracking-wider text-muted-foreground"
+const CAMPO = "text-base font-semibold"
+const ETIQUETA = "mb-2 block text-[0.9375rem] font-semibold text-foreground-2"
 
 /** Los campos que se pueden rechazar, EN EL ORDEN EN QUE SE VEN en pantalla:
  *  el foco va al primero que esté mal, y «primero» tiene que querer decir «el
@@ -78,14 +79,9 @@ function MensajeError({
       id={idError(campo)}
       role="alert"
       data-arriba={arriba || undefined}
-      // `red-700` y no `text-destructive`: el token de destructive es #dc2626
-      // y sobre el fondo real del diálogo en tema claro (#f6f7fb) se queda en
-      // 4,51:1 — pasa AA por una centésima. Un mensaje que HAY QUE leer no
-      // puede estar al borde; `red-700` lo lleva a 6,00:1 (medido en el DOM,
-      // no estimado). Es además el mismo par de rojos que ya usan el importe
-      // rechazado y la ficha de «Rechazados», así que el rojo de esta pantalla
-      // sigue siendo uno solo.
-      className={`flex items-start gap-1.5 text-[13.5px] font-bold leading-snug text-red-700 dark:text-red-300 ${
+      // `text-bad`: el mismo rojo que el importe rechazado y la ficha de
+      // «Rechazados», así que el rojo de esta pantalla sigue siendo uno solo.
+      className={`flex items-start gap-1.5 text-[0.9375rem] font-semibold leading-snug text-bad ${
         arriba ? "mb-1.5" : "mt-1.5"
       }`}
     >
@@ -213,35 +209,20 @@ export function CobranzaFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!saving) onOpenChange(o) }}>
-      <DialogContent showCloseButton={false} className="w-[95vw] max-w-[680px] gap-0 overflow-hidden p-0">
-        <div className="bg-brand relative overflow-hidden px-6 py-5 text-white sm:px-7">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logoSOLO.png" alt="" aria-hidden
-            className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 select-none object-contain opacity-[0.12] brightness-0 invert"
-          />
-          <div className="relative flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-[11.5px] font-extrabold uppercase tracking-[0.22em] text-white/75">
-                {cobranza ? "Editar cobranza" : "Nueva cobranza"}
-              </p>
-              <DialogTitle className="font-brand mt-1 text-[26px] leading-tight text-white">
-                {cobranza ? cobranza.numero : "Registrar lo que entró"}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                Formulario de cobranza: cliente, fecha, medio de pago e importe
-              </DialogDescription>
-            </div>
-            <button
-              type="button" onClick={() => onOpenChange(false)} aria-label="Cerrar"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
-        </div>
+      <DialogContent className="sm:max-w-[680px] gap-5">
+        <DialogHeader>
+          <p className="text-[0.9375rem] font-semibold text-foreground-2">
+            {cobranza ? "Editar cobranza" : "Nueva cobranza"}
+          </p>
+          <DialogTitle className={cobranza ? "ot-code !text-[1.75rem]" : "text-[1.75rem]"}>
+            {cobranza ? cobranza.numero : "Registrar lo que entró"}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Formulario de cobranza: cliente, fecha, medio de pago e importe
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="max-h-[70vh] overflow-y-auto px-6 py-6 sm:px-7">
+        <div className="-mx-1 max-h-[60vh] overflow-y-auto px-1 py-1">
           <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-6">
             <div className="sm:col-span-6">
               <label className={ETIQUETA} htmlFor="cob-cliente">Cliente</label>
@@ -295,7 +276,6 @@ export function CobranzaFormDialog({
                   su nombre accesible va por `etiqueta`. */}
               <span className={ETIQUETA}>Medio de pago</span>
               <Selector
-                variante="linea"
                 opciones={MEDIOS.map((m) => ({ valor: m.valor, label: m.label }))}
                 valor={medio}
                 onCambio={(v) => {
@@ -305,15 +285,14 @@ export function CobranzaFormDialog({
                   if (v !== "cheque") limpiar("cheque_fecha_pago")
                 }}
                 etiqueta="Medio de pago"
-                className="pt-1"
               />
             </div>
 
             {esCheque && (
               <>
                 <div className="sm:col-span-6">
-                  <div className="ed-hair" />
-                  <p className="mt-4 text-[13px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <div className="h-px bg-border" />
+                  <p className="mt-4 text-base font-bold text-foreground">
                     Datos del cheque
                   </p>
                 </div>
@@ -335,7 +314,7 @@ export function CobranzaFormDialog({
                 </div>
                 <div className="sm:col-span-2">
                   <label className={ETIQUETA} htmlFor="cob-cheque-pago">
-                    Fecha de pago <span className="text-destructive">*</span>
+                    Fecha de pago <span className="text-bad">*</span>
                   </label>
                   <Input
                     id="cob-cheque-pago" ref={refChequeFechaPago} type="date" value={chequeFechaPago}
@@ -357,16 +336,14 @@ export function CobranzaFormDialog({
                 <div className="sm:col-span-3">
                   <span className={ETIQUETA}>Estado del cheque</span>
                   <Selector
-                    variante="linea"
-                    opciones={ESTADOS_CHEQUE.map((e) => ({ valor: e.valor, label: e.label }))}
+                        opciones={ESTADOS_CHEQUE.map((e) => ({ valor: e.valor, label: e.label }))}
                     valor={chequeEstado}
                     onCambio={(v) => setChequeEstado(v as EstadoCheque)}
                     etiqueta="Estado del cheque"
-                    className="pt-1"
-                  />
+                      />
                 </div>
                 <div className="sm:col-span-3 flex items-end">
-                  <p className="text-[13.5px] font-medium leading-snug text-muted-foreground">
+                  <p className="text-[0.9375rem] leading-snug text-foreground-2">
                     Hasta que no esté <span className="font-bold text-foreground">acreditado</span>,
                     el importe no cuenta como plata que entró.
                   </p>
@@ -375,14 +352,12 @@ export function CobranzaFormDialog({
             )}
 
             {/* Lo que se va a guardar, en grande: el único número que importa. */}
-            <div className="sm:col-span-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-5 py-4">
-              <span className="ed-eyebrow text-[12px]">
+            <div className="sm:col-span-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-subtle px-5 py-4">
+              <span className="text-base font-semibold text-foreground-2">
                 {esCheque ? "Entra cuando se acredite" : "Entra ahora"}
               </span>
               <span
-                className={`ed-figure text-[28px] ${
-                  esCheque ? "text-amber-800 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"
-                }`}
+                className={`font-display text-[1.875rem] font-bold tabular-nums ${esCheque ? "text-warn" : "text-ok"}`}
               >
                 {money(Number.isFinite(importeNum) ? importeNum : 0)}
               </span>
@@ -390,31 +365,24 @@ export function CobranzaFormDialog({
 
             <div className="sm:col-span-6">
               <label className={ETIQUETA} htmlFor="cob-obs">Observaciones</label>
-              {/* `bg-muted` y no el hex que trae <Input>: mismo gris de campo, pero por token. */}
               <textarea
                 id="cob-obs" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} rows={2}
                 placeholder="Notas de la cobranza…"
-                className="w-full resize-none rounded-[10px] border-[1.5px] border-input bg-muted px-3 py-2.5 text-[16px] font-medium outline-none transition-[color,box-shadow,background-color] placeholder:text-foreground/70 focus-visible:border-ring focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-ring/15 dark:bg-white/[0.04]"
+                className="w-full resize-none rounded-2xl border border-border bg-subtle px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-border px-6 py-4 sm:px-7">
-          <button
-            type="button" onClick={() => onOpenChange(false)} disabled={saving}
-            className="h-12 rounded-xl border-[1.5px] border-border px-5 text-[15px] font-extrabold text-foreground transition-colors hover:bg-muted/40 disabled:opacity-40"
-          >
+        <DialogFooter>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancelar
-          </button>
-          <button
-            type="button" onClick={guardar} disabled={saving}
-            className="inline-flex h-12 items-center gap-2 rounded-xl bg-gold px-6 text-[15px] font-extrabold text-gold-foreground transition-[filter] hover:brightness-95 disabled:opacity-60"
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+          </Button>
+          <Button type="button" onClick={guardar} disabled={saving}>
+            {saving ? <Loader2 className="animate-spin" /> : <Check />}
             {cobranza ? "Guardar cambios" : "Registrar cobranza"}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

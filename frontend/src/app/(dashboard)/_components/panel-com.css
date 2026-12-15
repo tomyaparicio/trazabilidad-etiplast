@@ -1,0 +1,112 @@
+/*
+ * Pestaña «Comercial» del Panel de control — copia de la maqueta aprobada
+ * «PanelCom» del canvas (panel-com.css), con las mismas medidas y los mismos
+ * nombres de colores del ERP. Las piezas comunes (.pa-card, .pa-tt, .pa-gr,
+ * .pa-ch, .pa-circ) vienen de panel-admin.css.
+ *
+ * Monitor (≥1280px de ancho y ≥600px de alto): llena la pantalla sin bajar;
+ * letras y barras crecen con el alto para que no queden tarjetas vacías.
+ * Más chico: todo se apila y la página baja con el scroll.
+ */
+
+/* ── Grilla ── */
+.pc-grid {
+  display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hero" "lado" "rub" "prov";
+}
+@media (min-width: 768px) {
+  .pc-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "hero hero" "lado lado" "rub prov";
+  }
+}
+@media (min-width: 1280px) {
+  .pc-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.82fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "hero hero lado" "rub prov lado";
+  }
+}
+
+/* ── La cartera, en azul ── */
+.pc-hero {
+  grid-area: hero; position: relative; isolation: isolate; overflow: hidden; border-radius: 1.75rem;
+  padding: 1.25rem 1.625rem 1.5rem; color: #fff;
+}
+.pc-h-top { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; font-size: 1.125rem; }
+.pc-h-top .pa-circ { margin-left: auto; background: rgba(255, 255, 255, 0.16); color: #fff; }
+.pc-h-top .pa-circ:hover { background: rgba(255, 255, 255, 0.26); }
+.pc-datos { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 0.75rem; }
+.pc-dato { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.25rem 0.875rem; min-width: 0; padding: 0.75rem 0; }
+.pc-dato + .pc-dato { border-top: 1px solid rgba(255, 255, 255, 0.2); }
+.pc-dato b { font-size: min(4.5rem, max(3rem, 7vh)); flex: none; }
+.pc-dato span { display: flex; flex-direction: column; line-height: 1.2; padding-bottom: 0.375rem; min-width: 0; }
+.pc-dato strong { font-size: 1.1875rem; }
+.pc-dato small { font-size: 0.9375rem; opacity: 0.82; }
+@media (min-width: 640px) {
+  .pc-datos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pc-dato { padding: 0 1.5rem; }
+  .pc-dato:first-child { padding-left: 0; }
+  .pc-dato + .pc-dato { border-top: 0; border-left: 1px solid rgba(255, 255, 255, 0.2); }
+}
+/* Tablet: el número arriba y el texto abajo, igual en las tres columnas. */
+@media (min-width: 640px) and (max-width: 1279.98px) {
+  .pc-dato { flex-direction: column; align-items: flex-start; }
+  .pc-dato span { padding-bottom: 0; }
+}
+
+/* ── Rankings: rubro y provincia ── */
+.pc-rank { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 1.5rem 1.375rem; min-width: 0; }
+.pc-rub { grid-area: rub; }
+.pc-prov { grid-area: prov; }
+.pc-filas { display: flex; flex-direction: column; gap: 0.875rem; }
+.pc-fila {
+  display: grid; align-items: center; gap: 0.375rem 0.875rem;
+  grid-template-columns: minmax(0, 1fr) auto 2.75rem; grid-template-areas: "nom b em" "barra barra barra";
+  font-size: clamp(1rem, 1.9vh, 1.25rem);
+}
+.pc-nom { grid-area: nom; color: var(--foreground); line-height: 1.25; }
+.pc-barra { grid-area: barra; height: clamp(0.875rem, 1.7vh, 1.25rem); border-radius: 999px; background: var(--subtle); overflow: hidden; }
+.pc-barra i { display: block; height: 100%; border-radius: 999px; background: var(--lila); }
+.pc-fila b { grid-area: b; text-align: right; color: var(--foreground); font-size: clamp(1.0625rem, 2.1vh, 1.375rem); font-variant-numeric: tabular-nums; }
+.pc-fila em { grid-area: em; font-style: normal; text-align: right; color: var(--muted-foreground); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) {
+  .pc-filas { gap: 0.625rem; }
+  .pc-fila { grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 3.25rem 2.75rem; grid-template-areas: "nom barra b em"; }
+}
+.pc-nada { padding: 1.5rem 0; font-size: 1rem; color: var(--foreground-2); }
+
+/* ── Para completar ── */
+.pc-lado { grid-area: lado; display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 1.375rem 1.375rem; min-width: 0; }
+.pc-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 0.9375rem; font-weight: 600; color: var(--lila); white-space: nowrap; }
+.pc-link:hover { text-decoration: underline; }
+.pc-faltas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.pc-falta {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem;
+  padding: 1rem 1.125rem; border-radius: 1.25rem; background: var(--subtle); color: inherit; transition: background-color 0.15s;
+}
+.pc-falta:hover { background: var(--lila-soft); }
+.pc-f-i { width: clamp(3rem, 5.5vh, 3.75rem); height: clamp(3rem, 5.5vh, 3.75rem); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.pc-f-i svg { width: 1.375rem; height: 1.375rem; }
+.pc-f-i.warn { background: var(--warn-soft); color: var(--warn); }
+.pc-f-i.ok { background: var(--ok-soft); color: var(--ok); }
+.pc-f-txt { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.pc-f-txt b { font-size: clamp(2.5rem, 6vh, 3.75rem); color: var(--foreground); }
+.pc-f-txt strong { font-size: clamp(1.0625rem, 2.1vh, 1.3125rem); line-height: 1.25; color: var(--foreground); }
+.pc-f-txt small { font-size: clamp(0.875rem, 1.6vh, 1rem); color: var(--muted-foreground); }
+.pc-prog { display: block; height: clamp(0.5rem, 1vh, 0.75rem); border-radius: 999px; background: var(--card); overflow: hidden; margin-top: 0.5rem; }
+.pc-prog i { display: block; height: 100%; border-radius: 999px; background: var(--ok); }
+.pc-pct { margin-top: 0.125rem; }
+
+/* ── Monitor: llena la pantalla sin bajar ── */
+@media (min-width: 1280px) and (min-height: 600px) {
+  .pc-grid { flex: 1; min-height: 0; }
+  .pc-rank, .pc-lado { min-height: 0; }
+  /* Diez renglones siempre del mismo alto: con menos datos sobra abajo, no se estiran. */
+  .pc-filas { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(10, minmax(0, 1fr)); gap: 0.375rem; }
+  /* Nombre largo («Productos de limpieza»): hasta dos renglones, no se corta. */
+  .pc-nom { line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .pc-faltas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .pc-falta { flex: 1; min-height: 0; }
+  .pc-link { min-height: 0; }
+}

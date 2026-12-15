@@ -9,15 +9,17 @@ import { usePermisos } from "@/components/permisos-provider"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
+import { Pagination } from "@/components/ui/pagination"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import {
-  Truck, Plus, Search, ChevronLeft, ChevronRight, Pencil, Trash2, FileText, AlertTriangle, RefreshCw,
+  Truck, Plus, Search, Pencil, Trash2, Printer, AlertTriangle, RefreshCw,
 } from "lucide-react"
 import { RemitoFormDialog } from "./remito-form-dialog"
 import { RemitoDetailDialog } from "./remito-detail-dialog"
+import { RemitoDetalle } from "./remito-detalle"
 
 // ─── Tipos extendidos (el backend devuelve más campos que el tipo base) ─────
 
@@ -41,20 +43,20 @@ const ESTADOS: { value: EstadoRemito | ""; label: string }[] = [
   { value: "anulado", label: "Anulado" },
 ]
 
-export function estadoRemitoBadge(estado: EstadoRemito) {
-  const map: Record<EstadoRemito, { label: string; className: string }> = {
-    pendiente:  { label: "Pendiente",  className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
-    despachado: { label: "Despachado", className: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
-    entregado:  { label: "Entregado",  className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
-    anulado:    { label: "Anulado",    className: "bg-red-500/15 text-red-400 border-red-500/30" },
-  }
-  const s = map[estado] ?? { label: estado, className: "" }
-  return (
-    <Badge variant="outline" className={`text-[11px] px-2 py-0.5 font-medium ${s.className}`}>
-      {s.label}
-    </Badge>
-  )
+const ESTADO_REMITO: Record<EstadoRemito, { label: string; variant: "warn" | "info" | "ok" | "bad" }> = {
+  pendiente: { label: "Pendiente", variant: "warn" },
+  despachado: { label: "Despachado", variant: "info" },
+  entregado: { label: "Entregado", variant: "ok" },
+  anulado: { label: "Anulado", variant: "bad" },
 }
+
+export function estadoRemitoBadge(estado: EstadoRemito) {
+  const s = ESTADO_REMITO[estado]
+  return <Badge variant={s?.variant ?? "neutral"}>{s?.label ?? estado}</Badge>
+}
+
+const ICONO_BTN =
+  "grid size-11 shrink-0 place-items-center rounded-full border border-border text-foreground-2 transition-colors hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 // ─── Componente principal ──────────────────────────────────────────────────
 
@@ -72,6 +74,17 @@ export function RemitosTable() {
   const [detailRemito, setDetailRemito] = useState<RemitoX | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<RemitoX | null>(null)
   const [error, setError] = useState("")
+
+  // Escritorio: lista + panel de detalle a la derecha (maqueta). Debajo de `lg`
+  // el detalle es un diálogo, o sea dos pasos: lista → ficha.
+  const [esEscritorio, setEsEscritorio] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)")
+    const sync = () => setEsEscritorio(mq.matches)
+    sync()
+    mq.addEventListener("change", sync)
+    return () => mq.removeEventListener("change", sync)
+  }, [])
 
   const PER_PAGE = 20
 
@@ -128,21 +141,23 @@ export function RemitosTable() {
     setDetailRemito(remito)
   }
 
+  // El remito del panel: el elegido si sigue en la lista; si no, el primero.
+  const panelRemito = esEscritorio
+    ? remitos.find((r) => r.id === detailRemito?.id) ?? remitos[0] ?? null
+    : null
+
   const handleEdit = (remito: RemitoX) => {
     setEditRemito(remito)
     setFormOpen(true)
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / PER_PAGE))
-
   const columns: ColumnDef<RemitoX>[] = [
     {
       key: "numero",
       header: "Número",
-      headerClassName: "text-gold w-28",
-      skeleton: <div className="h-3 w-16 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-4 w-24 rounded-full bg-subtle animate-pulse" />,
       cell: (r) => (
-        <span className="font-mono font-semibold text-gold text-xs tracking-wide">
+        <span className={`ot-code ${esEscritorio && panelRemito?.id === r.id ? "rounded-full bg-lila-soft px-2.5 py-1" : ""}`}>
           {r.numero}
         </span>
       ),
@@ -150,10 +165,9 @@ export function RemitosTable() {
     {
       key: "cliente",
       header: "Cliente",
-      headerClassName: "text-gold",
-      skeleton: <div className="h-3 w-36 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-4 w-40 rounded-full bg-subtle animate-pulse" />,
       cell: (r) => (
-        <span className="font-medium text-foreground">
+        <span className="font-bold text-foreground">
           {r.cliente_nombre ?? `Cliente #${r.cliente_id}`}
         </span>
       ),
@@ -161,10 +175,9 @@ export function RemitosTable() {
     {
       key: "fecha",
       header: "Fecha",
-      headerClassName: "text-gold w-32",
-      skeleton: <div className="h-3 w-20 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-4 w-20 rounded-full bg-subtle animate-pulse" />,
       cell: (r) => (
-        <span className="text-muted-foreground text-xs">
+        <span className="text-foreground-2">
           {r.fecha ? new Date(r.fecha + "T00:00:00").toLocaleDateString("es-AR") : "—"}
         </span>
       ),
@@ -172,56 +185,51 @@ export function RemitosTable() {
     {
       key: "estado",
       header: "Estado",
-      headerClassName: "text-gold w-32",
-      skeleton: <div className="h-5 w-20 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-[1.875rem] w-24 rounded-full bg-subtle animate-pulse" />,
       cell: (r) => estadoRemitoBadge(r.estado),
     },
     {
       key: "items",
       header: "Ítems",
-      headerClassName: "text-gold w-20",
-      skeleton: <div className="h-3 w-8 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-4 w-8 rounded-full bg-subtle animate-pulse" />,
       cell: (r) => (
-        <span className="text-muted-foreground text-xs">
-          {r.items?.length ?? 0}
-        </span>
+        <span className="font-bold tabular-nums text-foreground">{r.items?.length ?? 0}</span>
       ),
     },
     {
       key: "acciones",
       header: "",
-      headerClassName: "w-32",
-      cellClassName: "text-right",
+      cellClassName: "md:w-[10.625rem]",
       cell: (r) => (
         <div
-          className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="flex items-center justify-end gap-2"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             onClick={() => window.open(`/print/remitos/${r.id}`, "_blank")}
-            className="p-1.5 rounded-lg hover:bg-blue-500/10 text-muted-foreground hover:text-blue-400 transition-colors"
+            className={ICONO_BTN}
             title="Imprimir"
-            aria-label="Imprimir remito"
+            aria-label={`Imprimir remito ${r.numero}`}
           >
-            <FileText className="w-3.5 h-3.5" />
+            <Printer className="size-5" />
           </button>
           {r.estado === "pendiente" && (
             <>
               <button
                 onClick={() => handleEdit(r)}
-                className="p-1.5 rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                className={ICONO_BTN}
                 title="Editar"
-                aria-label="Editar remito"
+                aria-label={`Editar remito ${r.numero}`}
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil className="size-5" />
               </button>
               <button
                 onClick={() => setDeleteTarget(r)}
-                className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                className={`${ICONO_BTN} hover:border-bad hover:bg-bad-soft hover:text-bad`}
                 title="Eliminar (solo admin)"
-                aria-label="Eliminar remito"
+                aria-label={`Eliminar remito ${r.numero}`}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="size-5" />
               </button>
             </>
           )}
@@ -235,16 +243,12 @@ export function RemitosTable() {
 
       {/* ── Header ── */}
       <PageHeader
-        icon={Truck}
         title="Remitos"
         subtitle={`${total} remito${total !== 1 ? "s" : ""} registrado${total !== 1 ? "s" : ""}`}
         actions={
           can("remitos:crear") ? (
-            <Button
-              onClick={() => { setEditRemito(null); setFormOpen(true) }}
-              className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95"
-            >
-              <Plus className="w-4 h-4" />
+            <Button size="lg" onClick={() => { setEditRemito(null); setFormOpen(true) }}>
+              <Plus className="size-5" />
               Nuevo Remito
             </Button>
           ) : undefined
@@ -252,88 +256,96 @@ export function RemitosTable() {
       />
 
       {/* ── Filtros ── */}
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Buscar por número o cliente..."
+            type="search"
+            placeholder="Buscar por número o cliente…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 text-sm"
+            className="rounded-full border-transparent bg-card pl-12 shadow-card"
           />
         </div>
 
-        <div className="flex gap-1.5 flex-wrap">
-          {ESTADOS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setEstadoFilter(value as EstadoRemito | "")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                estadoFilter === value
-                  ? "bg-brand text-white border-brand"
-                  : "bg-background text-muted-foreground border-border hover:border-foreground/30"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div
+          role="group"
+          aria-label="Filtrar por estado"
+          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card"
+        >
+          {ESTADOS.map(({ value, label }) => {
+            const activo = estadoFilter === value
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setEstadoFilter(value as EstadoRemito | "")}
+                aria-pressed={activo}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  activo ? "bg-nav-on text-nav-on-foreground" : "text-foreground-2 hover:text-foreground"
+                }`}
+              >
+                {activo && <span className="size-2 rounded-full bg-nav-dot" aria-hidden />}
+                {label}
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      {/* ── Tabla ── */}
-      {error ? (
-        <EmptyState
-          icon={<AlertTriangle className="w-8 h-8 text-destructive" strokeWidth={1.5} />}
-          title="No se pudieron cargar los remitos"
-          description={error}
-          action={
-            <Button onClick={() => fetchRemitos(page, search, estadoFilter)} className="bg-brand hover:bg-brand-strong text-white gap-2">
-              <RefreshCw className="w-4 h-4" />
-              Reintentar
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={remitos}
-          loading={loading}
-          keyExtractor={(r) => r.id}
-          onRowClick={setDetailRemito}
-          emptyIcon={<Truck className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
-          emptyTitle="No hay remitos"
-          emptyDescription="Creá el primer remito de entrega"
-          skeletonRows={8}
-        >
-          {/* ── Paginación ── */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-5 py-3 border-t border-border">
-              <span className="text-xs text-muted-foreground">
-                Página {page} de {totalPages}
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  variant="outline" size="sm"
-                  onClick={() => goToPage(page - 1)}
-                  disabled={page === 1}
-                  className="h-8 w-8 p-0"
-                >
-                  <ChevronLeft className="w-4 h-4" />
+      {/* ── Lista + panel de detalle ── */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem]">
+        <div className="min-w-0">
+          {error ? (
+            <EmptyState
+              icon={<AlertTriangle className="size-7 text-bad" strokeWidth={1.75} />}
+              title="No se pudieron cargar los remitos"
+              description={error}
+              action={
+                <Button onClick={() => fetchRemitos(page, search, estadoFilter)}>
+                  <RefreshCw className="size-4" />
+                  Reintentar
                 </Button>
-                <Button
-                  variant="outline" size="sm"
-                  onClick={() => goToPage(page + 1)}
-                  disabled={page >= totalPages}
-                  className="h-8 w-8 p-0"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
+              }
+            />
+          ) : (
+            <DataTable
+              columns={columns}
+              data={remitos}
+              loading={loading}
+              keyExtractor={(r) => r.id}
+              onRowClick={setDetailRemito}
+              emptyIcon={<Truck className="size-7" strokeWidth={1.75} />}
+              emptyTitle="No hay remitos"
+              emptyDescription="Creá el primer remito de entrega"
+              skeletonRows={8}
+            >
+              <Pagination page={page} perPage={PER_PAGE} total={total} onPageChange={goToPage} />
+            </DataTable>
           )}
-        </DataTable>
-      )}
+        </div>
+
+        {esEscritorio && (
+          <aside className="rounded-3xl bg-card p-6 shadow-card dark:border dark:border-border">
+            {panelRemito ? (
+              <RemitoDetalle
+                key={panelRemito.id}
+                remito={panelRemito}
+                onEdit={() => handleEdit(panelRemito)}
+                onChanged={handleChanged}
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-3 px-2 py-12 text-center">
+                <div className="flex size-16 items-center justify-center rounded-full bg-subtle text-muted-foreground">
+                  <Truck className="size-7" strokeWidth={1.75} />
+                </div>
+                <p className="text-lg font-semibold text-foreground">Sin remito para mostrar</p>
+                <p className="text-base text-foreground-2">Cuando haya remitos, el detalle del elegido aparece acá.</p>
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
 
       {/* ── Dialogs ── */}
       <RemitoFormDialog
@@ -342,7 +354,7 @@ export function RemitosTable() {
         remito={editRemito}
         onSaved={handleSaved}
       />
-      {detailRemito && (
+      {!esEscritorio && detailRemito && (
         <RemitoDetailDialog
           remito={detailRemito}
           open={!!detailRemito}

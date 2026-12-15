@@ -41,10 +41,11 @@
  * exactamente lo que hay que evitar acá.
  */
 
-import { CalendarClock, CircleCheck, CircleX, Hourglass, RefreshCw, TriangleAlert } from "lucide-react"
+import { CalendarClock, ArrowUpRight, CircleX, RefreshCw, TriangleAlert, Wallet } from "lucide-react"
 import type { CobranzasResumen as Resumen } from "@/lib/api/types"
 import { Button } from "@/components/ui/button"
 import { cantidad, fmtMes, money } from "./cobranza-presentacion"
+import { KpiIcono, KpiMonto } from "../../facturas/_components/kpi-monto"
 
 /**
  * El pedido del panel, con su estado a la vista.
@@ -81,25 +82,17 @@ function Ficha({
   destacado?: boolean
 }) {
   return (
-    // La ficha destacada se marca con un ANILLO rojo, no tiñendo el fondo:
-    // cualquier tinte rosado le baja el contraste al rótulo y al pie —que usan
-    // `muted-foreground`, igual que las otras tres fichas— y en tema claro
-    // caían a 4,29:1, por debajo del 4,5 que pide AA. El anillo se ve igual de
-    // fuerte y deja el fondo donde estaba.
-    <div
-      className={`px-6 py-6 ${
-        // El anillo va a color pleno: al 60% quedaba en 2,44:1 contra la ficha
-        // blanca, y acá no es un adorno —es LO que distingue esta ficha—, así
-        // que tiene que llegar al 3:1 de los elementos no textuales.
-        destacado ? "bg-card ring-2 ring-inset ring-red-600 dark:ring-red-400" : "bg-card"
-      }`}
-    >
-      <p className="ed-eyebrow flex items-center gap-2 text-[12px]">
-        <Icono className="size-4 shrink-0" strokeWidth={2} />
-        {titulo}
-      </p>
-      <p className={`ed-figure mt-3 text-[30px] sm:text-[34px] ${claseFigura}`}>{figura}</p>
-      <p className="mt-2.5 text-[13.5px] font-medium text-muted-foreground">{pie}</p>
+    // La ficha destacada se marca con un BORDE rojo pleno (outline: `.stat-card` pisa el box-shadow de los ring-*), no tiñendo el
+    // fondo: un tinte le baja el contraste al rótulo y al pie.
+    <div className={`stat-card flex flex-col gap-1.5 p-[1.25rem_1.375rem] ${destacado ? "outline outline-2 -outline-offset-2 outline-bad" : ""}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="stat-label">{titulo}</p>
+        <KpiIcono alerta={destacado}>
+          <Icono className="size-5" strokeWidth={1.9} />
+        </KpiIcono>
+      </div>
+      <KpiMonto texto={figura} className={claseFigura} />
+      <p className="text-sm text-muted-foreground">{pie}</p>
     </div>
   )
 }
@@ -108,15 +101,15 @@ function Ficha({
 function Esqueleto() {
   return (
     <section
-      className="ed-island grid grid-cols-1 gap-px overflow-hidden bg-border sm:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4"
       aria-busy="true"
       aria-label="Cargando los números de la cobranza"
     >
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="bg-card px-6 py-6">
-          <div className="h-3 w-28 animate-pulse rounded-full bg-muted" />
-          <div className="mt-4 h-8 w-36 animate-pulse rounded-lg bg-muted" />
-          <div className="mt-3 h-3 w-24 animate-pulse rounded-full bg-muted" />
+        <div key={i} className="stat-card p-[1.125rem_1.25rem]">
+          <div className="h-4 w-28 animate-pulse rounded-full bg-subtle" />
+          <div className="mt-4 h-9 w-40 animate-pulse rounded-lg bg-subtle" />
+          <div className="mt-3 h-4 w-28 animate-pulse rounded-full bg-subtle" />
         </div>
       ))}
     </section>
@@ -141,40 +134,28 @@ function PanelCaido({
 }) {
   return (
     <section
-      // Sin `ed-island` a propósito: esa clase trae su propio `box-shadow` y
-      // los `ring-*` de Tailwind TAMBIÉN se dibujan como `box-shadow`, así que
-      // la isla se comía el anillo rojo y el panel quedaba igual de gris que
-      // cualquier otro bloque. Acá el borde rojo va declarado a mano y se ve.
-      //
-      // Borde y no fondo teñido: el texto de abajo usa `muted-foreground` y
-      // cualquier tinte lo deja por debajo del 4,5:1 de AA (ya pasó con la
-      // ficha de rechazados). A color pleno, para llegar al 3:1 que piden los
-      // elementos no textuales.
-      className="flex flex-col items-center gap-3 rounded-2xl border-2 border-red-600 bg-card px-6 py-10 text-center dark:border-red-400"
+      // Borde rojo pleno: el texto de abajo no puede ir sobre un fondo teñido
+      // sin perder contraste, y un total que falta tiene que verse.
+      className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center shadow-card ring-2 ring-bad"
       role="alert"
     >
-      <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-destructive">
-        <TriangleAlert className="size-6" strokeWidth={1.5} />
+      <div className="grid size-16 place-items-center rounded-full bg-bad-soft text-bad">
+        <TriangleAlert className="size-7" strokeWidth={1.75} />
       </div>
-      <p className="text-[18px] font-extrabold text-foreground">
+      <p className="font-display text-[1.3125rem] font-bold text-foreground">
         No se pudieron leer los números de la cobranza
       </p>
-      <p className="max-w-lg text-[15px] font-medium leading-snug text-muted-foreground">
+      <p className="max-w-lg text-base leading-snug text-foreground-2">
         Esto <span className="font-bold text-foreground">no quiere decir que no haya plata</span>:
         quiere decir que el servidor no contestó. Hasta que conteste, esta pantalla no muestra
         ningún total, para no hacerte creer que hay cero.
       </p>
       {mensaje && (
-        <p className="max-w-lg text-[13.5px] font-medium text-muted-foreground">
+        <p className="max-w-lg text-sm text-foreground-2">
           El servidor dijo: «{mensaje}».
         </p>
       )}
-      <Button
-        onClick={onReintentar}
-        disabled={cargando}
-        variant="outline"
-        className="mt-1 h-12 gap-2 text-[15px] font-bold"
-      >
+      <Button onClick={onReintentar} disabled={cargando} variant="outline" className="mt-1">
         <RefreshCw className={`size-4 ${cargando ? "animate-spin" : ""}`} />
         {cargando ? "Pidiendo…" : "Reintentar"}
       </Button>
@@ -194,22 +175,17 @@ function BandaDatoViejo({
 }) {
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-amber-500/35 bg-amber-500/10 px-6 py-3.5"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-3xl bg-warn-soft px-6 py-4"
       role="status"
     >
-      <p className="flex items-start gap-2 text-[14.5px] font-bold leading-snug text-amber-900 dark:text-amber-200">
-        <TriangleAlert className="mt-px size-[18px] shrink-0" strokeWidth={2.2} />
+      <p className="flex items-start gap-2 text-[0.9375rem] font-semibold leading-snug text-warn">
+        <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={2} />
         <span>
           Estos números son los últimos que se pudieron leer. El intento de ahora falló
           {mensaje ? `: ${mensaje}` : ""}.
         </span>
       </p>
-      <Button
-        onClick={onReintentar}
-        disabled={cargando}
-        variant="outline"
-        className="h-10 gap-2 text-[14px] font-bold"
-      >
+      <Button onClick={onReintentar} disabled={cargando} variant="outline" size="sm">
         <RefreshCw className={`size-4 ${cargando ? "animate-spin" : ""}`} />
         {cargando ? "Pidiendo…" : "Reintentar"}
       </Button>
@@ -248,23 +224,23 @@ export function CobranzasResumen({
 
   return (
     <>
-      <section className="ed-island overflow-hidden">
-        {falló && (
-          <BandaDatoViejo mensaje={mensaje} cargando={cargando} onReintentar={onReintentar} />
-        )}
-        <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
+      {falló && (
+        <BandaDatoViejo mensaje={mensaje} cargando={cargando} onReintentar={onReintentar} />
+      )}
+      <section>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <Ficha
-            icono={CircleCheck}
+            icono={ArrowUpRight}
             titulo="Entró este mes"
             figura={money(entrado.mes)}
-            claseFigura="text-emerald-700 dark:text-emerald-300"
+            claseFigura="text-foreground"
             pie={`Plata disponible · ${money(entrado.anio)} en el año`}
           />
           <Ficha
-            icono={Hourglass}
+            icono={Wallet}
             titulo="En cartera"
             figura={money(enCartera.total)}
-            claseFigura="text-amber-800 dark:text-amber-300"
+            claseFigura="text-foreground"
             pie={
               enCartera.cantidad === 1
                 ? "1 cheque sin acreditar"
@@ -286,7 +262,7 @@ export function CobranzasResumen({
             icono={CircleX}
             titulo="Rechazados"
             figura={money(rechazados.total)}
-            claseFigura="text-red-700 dark:text-red-300"
+            claseFigura="text-bad"
             pie={
               rechazados.cantidad === 0
                 ? "Ningún cheque rechazado"
@@ -297,44 +273,38 @@ export function CobranzasResumen({
         </div>
       </section>
 
-      {/* La tira se dibuja SIEMPRE que haya dato, aunque venga vacía. Antes se
-          escondía con `meses.length > 0`, y eso hacía que la tira ausente
-          significara dos cosas distintas —«no hay cheques agendados» y «el
-          pedido se cayó»— sin forma de saber cuál. Ahora la ausencia de
-          cheques se dice con palabras. */}
-      <section className="ed-island overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4">
-          <p className="ed-eyebrow text-[12px]">Cuándo se hace efectivo</p>
-          <p className="text-[13.5px] font-medium text-muted-foreground">
-            Fecha de pago de cada cheque, mes por mes
-          </p>
+      {/* Se dibuja SIEMPRE que haya dato, aunque venga vacía: la ausencia de
+          cheques se dice con palabras, no desapareciendo el bloque (si no, «no
+          hay cheques» y «el pedido se cayó» se verían igual). */}
+      <section className="grid grid-cols-1 gap-x-10 gap-y-5 rounded-3xl bg-card p-[1.125rem_1.25rem] shadow-card dark:border dark:border-border lg:grid-cols-[17.5rem_1fr]">
+        <div>
+          <h2 className="font-display text-[1.3125rem] font-bold text-foreground">Cuándo se hace efectivo</h2>
+          <p className="mt-2 text-base text-foreground-2">Fecha de pago de cada cheque, mes por mes</p>
         </div>
         {meses.length === 0 ? (
-          <p className="bg-card px-6 py-5 text-[15px] font-semibold text-muted-foreground">
+          <p className="self-center text-base font-semibold text-foreground-2">
             No hay ningún cheque con fecha de pago agendada.
           </p>
         ) : (
-          <ul className="flex gap-px overflow-x-auto bg-border">
-            {meses.map((m) => (
-              <li key={m.mes} className="min-w-[160px] flex-1 bg-card px-5 py-4">
-                <p className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {fmtMes(m.mes)}
-                </p>
-                <p className="ed-figure mt-2 text-[22px] text-foreground">{money(m.total)}</p>
+          <ul className="flex flex-col gap-3.5">
+            {meses.map((m, i) => (
+              <li
+                key={m.mes}
+                className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[6.875rem_1fr_8.75rem_5.625rem]"
+              >
+                <span className="text-base font-bold text-foreground">{fmtMes(m.mes)}</span>
+                <span className="text-lg font-bold tabular-nums text-foreground sm:order-3 sm:text-right">{money(m.total)}</span>
                 {/* La barra repite el número de al lado: es sólo para ver de un
                     golpe qué mes pesa más. */}
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className="col-span-2 h-3 overflow-hidden rounded-full bg-subtle sm:order-2 sm:col-span-1" aria-hidden>
                   <div
-                    // `amber-700` y no `amber-600`: sobre el riel (`bg-muted`,
-                    // #f0f1f8) el 600 se queda en 2,84:1 y no llega al 3:1 que
-                    // piden los elementos no textuales.
-                    className="h-full rounded-full bg-amber-700 dark:bg-amber-400"
+                    className={`h-full rounded-full ${i === 0 ? "bg-primary" : "bg-lila/35"}`}
                     style={{ width: `${maxMes > 0 ? Math.max(6, Math.round(((m.total ?? 0) / maxMes) * 100)) : 0}%` }}
                   />
                 </div>
-                <p className="mt-2 text-[13px] font-medium text-muted-foreground">
+                <span className="col-span-2 text-[0.9375rem] text-foreground-2 sm:order-4 sm:col-span-1 sm:text-right">
                   {cantidad(m.cantidad)} {m.cantidad === 1 ? "cheque" : "cheques"}
-                </p>
+                </span>
               </li>
             ))}
           </ul>

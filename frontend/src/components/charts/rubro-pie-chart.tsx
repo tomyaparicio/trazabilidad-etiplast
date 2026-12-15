@@ -3,7 +3,8 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, Label } from "recharts"
 import { PieChart as PieChartIcon } from "lucide-react"
 
-const COLORS = ["#292d96", "#f5eb4a", "#4f54d6", "#8a8fe0", "#1b1e75", "#b6b9d8", "#6f74e0", "#c9a500", "#3f4488", "#9a9ec8"]
+// Paleta del rediseño: --chart-1..5 (cambian solas con el tema).
+const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 
 interface RubroPieChartProps {
   data: Array<{ nombre: string; cantidad: number }>
@@ -13,9 +14,9 @@ interface RubroPieChartProps {
 function CustomTooltip({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number }> }) {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-popover border border-border text-sm px-4 py-3 rounded-xl shadow-2xl">
+      <div className="bg-popover border border-border text-[0.9375rem] px-4 py-3 rounded-2xl shadow-xl">
         <p className="font-semibold text-foreground">{payload[0]?.name}</p>
-        <p className="text-gold mt-0.5">{new Intl.NumberFormat("es-AR").format(payload[0]?.value)} clientes</p>
+        <p className="text-lila font-semibold mt-0.5">{new Intl.NumberFormat("es-AR").format(payload[0]?.value)} clientes</p>
       </div>
     )
   }
@@ -26,14 +27,14 @@ export function RubroPieChart({ data, total }: RubroPieChartProps) {
   const nf = new Intl.NumberFormat("es-AR")
 
   return (
-    <div className="bg-card border border-border rounded-[20px] p-6 h-full shadow-[0_20px_50px_-30px_rgba(6,8,40,0.35)]">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="rounded-xl bg-chart-1/10 border border-chart-1/20 p-2.5">
-          <PieChartIcon className="w-5 h-5 text-chart-1" strokeWidth={1.5} />
+    <div className="bg-card rounded-3xl p-6 shadow-card dark:border dark:border-border h-full">
+      <div className="flex items-center gap-3.5 mb-6">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-subtle">
+          <PieChartIcon className="size-5 text-lila" strokeWidth={1.5} />
         </div>
         <div>
-          <h3 className="text-base font-semibold text-foreground">Distribución por Rubro</h3>
-          <p className="text-sm text-muted-foreground">{nf.format(data.length)} categorías activas</p>
+          <h3 className="font-display text-[1.3125rem] leading-tight font-bold text-foreground">Distribución por Rubro</h3>
+          <p className="text-[0.9375rem] text-foreground-2">{nf.format(data.length)} categorías activas</p>
         </div>
       </div>
       <ResponsiveContainer width="100%" height={300}>
@@ -50,7 +51,7 @@ export function RubroPieChart({ data, total }: RubroPieChartProps) {
             strokeWidth={0}
           >
             {data.map((_, index) => (
-              <Cell key={index} fill={COLORS[index % COLORS.length]} opacity={0.9} />
+              <Cell key={index} fill={COLORS[index % COLORS.length]} style={{ fill: COLORS[index % COLORS.length] }} />
             ))}
             {total != null && (
               <Label
@@ -59,22 +60,22 @@ export function RubroPieChart({ data, total }: RubroPieChartProps) {
                   return (
                     <g>
                       <text
-                        x={cx} y={cy - 7}
+                        x={cx} y={cy - 6}
                         textAnchor="middle"
                         fill="var(--foreground)"
-                        fontSize={26}
-                        fontWeight={700}
+                        fontSize={36}
+                        fontWeight={700} style={{ fontVariantNumeric: "tabular-nums" }}
                       >
                         {nf.format(total)}
                       </text>
                       <text
-                        x={cx} y={cy + 12}
+                        x={cx} y={cy + 18}
                         textAnchor="middle"
                         fill="var(--muted-foreground)"
-                        fontSize={10}
-                        letterSpacing={1}
+                        fontSize={14}
+                        
                       >
-                        CLIENTES
+                        Clientes
                       </text>
                     </g>
                   )
@@ -84,8 +85,8 @@ export function RubroPieChart({ data, total }: RubroPieChartProps) {
           </Pie>
           <Tooltip content={<CustomTooltip />} />
           <Legend
-            wrapperStyle={{ fontSize: "12px", paddingTop: "16px" }}
-            formatter={(value: string) => <span className="text-muted-foreground">{value}</span>}
+            wrapperStyle={{ fontSize: "15px", paddingTop: "16px" }}
+            formatter={(value: string) => <span className="text-foreground-2">{value}</span>}
           />
         </PieChart>
       </ResponsiveContainer>

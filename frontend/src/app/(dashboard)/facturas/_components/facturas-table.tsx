@@ -15,24 +15,29 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import {
-  Receipt, Plus, Search, Pencil, Trash2, TriangleAlert, RefreshCw, CircleCheck, Wallet,
+  Plus, Search, Pencil, Trash2, TriangleAlert, RefreshCw, CircleCheck, Wallet, Clock,
 } from "lucide-react"
 import { FacturaFormDialog } from "./factura-form-dialog"
+import { ClienteAvatar } from "./cliente-avatar"
+import { KpiIcono, KpiMonto } from "./kpi-monto"
 
-const OPT = { color: "#0b0d1e", backgroundColor: "#fff" } as const
 const nf = new Intl.NumberFormat("es-AR")
 const money = (v?: number | null) => "$ " + nf.format(Math.round(v ?? 0))
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
-function estadoBadge(estado: EstadoFactura) {
-  const map: Record<EstadoFactura, { label: string; className: string }> = {
-    pendiente: { label: "Pendiente", className: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35" },
-    cobrada:   { label: "Cobrada",   className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35" },
-    anulada:   { label: "Anulada",   className: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/35" },
-  }
-  const s = map[estado] ?? { label: estado, className: "" }
-  return <Badge variant="outline" className={`px-2.5 py-0.5 text-[12px] font-bold ${s.className}`}>{s.label}</Badge>
+const ESTADO_FACTURA: Record<EstadoFactura, { label: string; variant: "warn" | "ok" | "bad" }> = {
+  pendiente: { label: "Pendiente", variant: "warn" },
+  cobrada: { label: "Cobrada", variant: "ok" },
+  anulada: { label: "Anulada", variant: "bad" },
 }
+
+function estadoBadge(estado: EstadoFactura) {
+  const s = ESTADO_FACTURA[estado]
+  return <Badge variant={s?.variant ?? "neutral"}>{s?.label ?? estado}</Badge>
+}
+
+const ICONO_BTN =
+  "grid size-11 shrink-0 place-items-center rounded-full border border-border text-foreground-2 transition-colors hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 const fmtFecha = (f?: string | null) => {
   if (!f) return "—"
@@ -113,141 +118,144 @@ export function FacturasTable() {
   }
 
   const columns: ColumnDef<Factura>[] = [
-    { key: "numero", header: "N°", skeleton: <div className="h-3.5 w-20 animate-pulse rounded-full bg-muted" />,
+    { key: "numero", header: "N°", skeleton: <div className="h-4 w-24 animate-pulse rounded-full bg-subtle" />,
       cell: (f) => (
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[13px] font-bold text-foreground">{f.numero}</span>
-          <span className="rounded border border-border px-1.5 text-[11px] font-bold text-muted-foreground">{f.tipo}</span>
+        <div className="flex items-center justify-end gap-2.5 md:justify-start">
+          <span className="ot-code">{f.numero || "—"}</span>
+          <span className="rounded-lg border border-border bg-subtle px-2 py-0.5 text-sm font-bold text-foreground-2">{f.tipo}</span>
         </div>
       ) },
-    { key: "cliente", header: "Cliente", cellClassName: "max-w-[220px]",
-      skeleton: <div className="h-3.5 w-32 animate-pulse rounded-full bg-muted" />,
-      cell: (f) => <span className="block truncate text-sm font-semibold text-foreground">{f.cliente_nombre || "—"}</span> },
-    { key: "fecha", header: "Fecha", skeleton: <div className="h-3.5 w-20 animate-pulse rounded-full bg-muted" />,
-      cell: (f) => <span className="text-sm text-foreground/85">{fmtFecha(f.fecha)}</span> },
-    { key: "estado", header: "Estado", skeleton: <div className="h-6 w-20 animate-pulse rounded-lg bg-muted" />,
-      cell: (f) => estadoBadge(f.estado) },
-    { key: "total", header: "Total", cellClassName: "text-right",
-      skeleton: <div className="ml-auto h-3.5 w-24 animate-pulse rounded-full bg-muted" />,
+    { key: "cliente", header: "Cliente", cellClassName: "max-w-[300px]",
+      skeleton: <div className="h-4 w-40 animate-pulse rounded-full bg-subtle" />,
       cell: (f) => (
-        <span className={`block text-right font-display text-[16px] font-bold tabular-nums ${f.estado === "anulada" ? "text-muted-foreground/50 line-through" : "text-foreground"}`}>
+        <span className="flex items-center justify-end gap-3 md:justify-start">
+          <ClienteAvatar nombre={f.cliente_nombre} className="hidden md:grid" />
+          <span className="block truncate font-bold text-foreground">{f.cliente_nombre || "—"}</span>
+        </span>
+      ) },
+    { key: "fecha", header: "Fecha", skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-subtle" />,
+      cell: (f) => <span className="text-foreground-2">{fmtFecha(f.fecha)}</span> },
+    { key: "estado", header: "Estado", skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-subtle" />,
+      cell: (f) => estadoBadge(f.estado) },
+    { key: "total", header: "Total", cellClassName: "md:text-right", headerClassName: "md:text-right",
+      skeleton: <div className="ml-auto h-4 w-28 animate-pulse rounded-full bg-subtle" />,
+      cell: (f) => (
+        <span className={`block text-lg font-bold tabular-nums md:text-right ${f.estado === "anulada" ? "text-muted-foreground line-through" : "text-foreground"}`}>
           {money(f.total)}
         </span>
       ) },
-    { key: "acciones", header: "", cellClassName: "w-[120px]",
-      skeleton: <div className="h-8 w-20 animate-pulse rounded-lg bg-muted" />,
+    { key: "acciones", header: "", cellClassName: "md:w-[10.625rem]",
+      skeleton: <div className="h-11 w-28 animate-pulse rounded-full bg-subtle" />,
       cell: (f) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-2">
           {can("facturas:editar") && f.estado === "pendiente" && (
-            <button type="button" title="Marcar como cobrada"
+            <button type="button" title="Marcar como cobrada" aria-label={`Marcar ${f.numero} como cobrada`}
               onClick={(e) => { e.stopPropagation(); marcarCobrada(f) }}
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-emerald-500/10 hover:text-emerald-400">
-              <CircleCheck className="size-4" />
+              className={`${ICONO_BTN} border-ok text-ok hover:bg-ok-soft hover:text-ok`}>
+              <CircleCheck className="size-5" />
             </button>
           )}
           {can("facturas:editar") && (
-            <button type="button" title="Editar"
+            <button type="button" title="Editar" aria-label={`Editar ${f.numero}`}
               onClick={(e) => { e.stopPropagation(); setEditar(f); setFormOpen(true) }}
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
-              <Pencil className="size-4" />
+              className={ICONO_BTN}>
+              <Pencil className="size-5" />
             </button>
           )}
           {can("facturas:borrar") && (
-            <button type="button" title="Eliminar"
+            <button type="button" title="Eliminar" aria-label={`Eliminar ${f.numero}`}
               onClick={(e) => { e.stopPropagation(); setBorrar(f) }}
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400">
-              <Trash2 className="size-4" />
+              className={`${ICONO_BTN} hover:border-bad hover:bg-bad-soft hover:text-bad`}>
+              <Trash2 className="size-5" />
             </button>
           )}
         </div>
       ) },
   ]
 
+  const pendiente = Math.max(montoTotal - montoCobrado, 0)
+  const campo = "bg-card shadow-card border-transparent"
+
   return (
     <PageContainer>
       <PageHeader
-        icon={Receipt}
-        eyebrow="Administración"
         title="Facturas"
         subtitle="Lo facturado alimenta los números del panel Administrativo."
         actions={
           can("facturas:crear") ? (
-            <Button onClick={() => { setEditar(null); setFormOpen(true) }}
-              className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95">
-              <Plus className="size-4" /> Nueva factura
+            <Button size="lg" onClick={() => { setEditar(null); setFormOpen(true) }}>
+              <Plus className="size-5" /> Nueva factura
             </Button>
           ) : undefined
         }
-      >
-        <div className="flex flex-col gap-3 lg:flex-row">
-          <div className="relative flex-1 lg:min-w-[280px]">
-            <Search className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-white/60" />
-            <Input
-              type="search" autoComplete="off" value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por número o cliente…"
-              className="h-14 rounded-xl border-white/25 bg-white/10 pl-12 pr-4 text-[15px] text-white placeholder:text-white/55"
-            />
-          </div>
-          {/* Cada Select va envuelto: el componente trae su propio wrapper
-              `w-full`, así que el ancho hay que ponerlo afuera. */}
-          <div className="relative lg:w-52">
-            <CircleCheck className="pointer-events-none absolute left-4 top-1/2 z-10 size-5 -translate-y-1/2 text-white/60" />
-            <Select value={estado} onChange={(e) => setEstado(e.target.value as EstadoFactura | "")}
-              aria-label="Filtrar por estado"
-              className="h-14 rounded-xl border-white/25 bg-white/10 pl-12 text-[15px] text-white md:text-[15px]">
-              <option value="" style={OPT}>Todos los estados</option>
-              <option value="pendiente" style={OPT}>Pendientes</option>
-              <option value="cobrada" style={OPT}>Cobradas</option>
-              <option value="anulada" style={OPT}>Anuladas</option>
-            </Select>
-          </div>
-          <div className="relative lg:w-40">
-            <Select value={String(anio)} onChange={(e) => { const v = e.target.value; setAnio(v ? Number(v) : ""); if (!v) setMes("") }}
-              aria-label="Filtrar por año"
-              className="h-14 rounded-xl border-white/25 bg-white/10 text-[15px] text-white md:text-[15px]">
-              <option value="" style={OPT}>Todos los años</option>
-              {anios.map((a) => <option key={a} value={a} style={OPT}>{a}</option>)}
-            </Select>
-          </div>
-          <div className="relative lg:w-44">
-            <Select value={String(mes)} onChange={(e) => setMes(e.target.value ? Number(e.target.value) : "")}
-              disabled={!anio} aria-label="Filtrar por mes"
-              className="h-14 rounded-xl border-white/25 bg-white/10 text-[15px] text-white disabled:opacity-40 md:text-[15px]">
-              <option value="" style={OPT}>Todo el año</option>
-              {MESES.map((m, i) => <option key={m} value={i + 1} style={OPT}>{m}</option>)}
-            </Select>
-          </div>
-        </div>
-      </PageHeader>
+      />
 
       {/* Totales del listado filtrado */}
-      <section className="ed-island grid grid-cols-1 gap-px overflow-hidden bg-border sm:grid-cols-3">
-        <div className="bg-card px-6 py-5">
-          <p className="ed-eyebrow flex items-center gap-2"><Wallet className="size-3.5" />Facturado</p>
-          <p className="ed-figure mt-2.5 text-[28px] text-foreground">{money(montoTotal)}</p>
-          <p className="mt-1.5 text-xs text-muted-foreground">{nf.format(total)} facturas</p>
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="stat-card flex flex-col gap-1.5 p-[1.25rem_1.375rem]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="stat-label">Facturado</p>
+            <KpiIcono><Wallet className="size-5" /></KpiIcono>
+          </div>
+          <KpiMonto texto={money(montoTotal)} />
+          <p className="text-sm text-muted-foreground">{nf.format(total)} facturas</p>
         </div>
-        <div className="bg-card px-6 py-5">
-          <p className="ed-eyebrow flex items-center gap-2"><CircleCheck className="size-3.5" />Cobrado</p>
-          <p className="ed-figure mt-2.5 text-[28px] text-emerald-600 dark:text-emerald-300">{money(montoCobrado)}</p>
-          <p className="mt-1.5 text-xs text-muted-foreground">ya ingresado</p>
+        <div className="stat-card flex flex-col gap-1.5 p-[1.25rem_1.375rem]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="stat-label">Cobrado</p>
+            <KpiIcono><CircleCheck className="size-5" /></KpiIcono>
+          </div>
+          <KpiMonto texto={money(montoCobrado)} />
+          <p className="text-sm text-muted-foreground">ya ingresado</p>
         </div>
-        <div className="bg-card px-6 py-5">
-          <p className="ed-eyebrow">Pendiente de cobro</p>
-          <p className="ed-figure mt-2.5 text-[28px] text-amber-600 dark:text-amber-300">{money(Math.max(montoTotal - montoCobrado, 0))}</p>
-          <p className="mt-1.5 text-xs text-muted-foreground">por cobrar</p>
+        <div className="stat-card flex flex-col gap-1.5 p-[1.25rem_1.375rem]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="stat-label">Pendiente de cobro</p>
+            <KpiIcono><Clock className="size-5" /></KpiIcono>
+          </div>
+          <KpiMonto texto={money(pendiente)} />
+          <p className="text-sm text-muted-foreground">por cobrar</p>
         </div>
       </section>
 
+      {/* Filtros */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+        <div className="relative sm:col-span-2 lg:col-span-1">
+          <Search className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search" autoComplete="off" value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por número o cliente…"
+            className={`${campo} rounded-full pl-12`}
+          />
+        </div>
+        <Select value={estado} onChange={(e) => setEstado(e.target.value as EstadoFactura | "")}
+          aria-label="Filtrar por estado" className={`${campo} rounded-full lg:w-auto lg:min-w-fit`}>
+          <option value="">Todos los estados</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="cobrada">Cobradas</option>
+          <option value="anulada">Anuladas</option>
+        </Select>
+        <Select value={String(anio)} onChange={(e) => { const v = e.target.value; setAnio(v ? Number(v) : ""); if (!v) setMes("") }}
+          aria-label="Filtrar por año" className={`${campo} rounded-full lg:w-auto lg:min-w-fit`}>
+          <option value="">Todos los años</option>
+          {anios.map((a) => <option key={a} value={a}>{a}</option>)}
+        </Select>
+        <Select value={String(mes)} onChange={(e) => setMes(e.target.value ? Number(e.target.value) : "")}
+          disabled={!anio} aria-label="Filtrar por mes" className={`${campo} rounded-full lg:w-auto lg:min-w-fit disabled:opacity-40`}>
+          <option value="">Todo el año</option>
+          {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+        </Select>
+      </div>
+
       {error ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-16 text-center">
-          <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-destructive">
-            <TriangleAlert className="size-6" strokeWidth={1.5} />
+        <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-16 text-center shadow-card">
+          <div className="grid size-16 place-items-center rounded-full bg-bad-soft text-bad">
+            <TriangleAlert className="size-7" strokeWidth={1.75} />
           </div>
-          <p className="text-sm font-medium text-foreground">No se pudieron cargar las facturas</p>
-          <Button onClick={fetchFacturas} variant="outline" className="mt-1 gap-2">
-            <RefreshCw className="size-3.5" /> Reintentar
+          <p className="text-lg font-semibold text-foreground">No se pudieron cargar las facturas</p>
+          <Button onClick={fetchFacturas} variant="outline" className="mt-1">
+            <RefreshCw className="size-4" /> Reintentar
           </Button>
         </div>
       ) : (

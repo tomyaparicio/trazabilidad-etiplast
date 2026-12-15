@@ -1,13 +1,16 @@
 "use client"
 
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
 
 const nf = new Intl.NumberFormat("es-AR")
 
+const base =
+  "inline-flex h-10 min-w-10 items-center justify-center rounded-full px-2.5 text-[0.9375rem] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+
 /**
- * Paginación reutilizable — fuente única del patrón (antes duplicado a mano en
- * cada tabla de listado). Se auto-oculta si hay una sola página.
+ * Paginación (mockup `.paginas`): botones redondos, la página activa va con el
+ * estilo de la navegación (`bg-nav-on`). Se auto-oculta si hay una sola página.
+ * Pensada para ir dentro del `DataTable` (como `children`) o debajo de una lista.
  */
 export function Pagination({
   page,
@@ -30,36 +33,47 @@ export function Pagination({
   ).filter((p) => p >= 1 && p <= totalPages)
 
   return (
-    <nav className="flex items-center justify-between gap-3 border-t border-border px-5 py-4" aria-label="Paginación">
-      <p className="text-xs text-muted-foreground">
+    <nav
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4"
+      aria-label="Paginación"
+    >
+      <p className="text-[0.9375rem] text-foreground-2">
         Mostrando{" "}
-        <span className="font-medium tabular-nums text-foreground">
+        <span className="font-semibold tabular-nums text-foreground">
           {nf.format(from)}–{nf.format(to)}
         </span>{" "}
-        de <span className="font-medium tabular-nums text-foreground">{nf.format(total)}</span>
+        de <span className="font-semibold tabular-nums text-foreground">{nf.format(total)}</span>
       </p>
-      <div className="flex gap-1.5">
-        <Button
-          variant="outline" size="icon" className="h-8 w-8 rounded-lg"
-          onClick={() => onPageChange(page - 1)} disabled={page === 1} aria-label="Página anterior"
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          className={`${base} bg-subtle text-foreground-2 hover:text-foreground`}
+          onClick={() => onPageChange(page - 1)}
+          disabled={page === 1}
+          aria-label="Página anterior"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </Button>
+          <ChevronLeft className="size-4" />
+        </button>
         {pages.map((p) => (
-          <Button
-            key={p} variant="outline" size="icon"
-            className={`h-8 w-8 rounded-lg text-xs tabular-nums ${p === page ? "border-brand/30 bg-brand/10 font-semibold text-brand dark:border-primary-200/30 dark:bg-primary-200/15 dark:text-primary-200" : ""}`}
-            onClick={() => onPageChange(p)} aria-current={p === page ? "page" : undefined}
+          <button
+            key={p}
+            type="button"
+            className={`${base} ${p === page ? "bg-nav-on text-nav-on-foreground" : "bg-subtle text-foreground-2 hover:text-foreground"}`}
+            onClick={() => onPageChange(p)}
+            aria-current={p === page ? "page" : undefined}
           >
             {p}
-          </Button>
+          </button>
         ))}
-        <Button
-          variant="outline" size="icon" className="h-8 w-8 rounded-lg"
-          onClick={() => onPageChange(page + 1)} disabled={page === totalPages} aria-label="Página siguiente"
+        <button
+          type="button"
+          className={`${base} bg-subtle text-foreground-2 hover:text-foreground`}
+          onClick={() => onPageChange(page + 1)}
+          disabled={page === totalPages}
+          aria-label="Página siguiente"
         >
-          <ChevronRight className="h-3.5 w-3.5" />
-        </Button>
+          <ChevronRight className="size-4" />
+        </button>
       </div>
     </nav>
   )

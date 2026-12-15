@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { nombreDeProducto } from "@/lib/producto"
 import type { Bobina, Cliente, ClienteProducto, EstadoOrden, Maquina, OrdenTrabajo, UserAdmin } from "@/lib/api/types"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Selector } from "@/components/ui/selector"
 import {
@@ -43,6 +44,9 @@ function maquinaDesdeNombre(nombre?: string | null): MaquinaElegida | null {
   return { id: texto, label: texto, valor: texto }
 }
 
+/** Rótulo de campo del formulario (el `.ce` de la maqueta). */
+const ROTULO = "mb-1.5 block text-[0.9375rem] font-semibold text-foreground-2"
+
 const STEPS: { id: number; label: string; icon: LucideIcon }[] = [
   { id: 1, label: "General",      icon: ClipboardList },
   { id: 2, label: "Extrusión",    icon: Layers        },
@@ -62,10 +66,10 @@ function DatoResumen({ label, valor, sufijo }: { label: string; valor?: string |
   const vacio = valor == null || valor === ""
   return (
     <div className="min-w-0">
-      <span className="ficha-rotulo">{label}</span>
-      <p className={`break-words text-[17px] font-bold leading-tight ${vacio ? "text-[#8a8fa6]" : "text-[#111]"}`}>
+      <span className={ROTULO}>{label}</span>
+      <p className={`break-words text-[1.0625rem] font-bold leading-tight ${vacio ? "text-muted-foreground" : "text-foreground"}`}>
         {vacio ? "—" : valor}
-        {!vacio && sufijo && <span className="ml-1 text-[13.5px] font-semibold text-[#5a5f6e]">{sufijo}</span>}
+        {!vacio && sufijo && <span className="ml-1 text-[0.875rem] font-semibold text-foreground-2">{sufijo}</span>}
       </p>
     </div>
   )
@@ -75,7 +79,7 @@ function DatoResumen({ label, valor, sufijo }: { label: string; valor?: string |
 function BloqueResumen({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-3 border-b border-[#e0e2ed] pb-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-[#0f0c44]">
+      <p className="mb-3 border-b border-border pb-1.5 text-[0.875rem] font-extrabold uppercase tracking-[0.22em] text-foreground">
         {titulo}
       </p>
       <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">{children}</div>
@@ -154,7 +158,7 @@ function CampoCantidad({ value, onChange, className, placeholder }: {
 
 // ─── Selector de marca ────────────────────────────────────────────────────
 
-function ClienteSelector({ value, onSelect, initialName, subrayado = false }: { value: number | null; onSelect: (c: Cliente) => void; initialName?: string; subrayado?: boolean }) {
+function ClienteSelector({ value, onSelect, initialName }: { value: number | null; onSelect: (c: Cliente) => void; initialName?: string }) {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<Cliente[]>([])
   const [open, setOpen] = useState(false)
@@ -192,37 +196,35 @@ function ClienteSelector({ value, onSelect, initialName, subrayado = false }: { 
   return (
     <div ref={ref} className="relative">
       <div
-        className={subrayado
-          ? "flex cursor-pointer items-center gap-2 border-b-[1.5px] border-input px-0.5 pb-2 transition-colors hover:border-foreground/40"
-          : "flex items-center gap-2 border border-input rounded-lg px-3 h-9 cursor-pointer hover:border-foreground/40 transition-colors bg-background"}
+        className="flex h-12 cursor-pointer items-center gap-2 rounded-2xl border border-border bg-subtle px-4 transition-colors hover:border-foreground/40"
         onClick={() => setOpen((o) => !o)}
       >
         {value
-          ? <span className={subrayado ? "flex-1 truncate text-[19px] font-semibold" : "flex-1 text-sm font-medium truncate"}>{displayName}</span>
-          : <span className={subrayado ? "flex-1 text-[19px] font-medium text-muted-foreground" : "flex-1 text-sm text-muted-foreground"}>Seleccionar marca...</span>
+          ? <span className="flex-1 truncate text-base font-semibold">{displayName}</span>
+          : <span className="flex-1 text-base text-muted-foreground">Seleccionar marca...</span>
         }
-        <ChevronDown className={subrayado ? "h-[18px] w-[18px] shrink-0 text-muted-foreground" : "w-3.5 h-3.5 text-muted-foreground shrink-0"} />
+        <ChevronDown className="size-5 shrink-0 text-muted-foreground" />
       </div>
       {open && (
-        <div className="absolute z-50 mt-1 w-full bg-card border border-border rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-card">
           <div className="p-2 border-b border-border">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <input
                 autoFocus type="text" value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar por marca o razón social..."
-                className="w-full pl-8 pr-3 py-1.5 text-sm bg-background border border-input rounded-md outline-none focus:ring-1 focus:ring-ring"
+                className="h-11 w-full rounded-xl border border-input bg-input pl-10 pr-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
           </div>
           <div className="max-h-52 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground text-xs">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Buscando...
+              <div className="flex items-center justify-center gap-2 py-4 text-sm text-foreground-2">
+                <Loader2 className="size-4 animate-spin" /> Buscando...
               </div>
             ) : results.length === 0 ? (
-              <div className="text-center py-4 text-xs text-muted-foreground">
+              <div className="text-center py-4 text-sm text-foreground-2">
                 {query ? "Sin resultados" : "Escribí para buscar"}
               </div>
             ) : (() => {
@@ -236,20 +238,20 @@ function ClienteSelector({ value, onSelect, initialName, subrayado = false }: { 
               return Object.entries(groups).map(([rs, clientes]) => (
                 <div key={rs}>
                   {multiGroup && rs !== "__sin__" && (
-                    <div className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground bg-muted/30 border-b border-border">
+                    <div className="px-4 py-2 text-sm font-semibold text-foreground-2 bg-subtle">
                       {rs}
                     </div>
                   )}
                   {clientes.map((c) => (
                     <button key={c.id} type="button"
                       onClick={() => { onSelect(c); setSelectedName(c.marca || c.razon_social || `#${c.id}`); setOpen(false); setQuery("") }}
-                      className={`w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-muted/60 transition-colors ${c.id === value ? "bg-primary/5" : ""}`}
+                      className={`w-full min-h-12 text-left px-4 py-2.5 flex items-center gap-3 hover:bg-subtle transition-colors ${c.id === value ? "bg-lila-soft" : ""}`}
                     >
-                      {c.id === value && <Check className="w-3 h-3 text-primary shrink-0" />}
+                      {c.id === value && <Check className="size-4 text-lila shrink-0" />}
                       <div>
-                        <p className="text-sm font-medium">{c.marca || c.razon_social}</p>
+                        <p className="text-base font-semibold text-foreground">{c.marca || c.razon_social}</p>
                         {c.productos?.length > 0 && (
-                          <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                          <p className="text-sm text-foreground-2 mt-0.5">
                             {c.productos.length} producto{c.productos.length !== 1 ? "s" : ""}
                           </p>
                         )}
@@ -277,11 +279,10 @@ function etiquetaDeProducto(p: ClienteProducto): string {
   return nombreDeProducto(p.nombre, p, `Producto #${p.id}`)
 }
 
-function ProductoSelector({ productos, value, onSelect, subrayado = false }: {
+function ProductoSelector({ productos, value, onSelect }: {
   productos: ClienteProducto[]
   value: number | null
   onSelect: (p: ClienteProducto | null) => void
-  subrayado?: boolean
 }) {
   if (productos.length === 0) return null
   const opciones = [
@@ -290,14 +291,11 @@ function ProductoSelector({ productos, value, onSelect, subrayado = false }: {
   ]
   return (
     <Selector
-      variante="linea"
       etiqueta="Producto"
       opciones={opciones}
       valor={value != null ? String(value) : ""}
       onCambio={(v) => onSelect(v ? (productos.find((p) => String(p.id) === v) ?? null) : null)}
       placeholder="Sin producto específico"
-      className={subrayado ? "ficha-selector" : "rounded-lg border border-input bg-background px-3"}
-      clasePanel={subrayado ? "ficha-selector-panel" : undefined}
     />
   )
 }
@@ -324,7 +322,6 @@ function EnvaseSelector({ catalogo, value, onChange, className = "", clasePanel 
   ]
   return (
     <Selector
-      variante="linea"
       etiqueta="Envase"
       opciones={opciones}
       valor={value}
@@ -967,35 +964,25 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       metros != null && crudos != null && cantidad != null && alto != null
 
     return (
-      <div className="ficha">
-
-        {/* La fecha no es un campo: se informa y ya. Arriba a la derecha, donde
-            no se confunde con algo que haya que completar. */}
-        <p className="flex items-center justify-end gap-2 text-[13px] font-bold uppercase tracking-[0.1em] text-[#5a5f6e]">
-          <CalendarDays className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-          Fecha
-          <span className="text-[15px] font-extrabold tracking-normal text-[#0f0c44]">
-            {fechaLegible(form.fecha)}
-          </span>
-        </p>
+      <div className="flex flex-col gap-5">
 
         {/* ① El pedido */}
-        <section className="ficha-seccion">
-          <header>El pedido</header>
-          <div className="ficha-cuerpo">
+        <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+          <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">El pedido</h2>
+          <div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <span className="ficha-rotulo">Marca</span>
+                <span className={ROTULO}>Marca</span>
                 <ClienteSelector value={form.cliente_id || null} onSelect={handleSelectCliente}
-                  initialName={clienteName} subrayado />
+                  initialName={clienteName} />
               </div>
               <div>
-                <span className="ficha-rotulo">Producto</span>
+                <span className={ROTULO}>Producto</span>
                 {clienteProductos.length > 0 ? (
                   <ProductoSelector productos={clienteProductos} value={form.cliente_producto_id ?? null}
-                    onSelect={handleSelectProducto} subrayado />
+                    onSelect={handleSelectProducto} />
                 ) : (
-                  <p className="min-h-[30px] border-b-[1.5px] border-[#c0c4d8] px-0.5 pb-[3px] text-[15px] font-medium text-[#6b7185]">
+                  <p className="flex h-12 items-center rounded-2xl border border-border bg-subtle px-4 text-base text-muted-foreground">
                     {form.cliente_id ? "Esta marca no tiene productos" : "Elegí primero la marca"}
                   </p>
                 )}
@@ -1004,75 +991,62 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           </div>
         </section>
 
-        {/* ② Cuánto se hace */}
-        <section className="ficha-seccion">
-          <header>Cuánto se hace</header>
-          <div className="ficha-cuerpo">
-            {/* LOS TRES EN UN RENGLÓN: alto, cantidad y el resultado.
-                EL ALTO VA PRIMERO porque es el que ya viene cargado del
-                producto —se lee y se sigue—; la cantidad es lo único que se
-                tipea de cero, así que es el que recibe el cursor.
-
-                Y EL RESULTADO A LA DERECHA, en la misma línea. Antes vivía
-                abajo, separado por una raya: era un salto de renglón para ver
-                la consecuencia de dos números que están ahí mismo. En la misma
-                línea se ve cambiar mientras se tipea. */}
-            <div className="grid grid-cols-1 gap-x-7 gap-y-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] lg:items-end">
+        {/* ② Cuánto se hace: alto y cantidad en dos columnas; el resultado
+            —lo que el operario se lleva a la máquina— va debajo, en el
+            recuadro azul suave de la maqueta, y se ve cambiar mientras se
+            tipea. EL ALTO VA PRIMERO porque ya viene cargado del producto. */}
+        <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+          <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Cuánto se hace</h2>
+          <div>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <label>
-                <span className="ficha-rotulo">Alto de la etiqueta (cm) · viene del producto</span>
+                <span className={ROTULO}>Alto de la etiqueta (cm) · viene del producto</span>
                 <Input type="number" inputMode="decimal" min={0} step="0.01" placeholder="Ej: 11.5"
-                  value={alto ?? ""} onChange={(e) => set("troquelado_alto", num(e.target.value))}
-                  className="ficha-campo" />
+                  value={alto ?? ""} onChange={(e) => set("troquelado_alto", num(e.target.value))} />
               </label>
               <label>
-                <span className="ficha-rotulo">Cantidad de etiquetas</span>
+                <span className={ROTULO}>Cantidad de etiquetas</span>
                 <CampoCantidad value={cantidad ?? null} onChange={(v) => set("cantidad", v)}
-                  placeholder="Ej: 100.000" className="ficha-campo" />
+                  placeholder="Ej: 100.000" />
               </label>
+            </div>
 
-              {/* El total: el único número que el operario se lleva a la máquina.
-                  En pantalla angosta vuelve a caer abajo, ocupando las dos
-                  columnas; recién en `lg` entra en el renglón, con una raya
-                  vertical que lo separa de los campos que lo producen. */}
-              <div className="sm:col-span-2 lg:col-span-1 lg:border-l lg:border-[#e0e2ed] lg:pl-7">
+            <div className="mt-5 flex items-center gap-3.5 rounded-[1.25rem] bg-info-soft px-[1.125rem] py-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-lila">
+                <Layers className="size-[1.375rem]" strokeWidth={1.75} />
+              </span>
               {!hayTotal ? (
-                <p className="text-[14px] font-semibold text-[#5a5f6e]">
+                <p className="text-base font-semibold text-foreground-2">
                   Para saber los metros falta cargar {falta.join(" y ")}.
                 </p>
               ) : (
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <span className="ficha-rotulo !mb-0">Hay que extrudir</span>
-                  <span className="text-[34px] font-extrabold leading-none tracking-[-0.02em] text-[#0f0c44] tabular-nums">
-                    {formatoAr(metros)}
-                  </span>
-                  <span className="text-[16px] font-bold text-[#555]">m de film</span>
-                  <span className="w-full text-[13px] font-semibold text-[#5a5f6e]">
+                <div className="min-w-0">
+                  <p className="text-xl font-bold text-foreground">
+                    Hay que extrudir <span className="tabular-nums">{formatoAr(metros)}</span> m de film
+                  </p>
+                  <p className="mt-0.5 text-[0.9375rem] text-foreground-2">
                     {formatoAr(cantidad, 0)} etiquetas × {formatoAr(altoEnMetros(alto), 4)} m
                     {" "}+ {formatoAr(MARGEN_METROS)} de margen = {formatoAr(crudos)} m
                     {metros !== crudos && ", redondeado para arriba al metro"}
-                  </span>
+                  </p>
                 </div>
               )}
-              </div>
             </div>
           </div>
         </section>
 
         {/* ③ Quién la lleva */}
-        <section className="ficha-seccion">
-          <header>Quién la lleva</header>
-          <div className="ficha-cuerpo">
+        <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+          <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Quién la lleva</h2>
+          <div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <span className="ficha-rotulo">Responsable</span>
+                <span className={ROTULO}>Responsable</span>
                 <Selector
-                  variante="linea"
                   etiqueta="Responsable"
                   valor={form.responsable_id != null ? String(form.responsable_id) : ""}
                   onCambio={(v) => set("responsable_id", v === "" ? null : Number(v))}
                   placeholder="Sin asignar"
-                  className="ficha-selector"
-                  clasePanel="ficha-selector-panel"
                   opciones={[
                     { valor: "", label: "Sin asignar" },
                     ...opcionesResponsable.map((u) => ({
@@ -1104,11 +1078,11 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 <input
                   type="checkbox" checked={esBorrador}
                   onChange={(e) => set("estado", e.target.checked ? "borrador" : "en_proceso")}
-                  className="mt-0.5 h-[20px] w-[20px] shrink-0 cursor-pointer accent-[#0f0c44]"
+                  className="mt-0.5 size-[1.625rem] shrink-0 cursor-pointer accent-primary"
                 />
                 <span>
-                  <span className="block text-[15px] font-bold text-[#111]">Es borrador</span>
-                  <span className="mt-0.5 block text-[13px] font-semibold text-[#5a5f6e]">
+                  <span className="block text-base font-bold text-foreground">Es borrador</span>
+                  <span className="mt-0.5 block text-[0.875rem] font-semibold text-foreground-2">
                     {esBorrador
                       ? "Se guarda a medio cargar: no entra a producción hasta que la completen."
                       : "Sin tildar entra a producción."}
@@ -1136,20 +1110,20 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       // el papel, y nada cambia de lugar al imprimir.
       case 2:
         return (
-          <div className="ficha">
+          <div className="flex flex-col gap-5">
 
             {/* ① El film */}
-            <section className="ficha-seccion">
-              <header>El film</header>
-              <div className="ficha-cuerpo">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">El film</h2>
+              <div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                   <label>
-                    <span className="ficha-rotulo">Ancho (mm)</span>
+                    <span className={ROTULO}>Ancho (mm)</span>
                     <Input type="number" step="0.01" placeholder="0,00" value={form.extrusion_ancho ?? ""}
-                      onChange={(e) => set("extrusion_ancho", num(e.target.value))} className="ficha-campo" />
+                      onChange={(e) => set("extrusion_ancho", num(e.target.value))} />
                   </label>
                   <label>
-                    <span className="ficha-rotulo">Micronaje (µ)</span>
+                    <span className={ROTULO}>Micronaje (µ)</span>
                     <Input type="number" step="1"
                       placeholder={esAutoadhesiva ? "No lleva (autoadhesiva)" : micronajeDefecto != null ? String(micronajeDefecto) : ""}
                       value={form.extrusion_espesor ?? ""}
@@ -1157,12 +1131,11 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                         micronajeAutomatico.current = false
                         set("extrusion_espesor", num(e.target.value))
                       }}
-                      className="ficha-campo" />
+                      />
                   </label>
                   <div>
-                    <span className="ficha-rotulo">Color</span>
+                    <span className={ROTULO}>Color</span>
                     <Selector
-                      variante="linea"
                       etiqueta="Color"
                       valor={form.extrusion_color ?? "Blanco"}
                       onCambio={(v) => set("extrusion_color", v)}
@@ -1170,8 +1143,6 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                         { valor: "Blanco", label: "Blanco" },
                         { valor: "Cristal", label: "Cristal" },
                       ]}
-                      className="ficha-selector"
-                      clasePanel="ficha-selector-panel"
                     />
                   </div>
                 </div>
@@ -1182,19 +1153,19 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   const metros = calcularMetrosExtrusion(form.cantidad, form.troquelado_alto)
                   if (metros == null) {
                     return (
-                      <p className="mt-5 border-t border-[#e0e2ed] pt-4 text-[14px] font-semibold text-[#5a5f6e]">
+                      <p className="mt-5 border-t border-border pt-4 text-[0.875rem] font-semibold text-foreground-2">
                         Falta la cantidad de etiquetas o el alto: se cargan en el paso General.
                       </p>
                     )
                   }
                   return (
-                    <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-[#e0e2ed] pt-4">
-                      <span className="ficha-rotulo !mb-0">Hay que extrudir</span>
-                      <span className="text-[34px] font-extrabold leading-none tracking-[-0.02em] text-[#0f0c44] tabular-nums">
+                    <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-4">
+                      <span className="text-[0.9375rem] font-semibold text-foreground-2">Hay que extrudir</span>
+                      <span className="text-[2.125rem] font-extrabold leading-none tracking-[-0.02em] text-foreground tabular-nums">
                         {formatoAr(metros)}
                       </span>
-                      <span className="text-[16px] font-bold text-[#555]">m de film</span>
-                      <span className="w-full text-[13px] font-semibold text-[#5a5f6e]">
+                      <span className="text-[1rem] font-bold text-foreground-2">m de film</span>
+                      <span className="w-full text-[0.875rem] font-semibold text-foreground-2">
                         {formatoAr(form.cantidad ?? 0, 0)} etiquetas × {formatoAr(altoEnMetros(form.troquelado_alto), 4)} m
                         {" "}+ {formatoAr(MARGEN_METROS)} de margen ={" "}
                         {formatoAr(metrosCrudos(form.cantidad, form.troquelado_alto) ?? 0)} m
@@ -1229,15 +1200,15 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       // completa igual hay que leerlo en cada orden.
       case 3:
         return (
-          <div className="ficha">
+          <div className="flex flex-col gap-5">
 
             {/* ① Con qué se imprime */}
-            <section className="ficha-seccion">
-              <header>Con qué se imprime</header>
-              <div className="ficha-cuerpo">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Con qué se imprime</h2>
+              <div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
-                    <span className="ficha-rotulo">
+                    <span className={ROTULO}>
                       Máquina{maquinaDelProducto ? " · viene del producto" : ""}
                     </span>
                     {/* VIENE PUESTA CON LA DEL PRODUCTO Y SE PUEDE CAMBIAR.
@@ -1253,24 +1224,21 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                         ninguna (`_aprender_maquina_del_producto`). Una orden que
                         por única vez va en otra máquina no corrige la ficha. */}
                     <Selector
-                      variante="linea"
                       etiqueta="Máquina"
                       opciones={opcionesDelCampoMaquina}
                       valor={valorDelCampoMaquina}
                       onCambio={elegirMaquinaEnElCampo}
                       placeholder="Elegir impresora"
-                      className="ficha-selector"
-                      clasePanel="ficha-selector-panel"
                     />
                   </div>
                   {/* Sale de la ficha del producto, pero hoy sólo 158 de 1.211
                       lo tienen cargado: por eso el rótulo avisa cuando falta. */}
                   <label>
-                    <span className="ficha-rotulo">
+                    <span className={ROTULO}>
                       Cilindro (mm){origenDelProducto(form.impresion_cilindro)}
                     </span>
                     <Input type="number" step="0.01" placeholder="0,00" value={form.impresion_cilindro ?? ""}
-                      onChange={(e) => set("impresion_cilindro", num(e.target.value))} className="ficha-campo" />
+                      onChange={(e) => set("impresion_cilindro", num(e.target.value))} />
                   </label>
                 </div>
               </div>
@@ -1279,20 +1247,20 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             {/* ② Retroverso: la excepción. Va en su propio recuadro y no mezclado
                 con los campos de arriba, justamente para que se lea como lo que
                 es: algo que la mayoría de las órdenes deja vacío. */}
-            <section className="ficha-seccion">
-              <header>Retroverso</header>
-              <div className="ficha-cuerpo">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Retroverso</h2>
+              <div>
                 <label className="block">
-                  <span className="ficha-rotulo">Qué se imprime atrás · opcional</span>
+                  <span className={ROTULO}>Qué se imprime atrás · opcional</span>
                   <textarea
                     value={form.impresion_retroverso ?? ""}
                     onChange={(e) => set("impresion_retroverso", e.target.value)}
                     rows={2}
                     placeholder="Dejalo vacío si la etiqueta se imprime sólo de frente"
-                    className="ficha-campo resize-none"
+                    className="min-h-[5rem] w-full resize-none rounded-2xl border border-border bg-subtle px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/40"
                   />
                 </label>
-                <p className="mt-2 text-[13.5px] font-semibold text-[#5a5f6e]">
+                <p className="mt-2 text-[0.875rem] font-semibold text-foreground-2">
                   Lo llevan uno o dos clientes: casi todas las órdenes van sólo de frente.
                 </p>
               </div>
@@ -1301,13 +1269,13 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             {/* ③ Lo que se llena a mano: no son campos, es el aviso de qué
                 recuadros van a salir vacíos en el papel. Si no se dice, el que
                 carga la orden cree que falta algo. */}
-            <section className="ficha-seccion">
-              <header>Lo llena el operario en la máquina</header>
-              <div className="ficha-cuerpo">
-                <p className="text-[15px] font-semibold leading-relaxed text-[#111]">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Lo llena el operario en la máquina</h2>
+              <div>
+                <p className="text-[0.9375rem] font-semibold leading-relaxed text-foreground">
                   Colores · Operario · Fecha · Observaciones
                 </p>
-                <p className="mt-2 text-[13.5px] font-semibold text-[#5a5f6e]">
+                <p className="mt-2 text-[0.875rem] font-semibold text-foreground-2">
                   Salen impresos en blanco en la ficha para completar a mano.
                 </p>
               </div>
@@ -1322,33 +1290,33 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
       // blanco igual que en Extrusión e Impresión.
       case 4:
         return (
-          <div className="ficha">
+          <div className="flex flex-col gap-5">
 
             {/* ① Las medidas: las dos vienen de la ficha del producto. */}
-            <section className="ficha-seccion">
-              <header>La etiqueta</header>
-              <div className="ficha-cuerpo">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">La etiqueta</h2>
+              <div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   {/* CIERRE, no «Ancho»: es el diámetro de la tapa del envase
                       (13,4 · 24,9 · 27,6…) y la ficha del producto lo tiene en
                       1.143 de 1.211. El ancho se tipeaba a mano y no lo
                       completaba nadie. */}
                   <label>
-                    <span className="ficha-rotulo">
+                    <span className={ROTULO}>
                       Cierre{origenDelProducto(form.troquelado_cierre)}
                     </span>
                     <Input type="number" step="0.01" placeholder="0,00" value={form.troquelado_cierre ?? ""}
-                      onChange={(e) => set("troquelado_cierre", num(e.target.value))} className="ficha-campo" />
+                      onChange={(e) => set("troquelado_cierre", num(e.target.value))} />
                   </label>
                   {/* Centímetros, no milímetros: es el MISMO alto que usa la
                       cuenta de metros de extrusión, y los altos de la ficha de
                       producto (4 a 20) son centímetros de etiqueta. */}
                   <label>
-                    <span className="ficha-rotulo">
+                    <span className={ROTULO}>
                       Alto (cm){origenDelProducto(form.troquelado_alto)}
                     </span>
                     <Input type="number" step="0.01" placeholder="0,00" value={form.troquelado_alto ?? ""}
-                      onChange={(e) => set("troquelado_alto", num(e.target.value))} className="ficha-campo" />
+                      onChange={(e) => set("troquelado_alto", num(e.target.value))} />
                   </label>
                 </div>
               </div>
@@ -1357,14 +1325,14 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             {/* ② El envase vive acá, que es el paso donde se troquela, y no en
                 el paso General: ahí sólo va el pedido (marca, producto y cuánto
                 se hace). Vale para todas las impresoras. */}
-            <section className="ficha-seccion">
-              <header>El envase</header>
-              <div className="ficha-cuerpo">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">El envase</h2>
+              <div>
                 <div className="max-w-[420px]">
-                  <span className="ficha-rotulo">Cuál</span>
+                  <span className={ROTULO}>Cuál</span>
                   <EnvaseSelector catalogo={envases} value={form.troquelado_envase ?? ""}
                     onChange={(v) => set("troquelado_envase", v)}
-                    className="ficha-selector" clasePanel="ficha-selector-panel" />
+                    />
                 </div>
                 {/* Código y ubicación salen de la ficha del producto: el que va a
                     buscar el envase al depósito necesita saber DÓNDE está. Sólo
@@ -1377,7 +1345,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   ].filter(Boolean)
                   if (partes.length === 0) return null
                   return (
-                    <p className="mt-3 text-[14px] font-semibold text-[#111]">
+                    <p className="mt-3 text-[0.875rem] font-semibold text-foreground">
                       {partes.join(" · ")}
                     </p>
                   )
@@ -1387,13 +1355,13 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
 
             {/* ③ Lo que sale en blanco en el papel. Si no se dice, el que carga
                 la orden cree que le falta completar algo. */}
-            <section className="ficha-seccion">
-              <header>Lo llena el operario en la máquina</header>
-              <div className="ficha-cuerpo">
-                <p className="text-[15px] font-semibold leading-relaxed text-[#111]">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Lo llena el operario en la máquina</h2>
+              <div>
+                <p className="text-[0.9375rem] font-semibold leading-relaxed text-foreground">
                   Máquina · Operario · Fecha · Observaciones
                 </p>
-                <p className="mt-2 text-[13.5px] font-semibold text-[#5a5f6e]">
+                <p className="mt-2 text-[0.875rem] font-semibold text-foreground-2">
                   Salen impresos en blanco en la ficha para completar a mano.
                 </p>
               </div>
@@ -1425,12 +1393,12 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
         ].filter(Boolean).join(" · ")
 
         return (
-          <div className="ficha">
+          <div className="flex flex-col gap-5">
 
             {/* ① El resumen de todo lo anterior */}
-            <section className="ficha-seccion">
-              <header>Lo que cargaste</header>
-              <div className="ficha-cuerpo flex flex-col gap-6">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Lo que cargaste</h2>
+              <div className="flex flex-col gap-6">
 
                 <BloqueResumen titulo="El pedido">
                   <DatoResumen label="Marca" valor={clienteName} />
@@ -1500,7 +1468,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 {/* Lo que NO está acá tampoco se cargó en pantalla: sale impreso
                     en blanco y lo llena el que está en la máquina. Decirlo evita
                     que el que firma crea que el resumen le está escondiendo algo. */}
-                <p className="border-t border-[#e0e2ed] pt-3 text-[13.5px] font-semibold leading-relaxed text-[#5a5f6e]">
+                <p className="border-t border-border pt-3 text-[0.875rem] font-semibold leading-relaxed text-foreground-2">
                   Bobinas, colores, operarios y observaciones de máquina no van acá:
                   salen impresos en blanco en la ficha y los completa la planta.
                 </p>
@@ -1508,15 +1476,15 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             </section>
 
             {/* ② Control de calidad */}
-            <section className="ficha-seccion">
-              <header>Control de calidad</header>
-              <div className="ficha-cuerpo">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Control de calidad</h2>
+              <div>
                 <label className="block">
-                  <span className="ficha-rotulo">Observaciones · opcional</span>
+                  <span className={ROTULO}>Observaciones · opcional</span>
                   <textarea value={form.control_calidad ?? ""} rows={3}
                     placeholder="Notas de control de calidad…"
                     onChange={(e) => set("control_calidad", e.target.value)}
-                    className="ficha-campo resize-none" />
+                    className="min-h-[5rem] w-full resize-none rounded-2xl border border-border bg-subtle px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/40" />
                 </label>
               </div>
             </section>
@@ -1528,22 +1496,22 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 la máquina, no la que alguien recuerda al cerrar la orden— y las
                 columnas siguen en la base: el formulario reenvía lo que ya
                 tienen, así que editar una orden no pisa lo que marcó la planta. */}
-            <section className="ficha-seccion">
-              <header>Totales</header>
-              <div className="ficha-cuerpo flex flex-col gap-5">
+            <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
+              <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Totales</h2>
+              <div className="flex flex-col gap-5">
                 {/* El total en pesos se fue: la orden de trabajo es un papel de
                     planta y el precio no se decide acá. La columna sigue en la
                     base y el formulario reenvía lo que ya tenga cargado, así que
                     editar una orden vieja no le borra el total. */}
                 <label className="block max-w-[420px]">
-                  <span className="ficha-rotulo">Cantidad de etiquetas</span>
+                  <span className={ROTULO}>Cantidad de etiquetas</span>
                   <CampoCantidad value={form.cantidad ?? null} onChange={(v) => set("cantidad", v)}
-                    placeholder="Ej: 100.000" className="ficha-campo" />
+                    placeholder="Ej: 100.000" />
                 </label>
                 <label className="block">
-                  <span className="ficha-rotulo">Observaciones generales · opcional</span>
+                  <span className={ROTULO}>Observaciones generales · opcional</span>
                   <Input placeholder="Notas adicionales" value={form.observaciones ?? ""}
-                    onChange={(e) => set("observaciones", e.target.value)} className="ficha-campo" />
+                    onChange={(e) => set("observaciones", e.target.value)} />
                 </label>
               </div>
             </section>
@@ -1585,147 +1553,142 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
         {/* ── Overlay de éxito ────────────────────────────────────────────── */}
         {success && (
           <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background/95 backdrop-blur-sm gap-5 animate-in fade-in duration-300">
-            <div className="flex items-center justify-center w-20 h-20 rounded-full bg-emerald-500/15 border-2 border-emerald-500 animate-in zoom-in-50 duration-300">
-              <Check className="w-10 h-10 text-emerald-500 stroke-[2.5]" />
+            <div className="flex size-20 items-center justify-center rounded-full bg-ok-soft ring-2 ring-ok animate-in zoom-in-50 duration-300">
+              <Check className="size-10 text-ok stroke-[2.5]" />
             </div>
             <div className="text-center">
-              <p className="text-xl font-semibold text-foreground">{orden ? "Orden actualizada" : "¡Orden creada!"}</p>
-              <p className="text-sm text-muted-foreground mt-1">Los cambios fueron guardados correctamente</p>
+              <p className="font-display text-2xl font-bold text-foreground">{orden ? "Orden actualizada" : "¡Orden creada!"}</p>
+              <p className="mt-1 text-base text-foreground-2">Los cambios fueron guardados correctamente</p>
             </div>
           </div>
         )}
 
-        {/* ── Header: banner azul de marca full-bleed + stepper de barras ── */}
-        {/* UNA SOLA BARRA, y no es gusto: medido, antes del primer campo había
-            396 px de cromo en una ventana de 900 — el 44% de la pantalla —
-            repartidos en tres franjas navy apiladas (la de la impresora, el
-            título centrado gigante y el stepper). El que carga la orden tiene
-            el papel al lado y lo que necesita ver es la hoja, no tres veces el
-            nombre de la pantalla en la que ya sabe que está.
+        {/* ── Cuerpo de la página (maqueta «Nueva orden»): volver, título con la
+            impresora a la derecha, stepper en pastilla con la fecha al lado,
+            las tarjetas de cada paso y la barra de navegación en pastilla. ── */}
+        <div className="mx-auto flex w-full max-w-[68.75rem] flex-col gap-5 px-4 pb-4 pt-5 sm:px-8 lg:px-12">
 
-            Ahora el volver, el título, la marca y la impresora comparten un
-            renglón, y abajo queda el stepper. */}
-        <div className="bg-brand relative overflow-hidden px-5 pt-3.5 text-white sm:px-8 lg:px-10">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logoSOLO.png" alt="" aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 select-none object-contain opacity-[0.10] brightness-0 invert" />
-
-          <div className="relative flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          <div className="flex flex-col gap-3 pt-2">
             <button
               type="button"
               onClick={() => onDone(false)}
-              className="-ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-1 py-1 text-[13.5px] font-bold text-white/70 transition-colors hover:text-white"
+              className="-ml-2 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-2 text-base font-semibold text-foreground-2 transition-colors hover:text-foreground"
             >
-              <ChevronLeft className="h-4 w-4" /> Volver
+              <ChevronLeft className="size-5" /> Órdenes de trabajo
             </button>
 
-            <h1 className="font-brand text-[22px] leading-none tracking-tight text-white">
-              {orden ? `Editar ${orden.numero}` : "Nueva orden"}
-              {clienteName && <span className="ml-2 text-[15px] font-normal text-white/70">· {clienteName}</span>}
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <h1 className="min-w-0 font-display text-[1.75rem] font-bold leading-[1.05] tracking-tight text-foreground md:text-[2.5rem]">
+                {orden ? `Editar ${orden.numero}` : "Nueva orden"}
+                {clienteName && <span className="font-normal text-foreground-2"> · {clienteName}</span>}
+              </h1>
 
-            {/* La impresora, en el mismo renglón. `text-brand-yellow` y no
-                `text-gold`: esta barra es `bg-brand` (#292d96), definido fuera
-                de los bloques de tema, así que es azul en claro Y en oscuro;
-                `text-gold` resuelve `--gold-text`, oliva (#8a7200), y daría
-                3,05:1. `--etiplast-500` (#f5eb4a) da 11,46:1 en los dos. */}
-            {/* SÓLO CUANDO HAY ALGO QUE DECIR: una impresora puesta, un
-                producto elegido que no la tiene, o un guardado que la frenó.
-                Antes de elegir el producto la barra no muestra nada: todavía
-                no se sabe y no falta nada. */}
-            {(maquinaValor || form.cliente_producto_id != null || faltaMaquina) && (
-              <div className="ml-auto flex shrink-0 items-center gap-2.5">
-                <Printer className="h-[18px] w-[18px] shrink-0 text-brand-yellow" strokeWidth={2.4} />
-                <span className="text-[14px] font-extrabold">
-                  {maquinaValor
-                    ? <span className="text-[16px] text-brand-yellow">{maquinaValor}</span>
-                    : <span className="text-white/70">sin impresora</span>}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setEligiendoMaquina(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border-[1.5px] border-white/35 px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-white/10"
-                >
-                  <RefreshCw className="h-[15px] w-[15px]" strokeWidth={2.4} />
-                  {maquinaValor ? "Cambiar" : "Elegir"}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Stepper: barra + número + nombre (solo pasos ya visitados son clickeables) */}
-          <div className="relative mt-3.5 flex gap-1.5">
-            {STEPS.map((s) => {
-              const isDone    = s.id < step
-              const isCurrent = s.id === step
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => { if (isDone) { setError(""); setDir(-1); setStep(s.id) } }}
-                  disabled={!isDone}
-                  className={`flex flex-1 flex-col gap-2 px-0.5 pb-3.5 text-left ${isDone ? "cursor-pointer" : "cursor-default"}`}
-                >
-                  <span className={`h-[4px] rounded-full ${isCurrent ? "bg-gold" : isDone ? "bg-gold/50" : "bg-white/20"}`} />
-                  <span className={`flex items-center gap-2 text-[12.5px] font-extrabold ${isCurrent ? "text-white" : isDone ? "text-white/80" : "text-white/45"}`}>
-                    {/* El check de paso cumplido va en `text-brand-yellow`, no
-                        en `text-gold`: este stepper vive en el header
-                        `bg-brand` (#292d96), que está definido fuera de los
-                        bloques de tema y queda azul en claro Y en oscuro (de
-                        ahí el `text-white` de al lado). `text-gold` resuelve
-                        `--gold-text` = oliva #8a7200 en tema claro, y sobre el
-                        `bg-gold/20` de este círculo (#525387) daría 1,52:1.
-                        `--etiplast-500` (#f5eb4a) da 5,72:1 en los dos temas.
-                        `bg-gold`/`border-gold` quedan: usan `--gold`, que no
-                        cambia entre temas. */}
-                    <span className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border-2 ${
-                      isCurrent ? "border-gold bg-gold text-gold-foreground" : isDone ? "border-gold/60 bg-gold/20 text-brand-yellow" : "border-white/35"
-                    }`}>
-                      {isDone ? <Check className="h-3.5 w-3.5" /> : <s.icon className="h-3.5 w-3.5" strokeWidth={2.4} />}
-                    </span>
-                    <span className="hidden sm:inline">{s.label}</span>
+              {/* La impresora, en una pastilla a la derecha. SÓLO CUANDO HAY ALGO
+                  QUE DECIR: una impresora puesta, un producto elegido que no la
+                  tiene, o un guardado que la frenó. Antes de elegir el producto
+                  no se muestra nada: todavía no se sabe y no falta nada. */}
+              {(maquinaValor || form.cliente_producto_id != null || faltaMaquina) && (
+                <div className="flex shrink-0 items-center gap-3 rounded-full bg-card py-2 pl-2.5 pr-2 shadow-card dark:border dark:border-border">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle text-lila">
+                    <Printer className="size-5" strokeWidth={1.75} />
                   </span>
-                </button>
-              )
-            })}
+                  <span className="leading-tight">
+                    <small className="block text-sm text-muted-foreground">Impresora</small>
+                    <b className="block text-base font-bold text-foreground">
+                      {maquinaValor || <span className="font-semibold text-foreground-2">sin impresora</span>}
+                    </b>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEligiendoMaquina(true)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-[0.9375rem] font-semibold text-foreground transition-colors hover:bg-subtle"
+                  >
+                    <RefreshCw className="size-4" strokeWidth={2.2} />
+                    {maquinaValor ? "Cambiar" : "Elegir"}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* ── Content (key={step} → anima la entrada en la dirección del movimiento) ── */}
-        <div className="ot-wizard min-h-[calc(100vh-320px)] px-5 py-7 sm:px-8 lg:px-10">
+          {/* Stepper: pastilla con círculo numerado + nombre (sólo los pasos ya
+              visitados son clickeables). En celular sólo el paso actual dice su nombre. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <ol className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-1.5 shadow-card dark:border dark:border-border">
+              {STEPS.map((s) => {
+                const isDone    = s.id < step
+                const isCurrent = s.id === step
+                return (
+                  <li key={s.id} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => { if (isDone) { setError(""); setDir(-1); setStep(s.id) } }}
+                      disabled={!isDone}
+                      aria-current={isCurrent ? "step" : undefined}
+                      aria-label={`Paso ${s.id}: ${s.label}`}
+                      className={`inline-flex h-[2.875rem] items-center gap-2.5 rounded-full pl-2 pr-2 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-[1.125rem] ${
+                        isCurrent
+                          ? "bg-nav-on pr-[1.125rem] text-nav-on-foreground"
+                          : isDone
+                            ? "cursor-pointer text-foreground-2 hover:text-foreground"
+                            : "cursor-default text-muted-foreground"
+                      }`}
+                    >
+                      <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
+                        isCurrent ? "bg-nav-dot text-nav-on" : "bg-subtle"
+                      }`}>
+                        {isDone ? <Check className="size-4" strokeWidth={3} /> : s.id}
+                      </span>
+                      <span className={isCurrent ? "" : "hidden sm:inline"}>{s.label}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+            {/* La fecha no es un campo: se informa y ya, donde no se confunde
+                con algo que haya que completar. */}
+            <span className="inline-flex items-center gap-2 text-base text-foreground-2">
+              <CalendarDays className="size-[1.125rem] shrink-0" strokeWidth={2.2} />
+              Fecha <b className="font-bold text-foreground">{fechaLegible(form.fecha)}</b>
+            </span>
+          </div>
+
+          {/* Content (key={step} → anima la entrada en la dirección del movimiento) */}
           <div key={step} className={`animate-in fade-in duration-300 ${dir === 1 ? "slide-in-from-right-8" : "slide-in-from-left-8"}`}>
             {renderStep()}
           </div>
           {error && (
-            <p className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-[14.5px] font-semibold text-red-200">{error}</p>
+            <p role="alert" className="rounded-2xl bg-bad-soft px-5 py-4 text-base font-semibold text-bad">{error}</p>
           )}
-        </div>
 
-        {/* ── Footer sticky: la navegación siempre a la vista.
-             (el dock de IA ahora vive centrado, ya no tapa los botones) ── */}
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-5 py-4 backdrop-blur sm:px-8 lg:px-10">
-          <span className="text-[14px] font-extrabold text-muted-foreground">
-            Paso <span className="text-foreground">{step}</span> de {STEPS.length}
-          </span>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={step === 1 ? () => onDone(false) : goPrev}
-              disabled={saving}
-              className="inline-flex h-12 items-center gap-1.5 rounded-xl border-[1.5px] border-border px-5 text-[15px] font-extrabold text-foreground transition-colors hover:bg-muted/40 disabled:pointer-events-none disabled:opacity-40"
-            >
-              {step > 1 && <ChevronLeft className="h-[18px] w-[18px]" />}
-              {step === 1 ? "Cancelar" : "Atrás"}
-            </button>
-            {step < STEPS.length ? (
-              <button type="button" onClick={goNext} className="inline-flex h-12 items-center gap-2 rounded-xl bg-gold px-6 text-[15.5px] font-extrabold text-gold-foreground transition hover:brightness-95">
-                Continuar <ChevronRight className="h-5 w-5" />
-              </button>
-            ) : (
-              <button type="button" onClick={handleSubmit} disabled={saving} className="inline-flex h-12 items-center gap-2 rounded-xl bg-gold px-6 text-[15.5px] font-extrabold text-gold-foreground transition hover:brightness-95 disabled:opacity-60">
-                {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}
-                {orden ? "Guardar cambios" : "Crear orden"}
-              </button>
-            )}
+          {/* Navegación sticky: siempre a la vista (el dock de IA vive centrado,
+              ya no tapa los botones). */}
+          <div className="sticky bottom-0 z-10 -mx-1 pb-1 pt-2">
+            <div className="flex flex-wrap items-center gap-3 rounded-[2rem] bg-card px-5 py-3 shadow-card dark:border dark:border-border">
+              <span className="text-base font-semibold text-foreground-2">
+                Paso <span className="text-foreground">{step}</span> de {STEPS.length}
+              </span>
+              <span className="flex-1" />
+              <Button
+                type="button" variant="outline"
+                onClick={step === 1 ? () => onDone(false) : goPrev}
+                disabled={saving}
+                className="gap-1.5"
+              >
+                {step > 1 && <ChevronLeft className="size-[1.125rem]" />}
+                {step === 1 ? "Cancelar" : "Atrás"}
+              </Button>
+              {step < STEPS.length ? (
+                <Button type="button" onClick={goNext} className="gap-2">
+                  Continuar <ChevronRight className="size-5" />
+                </Button>
+              ) : (
+                <Button type="button" onClick={handleSubmit} disabled={saving} className="gap-2">
+                  {saving ? <Loader2 className="size-5 animate-spin" /> : <Check className="size-5" />}
+                  {orden ? "Guardar cambios" : "Crear orden"}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 

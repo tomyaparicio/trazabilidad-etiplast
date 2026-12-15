@@ -1,6 +1,9 @@
 "use client"
 
 import { Loader2, Pencil, Trash2 } from "lucide-react"
+import { MarcaAgua } from "@/components/marca-agua"
+
+import { Button } from "@/components/ui/button"
 
 /**
  * Cómo se dibuja una presentación en todo el ERP: panel de identidad en azul de
@@ -77,65 +80,64 @@ export function PresentacionCard({
   const conAcciones = Boolean(onEdit || onDelete)
 
   return (
-    <div className="group relative grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-white/15 md:grid-cols-[220px_1fr]">
-      {conAcciones && (
-        <div className="absolute right-3 top-3 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-          {onEdit && (
-            <button type="button" onClick={onEdit} disabled={disabled}
-              className="grid h-8 w-8 place-items-center rounded-lg bg-card/80 text-muted-foreground backdrop-blur-sm transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-30">
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          )}
-          {onDelete && (
-            <button type="button" onClick={onDelete} disabled={deleting || disabled}
-              className="grid h-8 w-8 place-items-center rounded-lg bg-card/80 text-muted-foreground backdrop-blur-sm transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-30">
-              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Lead: identidad de la presentación */}
-      <div
-        className="relative border-b border-white/10 p-5 md:border-b-0 md:border-r"
-        style={{ background: "var(--color-brand)" }}
-      >
-        <div className="font-mono text-[12px] font-bold tracking-[0.12em] text-white/55">{code}</div>
+    <div className="grid grid-cols-1 gap-4 rounded-3xl bg-card p-3 shadow-card md:grid-cols-[15rem_1fr]">
+      {/* Lead: identidad de la presentación (hero azul, como el resto del rediseño) */}
+      <div className="bg-hero relative isolate overflow-hidden rounded-[1.375rem] p-5 text-white">
+        <MarcaAgua />
+        <div className="font-mono text-sm font-bold tracking-[0.12em] text-white/70">{code}</div>
         {size ? (
           <>
-            <div className="mt-3 text-[13.5px] font-extrabold uppercase tracking-[0.2em] text-white/85">{tipo || "Producto"}</div>
-            <div className="mt-0.5 text-[40px] font-extrabold leading-[0.95] tracking-tight text-white">{size}</div>
+            <div className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-white/85">{tipo || "Producto"}</div>
+            <div className="mt-0.5 font-display text-[2.5rem] font-bold leading-[0.95] tracking-tight text-white">{size}</div>
           </>
         ) : (
-          <div className="mt-3 text-2xl font-extrabold leading-tight text-white">
-            {p.nombre || <span className="text-base font-normal italic text-white/40">Sin nombre</span>}
+          <div className="mt-3 font-display text-2xl font-bold leading-tight text-white">
+            {p.nombre || <span className="text-base font-normal italic text-white/60">Sin nombre</span>}
           </div>
         )}
       </div>
 
-      {/* Specs: grilla técnica de producción */}
-      {specs.length > 0 ? (
-        <dl className="flex h-full flex-wrap">
-          {specs.map(({ k, v, sub }, i) => (
-            <div key={k} className={`flex min-w-[112px] flex-1 flex-col justify-center px-5 py-3.5 ${i > 0 ? "border-l border-border" : ""}`}>
-              <dt className="font-mono text-[11.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{k}</dt>
-              <dd className={`mt-1.5 text-[21px] font-extrabold tabular-nums ${v === "—" ? "text-muted-foreground/40" : "text-foreground"}`}>{v}</dd>
-              {sub && (
-                <div className="mt-1.5 flex flex-col gap-0.5">
-                  {sub.map((s) => (
-                    <div key={s.label} className="flex items-baseline gap-2">
-                      <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{s.label}</span>
-                      <span className={`font-mono text-[14px] font-bold tracking-wide ${s.value ? "text-gold" : "text-muted-foreground/40"}`}>{s.value || "—"}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <div className="flex items-center px-6 py-6 text-[15px] italic text-muted-foreground/40">Sin especificaciones cargadas</div>
-      )}
+      <div className="flex min-w-0 flex-col gap-3 py-1 pr-1">
+        {/* Specs: baldosas técnicas de producción */}
+        {specs.length > 0 ? (
+          <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+            {specs.map(({ k, v, sub }) => (
+              <div key={k} className="min-w-0 rounded-[1.125rem] bg-subtle px-4 py-3">
+                <dt className="text-sm font-semibold text-foreground-2">{k}</dt>
+                <dd className={`mt-1 break-words text-[1.3125rem] font-bold tabular-nums ${v === "—" ? "text-muted-foreground" : "text-foreground"}`}>{v}</dd>
+                {sub && (
+                  <div className="mt-1.5 flex flex-col gap-0.5">
+                    {sub.map((s) => (
+                      <div key={s.label} className="flex items-baseline gap-2">
+                        <span className="text-sm font-semibold text-foreground-2">{s.label}</span>
+                        <span className={`font-mono text-[0.9375rem] font-bold ${s.value ? "text-lila" : "text-muted-foreground"}`}>{s.value || "—"}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <div className="flex items-center px-2 py-4 text-[0.9375rem] italic text-muted-foreground">Sin especificaciones cargadas</div>
+        )}
+
+        {conAcciones && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {onEdit && (
+              <Button type="button" variant="outline" size="sm" onClick={onEdit} disabled={disabled}>
+                <Pencil />Editar
+              </Button>
+            )}
+            {onDelete && (
+              <Button type="button" variant="destructive" size="sm" onClick={onDelete} disabled={deleting || disabled}
+                aria-label="Eliminar presentación">
+                {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}Eliminar
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

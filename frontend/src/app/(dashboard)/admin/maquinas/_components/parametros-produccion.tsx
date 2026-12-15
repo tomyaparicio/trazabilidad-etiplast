@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Loader2, SlidersHorizontal } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Parametro } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
@@ -31,20 +31,17 @@ export function ParametrosProduccion() {
   }, [])
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <div className="mb-4 flex items-center gap-2.5">
-        <SlidersHorizontal className="h-5 w-5 text-gold" strokeWidth={2.4} />
-        <h2 className="text-[17px] font-extrabold text-foreground">Parámetros de la orden de trabajo</h2>
-      </div>
+    <section className="rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card">
+      <h2 className="mb-4 font-display text-[1.375rem] font-bold text-foreground">Parámetros de producción</h2>
 
-      {error && <p className="text-[15px] font-semibold text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-[0.9375rem] font-semibold text-bad">{error}</p>}
       {!error && parametros === null && (
-        <p className="flex items-center gap-2 text-[15px] text-foreground/85">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+        <p className="flex items-center gap-2 text-[0.9375rem] text-foreground-2">
+          <Loader2 className="size-4 animate-spin" /> Cargando…
         </p>
       )}
 
-      <div className="flex flex-col gap-5">
+      <div className="grid gap-3.5 md:grid-cols-2">
         {parametros?.map((p) => (
           <FilaParametro
             key={p.clave}
@@ -94,16 +91,16 @@ function FilaParametro({ parametro, onGuardado }: {
 
   const id = `parametro-${parametro.clave}`
   return (
-    <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+    <div className="flex flex-col gap-3 rounded-[1.25rem] bg-subtle p-4">
       <div>
-        <label htmlFor={id} className="block text-[15px] font-bold text-foreground">
+        <label htmlFor={id} className="block text-base font-bold text-foreground">
           {parametro.nombre}
         </label>
-        <p className="mt-0.5 text-[14px] text-foreground/80">{parametro.ayuda}</p>
+        <p className="mt-0.5 text-sm text-foreground-2">{parametro.ayuda}</p>
       </div>
 
       <form
-        className="flex items-start gap-2"
+        className="flex flex-wrap items-start justify-between gap-3"
         onSubmit={(e) => { e.preventDefault(); guardar() }}
       >
         <div>
@@ -119,20 +116,16 @@ function FilaParametro({ parametro, onGuardado }: {
               onChange={(e) => { setTexto(e.target.value); setErrorServidor("") }}
               aria-invalid={problema ? true : undefined}
               aria-describedby={`${id}-aviso`}
-              className="h-11 w-28 text-right text-[17px] font-bold md:text-[17px]"
+              className="w-28 bg-card text-right text-[1.0625rem] font-bold"
             />
-            <span className="text-[16px] font-bold text-foreground">{parametro.unidad}</span>
+            <span className="text-base font-bold text-foreground">{parametro.unidad}</span>
           </div>
-          <p id={`${id}-aviso`} className="mt-1 min-h-[18px] text-[13px] font-semibold text-destructive">
+          <p id={`${id}-aviso`} className="mt-1 min-h-[1.25rem] text-sm font-semibold text-bad">
             {problema || errorServidor}
           </p>
         </div>
-        <Button
-          type="submit"
-          disabled={!cambio || guardando}
-          className="h-11 rounded-xl bg-brand px-4 text-[14px] font-bold text-white hover:bg-brand-strong"
-        >
-          {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar"}
+        <Button type="submit" variant="outline" className="shadow-none" disabled={!cambio || guardando}>
+          {guardando ? <Loader2 className="animate-spin" /> : <><Check />Guardar</>}
         </Button>
       </form>
     </div>

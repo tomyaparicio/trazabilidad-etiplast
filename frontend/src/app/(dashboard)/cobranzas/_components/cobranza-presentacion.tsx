@@ -58,27 +58,26 @@ const ICONO_MEDIO = {
 export function MedioEtiqueta({ medio }: { medio: MedioCobranza }) {
   const Icono = ICONO_MEDIO[medio] ?? Scroll
   return (
-    <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-foreground">
-      <Icono className="size-[18px] shrink-0 text-muted-foreground" strokeWidth={1.9} />
+    <span className="inline-flex items-center gap-3 text-base font-bold text-foreground md:text-[1.0625rem]">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle text-foreground-2">
+        <Icono className="size-5" strokeWidth={1.9} />
+      </span>
       {labelMedio(medio)}
     </span>
   )
 }
 
 /**
- * Colores del recorrido del cheque, con el mismo significado que ya usa el
- * resto del ERP: verde = plata que YA entró, ámbar = todavía falta,
- * rojo = el problema. `depositado` es ámbar igual que `en_cartera` porque
- * depositar no es cobrar — el banco todavía puede rechazarlo.
+ * Variante del `<Badge>` para cada paso del cheque, con el mismo significado
+ * que ya usa el resto del ERP: verde = plata que YA entró, amarillo = todavía
+ * falta, rojo = el problema. `depositado` es de aviso igual que `en_cartera`
+ * porque depositar no es cobrar — el banco todavía puede rechazarlo.
  */
-// Ojo con el tono del ámbar en tema claro: `amber-700` sobre `amber-500/15`
-// mide 4,48:1 —por debajo del 4,5 de AA— y `amber-800` llega a 6,3:1. Medido,
-// no estimado: el fondo compuesto real es #fff0d9, no blanco.
-export const CLASE_ESTADO: Record<EstadoCheque, string> = {
-  en_cartera: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35",
-  depositado: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35",
-  acreditado: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35",
-  rechazado: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/35",
+export const VARIANTE_ESTADO: Record<EstadoCheque, "warn" | "ok" | "bad"> = {
+  en_cartera: "warn",
+  depositado: "warn",
+  acreditado: "ok",
+  rechazado: "bad",
 }
 
 /** ¿El importe de esta cobranza ya es plata en la cuenta? */
@@ -94,10 +93,10 @@ export const esPlata = (c: Cobranza) => c.medio !== "cheque" || c.cheque_estado 
  */
 export const claseImporte = (c: Cobranza) =>
   c.cheque_estado === "rechazado"
-    ? "text-red-700 line-through dark:text-red-300"
+    ? "text-bad line-through"
     : esPlata(c)
-      ? "text-emerald-700 dark:text-emerald-300"
-      : "text-amber-800 dark:text-amber-300"
+      ? "text-ok"
+      : "text-warn"
 
 /**
  * El N° de cheque y el banco, cada uno como dato suelto.

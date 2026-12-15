@@ -79,21 +79,20 @@ export function MovimientoDialog({ item, onClose, onSaved }: MovimientoDialogPro
     }
   }
 
-  const labelCls = "block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5"
-  const inputCls = "h-10 rounded-xl bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:border-gold/40 focus-visible:ring-gold/15 transition-all"
+  const labelCls = "mb-1.5 block text-[0.9375rem] font-semibold text-foreground-2"
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="sm:max-w-lg bg-card border-border rounded-2xl">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-foreground">Registrar movimiento</DialogTitle>
-          <DialogDescription className="text-muted-foreground">
+          <DialogTitle>Registrar movimiento</DialogTitle>
+          <DialogDescription>
             {item ? (
               <>
                 {item.codigo ? <span className="font-mono">{item.codigo}</span> : null}
                 {item.codigo ? " · " : ""}
                 {item.nombre} — stock actual:{" "}
-                <span className="text-foreground font-medium tabular-nums">
+                <span className="font-semibold tabular-nums text-foreground">
                   {nf.format(item.stock_actual ?? 0)} {item.unidad || ""}
                 </span>
               </>
@@ -102,9 +101,9 @@ export function MovimientoDialog({ item, onClose, onSaved }: MovimientoDialogPro
         </DialogHeader>
 
         {error && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <p className="text-sm text-red-300">{error}</p>
+          <div className="flex items-start gap-2.5 rounded-2xl bg-bad-soft px-4 py-3.5">
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-bad" />
+            <p className="text-base font-semibold text-bad">{error}</p>
           </div>
         )}
 
@@ -118,29 +117,31 @@ export function MovimientoDialog({ item, onClose, onSaved }: MovimientoDialogPro
               return (
                 <button
                   key={t.value}
+                  type="button"
                   onClick={() => setTipo(t.value)}
-                  className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                  aria-pressed={activo}
+                  className={`flex min-h-12 items-center justify-center gap-1.5 rounded-2xl px-3 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     activo
                       ? t.value === "ingreso"
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                        ? "bg-ok-soft text-ok ring-2 ring-ok"
                         : t.value === "egreso"
-                          ? "bg-red-500/10 border-red-500/30 text-red-400"
-                          : "bg-blue-500/10 border-blue-500/30 text-blue-400"
-                      : "bg-input border-border text-muted-foreground hover:text-foreground"
+                          ? "bg-bad-soft text-bad ring-2 ring-bad"
+                          : "bg-info-soft text-info ring-2 ring-info"
+                      : "bg-subtle text-foreground-2 hover:text-foreground"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="size-4" />
                   {t.label}
                 </button>
               )
             })}
           </div>
           {tipoInfo && (
-            <p className="text-xs text-muted-foreground mt-1.5">{tipoInfo.descripcion}</p>
+            <p className="mt-2 text-[0.9375rem] text-foreground-2">{tipoInfo.descripcion}</p>
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>
               {tipo === "ajuste" ? "Nuevo stock (valor absoluto)" : "Cantidad"}
@@ -153,7 +154,7 @@ export function MovimientoDialog({ item, onClose, onSaved }: MovimientoDialogPro
               value={cantidad}
               onChange={(e) => setCantidad(e.target.value)}
               placeholder="0"
-              className={inputCls}
+              
             />
           </div>
           <div>
@@ -162,51 +163,45 @@ export function MovimientoDialog({ item, onClose, onSaved }: MovimientoDialogPro
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
               aria-label="Motivo del movimiento"
-              className={inputCls}
+              
             >
               {MOTIVOS.map((m) => (
-                <option key={m} value={m} className="bg-background">
+                <option key={m} value={m}>
                   {m.charAt(0).toUpperCase() + m.slice(1)}
                 </option>
               ))}
             </Select>
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className={labelCls}>Lote (opcional)</label>
             <Input
               value={lote}
               onChange={(e) => setLote(e.target.value)}
               placeholder="L-2026-001"
-              className={`${inputCls} font-mono`}
+              className="font-mono"
             />
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className={labelCls}>Observaciones (opcional)</label>
             <textarea
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               rows={2}
               placeholder="Detalle del movimiento…"
-              className="w-full px-3 py-2 rounded-xl bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 transition-all resize-none"
+              className="w-full resize-none rounded-2xl border border-border bg-subtle px-4 py-3 text-base text-foreground outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/40"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={saving}
-            className="h-10 px-4 rounded-xl bg-muted/50 border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={saving || !cantidad.trim()}
-            className="h-10 px-4 rounded-xl bg-brand hover:bg-brand-strong text-white border border-brand gap-2"
           >
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            {saving && <Loader2 className="size-4 animate-spin" />}
             Registrar movimiento
           </Button>
         </div>

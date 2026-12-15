@@ -1,24 +1,23 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { MarcaAgua } from "@/components/marca-agua"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
-import type { Cliente, ClienteProducto, Maquina } from "@/types/database"
-import { Button } from "@/components/ui/button"
-import { PresentacionCard } from "@/components/presentacion-card"
+import type { Cliente, ClienteProducto } from "@/types/database"
 import {
   RazonSocialSelector, AVISO_RAZON_SOCIAL_PENDIENTE, type RazonSocialElegida,
 } from "@/components/razon-social-selector"
 import { Input } from "@/components/ui/input"
-import { Select, type CambioSelect } from "@/components/ui/select"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Pencil, Check, Loader2, AlertCircle, CheckCircle2, Plus, Trash2,
-  Building2, MapPin, Phone, FileText, Hash, Boxes, Truck, TriangleAlert,
-  MessageCircle, Navigation, ChevronLeft,
+  Pencil, Check, Loader2, AlertCircle, CheckCircle2, Trash2,
+  Building2, MapPin, Phone, FileText, Hash, Truck, TriangleAlert,
+  MessageCircle, Navigation, ChevronLeft, Tag, Users,
 } from "lucide-react"
+import { PresentacionesPanel } from "./presentaciones-panel"
 
-// Detalle de cliente: hero + overview interactivo + tabs.
+// Ficha de cliente: hero + presentaciones (lista + detalle) + datos.
+// En modo edición se muestran las pestañas con los campos.
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
 const TABS = [
   { key: "general",    label: "General",      icon: Hash      },
@@ -41,8 +40,8 @@ function FieldCard({
   type?: string; full?: boolean
 }) {
   return (
-    <div className={`rounded-xl border border-border bg-muted/20 px-4 py-4 flex flex-col gap-1.5 ${full ? "col-span-full" : ""}`}>
-      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/50">{label}</p>
+    <div className={`flex flex-col gap-1.5 rounded-2xl bg-subtle px-4 py-4 ${full ? "col-span-full" : ""}`}>
+      <p className="text-sm font-semibold text-foreground-2">{label}</p>
       {editing ? (
         <Input
           type={type}
@@ -50,341 +49,14 @@ function FieldCard({
           autoComplete="off"
           value={String(editData[fieldKey] ?? "")}
           onChange={(e) => onChange(fieldKey, e.target.value)}
-          className="h-9 rounded-lg bg-input border-border text-sm focus-visible:border-gold/40 focus-visible:ring-gold/10"
+          className="h-11 rounded-xl border-border bg-input text-base focus-visible:border-lila/50 focus-visible:ring-lila/20"
         />
       ) : (
-        <p className="text-[15px] font-semibold text-foreground leading-snug">
+        <p className="text-[1.0625rem] font-semibold leading-snug text-foreground">
           {value != null && String(value).trim() !== ""
             ? String(value)
-            : <span className="text-muted-foreground/30 font-normal text-sm">—</span>}
+            : <span className="font-normal text-muted-foreground">—</span>}
         </p>
-      )}
-    </div>
-  )
-}
-
-// ─── Products ─────────────────────────────────────────────────────────────────
-type ProdForm = {
-  nombre: string; envase: string; envase_codificado: string; ubicacion: string
-  volumen_cantidad: string; volumen_unidad: string
-  lamina: string; muestra: string; alto: string; cilindro: string; cierre: string
-  maquina_impresora_id: string
-}
-const EMPTY: ProdForm = { nombre:"", envase:"", envase_codificado:"", ubicacion:"", volumen_cantidad:"", volumen_unidad:"", lamina:"", muestra:"", alto:"", cilindro:"", cierre:"", maquina_impresora_id:"" }
-const toForm = (p: ClienteProducto): ProdForm => ({
-  nombre: p.nombre ?? "", envase: p.envase ?? "",
-  envase_codificado: p.envase_codificado ?? "",
-  ubicacion: p.ubicacion ?? "",
-  volumen_cantidad: p.volumen_cantidad != null ? String(p.volumen_cantidad) : "",
-  volumen_unidad: p.volumen_unidad ?? "", lamina: p.lamina ?? "", muestra: p.muestra ?? "",
-  alto: p.alto != null ? String(p.alto) : "",
-  cilindro: p.cilindro != null ? String(p.cilindro) : "",
-  cierre: p.cierre != null ? String(p.cierre) : "",
-  maquina_impresora_id: p.maquina_impresora_id != null ? String(p.maquina_impresora_id) : "",
-})
-const toBody = (f: ProdForm) => ({
-  nombre: f.nombre || null, envase: f.envase || null,
-  envase_codificado: f.envase_codificado || null,
-  ubicacion: f.ubicacion || null,
-  volumen_cantidad: f.volumen_cantidad ? Number(f.volumen_cantidad) : null,
-  volumen_unidad: f.volumen_unidad || null, lamina: f.lamina || null, muestra: f.muestra || null,
-  alto: f.alto ? Number(f.alto) : null,
-  cilindro: f.cilindro ? Number(f.cilindro) : null,
-  cierre: f.cierre ? Number(f.cierre) : null,
-  maquina_impresora_id: f.maquina_impresora_id ? Number(f.maquina_impresora_id) : null,
-})
-
-/** El código "P-01" que muestra la card, para nombrar la presentación en los diálogos. */
-function codigoDe(productos: ClienteProducto[], producto: ClienteProducto) {
-  const idx = productos.findIndex((p) => p.id === producto.id)
-  return `P-${String((idx < 0 ? 0 : idx) + 1).padStart(2, "0")}`
-}
-
-function ProductCard({ producto, idx, onEdit, onDelete, deleting, disabled }: {
-  producto: ClienteProducto; idx: number
-  onEdit: () => void; onDelete: () => void; deleting: boolean; disabled: boolean
-}) {
-  // Adaptador: la card vive en components/presentacion-card.tsx (fuente única,
-  // compartida con el detalle de razón social). Acá sólo se mapea el modelo.
-  return (
-    <PresentacionCard
-      idx={idx}
-      onEdit={onEdit}
-      onDelete={onDelete}
-      deleting={deleting}
-      disabled={disabled}
-      presentacion={{
-        nombre:            producto.nombre,
-        volumen_cantidad:  producto.volumen_cantidad,
-        volumen_unidad:    producto.volumen_unidad,
-        envase:            producto.envase,
-        envase_codificado: producto.envase_codificado,
-        ubicacion:         producto.ubicacion,
-        lamina:            producto.lamina,
-        alto:              producto.alto,
-        cilindro:          producto.cilindro,
-        cierre:            producto.cierre,
-        muestra:           producto.muestra,
-        impresora:         producto.maquina_impresora_nombre,
-      }}
-    />
-  )
-}
-
-/** Unidades aceptadas de acá en adelante. La base tiene 11 variantes para 4
- *  conceptos ("lts", "lt", " lts", "cc", "ml"…) justamente por haber sido texto
- *  libre; se cierra a dos y se normaliza el volumen a ml o lt. */
-const UNIDADES = ["ml", "lt"]
-
-/** Etiqueta + control. La misma línea estaba repetida en cada campo. */
-function Campo({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">{label}</label>
-      {children}
-    </div>
-  )
-}
-
-function ProductInlineForm({ data, onChange, onSave, onCancel, saving, isNew, envases, impresoras, sugerencias }: {
-  data: ProdForm; onChange: (d: ProdForm) => void
-  onSave: () => void; onCancel: () => void; saving: boolean; isNew?: boolean
-  envases: string[]
-  impresoras: Maquina[]
-  sugerencias: { laminas: string[]; ubicaciones: string[]; altos: number[]; cilindros: number[] }
-}) {
-  const set = (k: keyof ProdForm) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...data, [k]: e.target.value })
-  const setSel = (k: keyof ProdForm) => (e: CambioSelect) => onChange({ ...data, [k]: e.target.value })
-  const inp = "h-9 rounded-lg bg-input border-border text-sm focus-visible:border-gold/40 focus-visible:ring-gold/10"
-  const sel = `${inp} w-full px-3 py-1.5`
-
-  return (
-    <div className="col-span-full rounded-xl border border-gold/30 bg-gold/5 p-5">
-      <p className="text-xs font-bold text-gold uppercase tracking-wider mb-4">{isNew ? "✦ Nuevo producto" : "Editar producto"}</p>
-      <div className="grid grid-cols-4 gap-3 sm:grid-cols-5">
-        <div className="col-span-4 sm:col-span-5">
-          <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 mb-1.5">Producto</label>
-          <Input value={data.nombre} onChange={set("nombre")} placeholder="Agua, Lavandina, Gaseosa..." className={inp} />
-        </div>
-        <Campo label="Volumen">
-          <Input type="number" value={data.volumen_cantidad} onChange={set("volumen_cantidad")} className={inp} />
-        </Campo>
-
-        <Campo label="Unidad">
-          <Select value={data.volumen_unidad} onChange={setSel("volumen_unidad")} className={sel}>
-            <option value="">—</option>
-            {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
-            {/* Una presentación vieja puede decir "lts" o "cc": se conserva como
-                está para que editar otro campo no le cambie la unidad sola. */}
-            {data.volumen_unidad && !UNIDADES.includes(data.volumen_unidad) && (
-              <option value={data.volumen_unidad}>{data.volumen_unidad} (como estaba)</option>
-            )}
-          </Select>
-        </Campo>
-
-        <Campo label="Lámina">
-          <Input list="laminas-list" value={data.lamina} onChange={set("lamina")} autoComplete="off" className={inp} />
-          <datalist id="laminas-list">{sugerencias.laminas.map((v) => <option key={v} value={v} />)}</datalist>
-        </Campo>
-
-        <Campo label="Cód. Envase">
-          <Input value={data.envase_codificado} onChange={set("envase_codificado")} className={inp} />
-        </Campo>
-
-        <Campo label="Ubicación">
-          <Input list="ubicaciones-list" value={data.ubicacion} onChange={set("ubicacion")} autoComplete="off" className={inp} />
-          <datalist id="ubicaciones-list">{sugerencias.ubicaciones.map((v) => <option key={v} value={v} />)}</datalist>
-        </Campo>
-
-        <Campo label="Alto">
-          <Input type="number" list="altos-list" value={data.alto} onChange={set("alto")} autoComplete="off" className={inp} />
-          <datalist id="altos-list">{sugerencias.altos.map((v) => <option key={v} value={v} />)}</datalist>
-        </Campo>
-
-        <Campo label="Cilindro (ø)">
-          <Input type="number" list="cilindros-list" value={data.cilindro} onChange={set("cilindro")} autoComplete="off" className={inp} />
-          <datalist id="cilindros-list">{sugerencias.cilindros.map((v) => <option key={v} value={v} />)}</datalist>
-        </Campo>
-
-        <Campo label="Cierre (int)">
-          <Input type="number" value={data.cierre} onChange={set("cierre")} className={inp} />
-        </Campo>
-        <Campo label="Envase">
-          <Input list="envases-inline-list" value={data.envase} onChange={set("envase")} autoComplete="off" className={inp} />
-          <datalist id="envases-inline-list">
-            {envases.map((e) => <option key={e} value={e} />)}
-          </datalist>
-        </Campo>
-        <div className="col-span-4 sm:col-span-2">
-          <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 mb-1.5">Impresora</label>
-          <Select
-            value={data.maquina_impresora_id}
-            onChange={(e) => onChange({ ...data, maquina_impresora_id: e.target.value })}
-            className={sel}
-          >
-            <option value="">Sin asignar</option>
-            {data.maquina_impresora_id
-              && !impresoras.some((m) => String(m.id) === data.maquina_impresora_id) && (
-              <option value={data.maquina_impresora_id}>
-                Impresora guardada (id {data.maquina_impresora_id})
-              </option>
-            )}
-            {impresoras.map((m) => (
-              <option key={m.id} value={String(m.id)}>
-                {m.nombre}{m.activa ? "" : " (inactiva)"}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-      <div className="flex justify-end gap-2 mt-4">
-        <Button variant="outline" size="sm" onClick={onCancel}
-          className="h-9 text-xs rounded-lg border-border bg-transparent text-muted-foreground hover:bg-muted/50 px-4">Cancelar</Button>
-        <Button size="sm" onClick={onSave} disabled={saving}
-          className="h-9 text-xs rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 gap-2 px-4">
-          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Guardar
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function ProductosTab({ clienteId, productos, onProductosChange }: {
-  clienteId: number; productos: ClienteProducto[]
-  onProductosChange: (p: ClienteProducto[]) => void
-}) {
-  const [editingId, setEditingId] = useState<number | "new" | null>(null)
-  const [form, setForm] = useState<ProdForm>(EMPTY)
-  const [saving, setSaving] = useState(false)
-  const [deleting, setDeleting] = useState<number | null>(null)
-  // Presentación pendiente de confirmar el borrado (null = no hay diálogo abierto).
-  const [aEliminar, setAEliminar] = useState<ClienteProducto | null>(null)
-  const [error, setError] = useState("")
-  const [envases, setEnvases] = useState<string[]>([])
-  const [impresoras, setImpresoras] = useState<Maquina[]>([])
-  // Valores ya usados, para ofrecerlos al cargar en vez de tipear a mano.
-  const [sugerencias, setSugerencias] = useState({
-    laminas: [] as string[], ubicaciones: [] as string[],
-    altos: [] as number[], cilindros: [] as number[],
-  })
-
-  useEffect(() => {
-    api.admin.envases.list().then((r) => setEnvases(r.map((e: { nombre: string }) => e.nombre))).catch(() => {})
-    api.dashboard.filtros()
-      .then((f) => setSugerencias({
-        laminas: f.laminas ?? [], ubicaciones: f.ubicaciones ?? [],
-        altos: f.altos ?? [], cilindros: f.cilindros ?? [],
-      }))
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    api.admin.maquinas.list("impresion").then(setImpresoras).catch(() => {})
-  }, [])
-
-  const startEdit = (p: ClienteProducto) => { setForm(toForm(p)); setEditingId(p.id); setError("") }
-  const startNew  = () => { setForm(EMPTY); setEditingId("new"); setError("") }
-  const cancel    = () => { setEditingId(null); setForm(EMPTY); setError("") }
-
-  const save = async () => {
-    if (saving) return
-    setSaving(true); setError("")
-    try {
-      const body = toBody(form)
-      if (editingId === "new") {
-        const n = await api.productos.create(clienteId, body)
-        onProductosChange([...productos, n])
-        toast.success("Producto agregado")
-      } else {
-        const u = await api.productos.update(clienteId, editingId as number, body)
-        onProductosChange(productos.map((p) => p.id === editingId ? u : p))
-        toast.success("Producto actualizado")
-      }
-      cancel()
-    } catch (e) {
-      setError("Error al guardar el producto")
-      toast.error(e instanceof Error && e.message ? e.message : "No se pudo guardar el producto")
-    }
-    finally { setSaving(false) }
-  }
-
-  const remove = async (id: number) => {
-    if (deleting != null) return
-    setDeleting(id); setError("")
-    try {
-      await api.productos.delete(clienteId, id)
-      onProductosChange(productos.filter((p) => p.id !== id))
-      toast.success("Producto eliminado")
-    } catch (e) {
-      setError("Error al eliminar")
-      // Se relanza: el ConfirmDialog muestra el error y se queda abierto.
-      throw e
-    }
-    finally { setDeleting(null) }
-  }
-
-  return (
-    <div>
-      {error && (
-        <div className="flex items-center gap-2 p-3 mb-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0" />{error}
-        </div>
-      )}
-
-      {productos.length === 0 && editingId !== "new" && (
-        <div className="flex flex-col items-center justify-center py-20 gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-muted/30 border border-border flex items-center justify-center">
-            <Boxes className="w-7 h-7 text-muted-foreground/30" strokeWidth={1.5} />
-          </div>
-          <div className="text-center">
-            <p className="text-base font-semibold text-foreground">Sin productos</p>
-            <p className="text-sm text-muted-foreground mt-1">Agregá el primer producto de esta marca</p>
-          </div>
-          <Button onClick={startNew}
-            className="mt-2 h-9 text-sm rounded-xl bg-gold/10 hover:bg-gold/20 text-gold border border-gold/30 gap-2 px-5">
-            <Plus className="w-4 h-4" />Agregar primer producto
-          </Button>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        {productos.map((p, i) =>
-          editingId === p.id
-            ? <ProductInlineForm key={p.id} data={form} onChange={setForm} onSave={save} onCancel={cancel} saving={saving} envases={envases} impresoras={impresoras} sugerencias={sugerencias} />
-            : <ProductCard key={p.id} producto={p} idx={i} onEdit={() => startEdit(p)} onDelete={() => setAEliminar(p)} deleting={deleting === p.id} disabled={editingId !== null} />
-        )}
-
-        {editingId === "new"
-          ? <ProductInlineForm data={form} onChange={setForm} onSave={save} onCancel={cancel} saving={saving} isNew envases={envases} impresoras={impresoras} sugerencias={sugerencias} />
-          : productos.length > 0 && (
-            <button type="button" onClick={startNew} disabled={editingId !== null}
-              className="flex items-center justify-center gap-2 py-5 rounded-xl border-2 border-dashed border-border hover:border-gold/40 hover:bg-gold/5 text-muted-foreground hover:text-gold text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-              <Plus className="w-4 h-4" />Agregar producto
-            </button>
-          )}
-      </div>
-
-      {/* Borrar una presentación es irreversible: se confirma antes. */}
-      {aEliminar && (
-        <ConfirmDialog
-          open
-          onOpenChange={(o) => { if (!o) setAEliminar(null) }}
-          title="¿Eliminar esta presentación?"
-          description={
-            <>
-              Vas a eliminar{" "}
-              <span className="font-semibold text-foreground">
-                {codigoDe(productos, aEliminar)}
-                {aEliminar.nombre ? ` · ${aEliminar.nombre}` : ""}
-              </span>{" "}
-              de este cliente. Se pierden sus medidas (lámina, alto, cilindro, cierre) y
-              <span className="font-semibold text-foreground"> no se puede deshacer</span>.
-            </>
-          }
-          confirmLabel="Sí, eliminar"
-          cancelLabel="No, volver"
-          onConfirm={() => remove(aEliminar.id)}
-        />
       )}
     </div>
   )
@@ -530,8 +202,8 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
   // borraba de la vista y al guardar no se veía qué faltaba.
   const buscadorRazonSocial = (
     <div className={tab === "razon" ? "mb-4" : "hidden"}>
-      <div className="rounded-xl border border-border bg-muted/20 px-4 py-4">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/50 mb-1.5">Razón Social</p>
+      <div className="rounded-2xl bg-subtle px-4 py-4">
+        <p className="mb-1.5 text-sm font-semibold text-foreground-2">Razón Social</p>
         <RazonSocialSelector
           compacto
           value={String(editData.razon_social ?? "")}
@@ -568,11 +240,11 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
             <FieldCard label="CUIT" fieldKey="cuit" value={d?.cuit as string} {...fieldProps} />
 
             {!editing && hermanas.length > 0 && (
-              <div className="col-span-full rounded-xl border border-violet-500/20 bg-violet-500/5 px-4 py-4">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-violet-400/70 mb-3">Otras marcas de esta razón social</p>
+              <div className="col-span-full rounded-2xl bg-lila-soft px-4 py-4">
+                <p className="mb-3 text-sm font-semibold text-lila">Otras marcas de esta razón social</p>
                 <div className="flex flex-wrap gap-2">
                   {hermanas.map((m) => (
-                    <span key={m.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500/10 border border-violet-500/20 text-sm text-violet-300 font-medium">
+                    <span key={m.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-card text-[0.9375rem] text-foreground font-semibold">
                       {m.marca || `#${m.id_cliente}`}
                     </span>
                   ))}
@@ -625,9 +297,9 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
                     href={mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-background/90 backdrop-blur-sm border border-border text-xs font-semibold text-foreground hover:bg-background shadow-lg transition-all opacity-0 group-hover:opacity-100"
+                    className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-background/90 backdrop-blur-sm border border-border text-sm font-semibold text-foreground hover:bg-background shadow-lg transition-all opacity-0 group-hover:opacity-100"
                   >
-                    <Navigation className="w-3.5 h-3.5 text-emerald-400" />
+                    <Navigation className="w-4 h-4 text-ok" />
                     Abrir en Google Maps
                   </a>
                 )}
@@ -650,7 +322,7 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
                   href={waUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="absolute top-3 right-3 flex items-center gap-1 text-[10px] font-bold text-emerald-500 hover:text-emerald-400 transition-colors"
+                  className="absolute top-3 right-3 flex items-center gap-1 text-sm font-bold text-ok hover:brightness-110 transition-colors"
                 >
                   <MessageCircle className="w-3 h-3" />WhatsApp
                 </a>
@@ -692,9 +364,9 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
                     href={transpMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-background/90 backdrop-blur-sm border border-border text-xs font-semibold text-foreground hover:bg-background shadow-lg transition-all opacity-0 group-hover:opacity-100"
+                    className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-background/90 backdrop-blur-sm border border-border text-sm font-semibold text-foreground hover:bg-background shadow-lg transition-all opacity-0 group-hover:opacity-100"
                   >
-                    <Navigation className="w-3.5 h-3.5 text-emerald-400" />
+                    <Navigation className="w-4 h-4 text-ok" />
                     Abrir en Google Maps
                   </a>
                 )}
@@ -712,170 +384,160 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
     }
   }
 
+
+  // Botones blancos del hero (WhatsApp / Llamar / Mapa).
+  const heroBtn = "inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 text-base font-bold text-[#1D206B] transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#292D96] sm:px-[1.375rem]"
+  const heroIcon = "h-[1.125rem] w-[1.125rem] text-[#292D96]"
+  const pillBtn = "inline-flex h-12 items-center gap-2 rounded-full px-5 text-base font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila disabled:opacity-50"
+
   return (
-    <div className="min-h-full w-full overflow-y-auto bg-background pb-12">
-      {/* ── Hero (banda a lo ancho, con Volver adentro) ── */}
-      <div
-        className="relative overflow-hidden border-b border-white/10 px-5 pb-8 pt-5 text-white sm:px-8 lg:px-10"
-        style={{ background: "var(--color-brand)" }}
-      >
-          {/* Logo Etiplast como marca de agua */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logoSOLO.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-12 top-1/2 h-96 w-96 -translate-y-1/2 select-none object-contain opacity-[0.13] brightness-0 invert"
-          />
+    <div className="min-h-full w-full overflow-y-auto bg-background pb-12 pt-4">
+      <div className="mx-auto box-content flex max-w-[1840px] flex-col gap-5 px-4 sm:px-8 lg:px-12 min-[87.5rem]:px-[4.375rem]">
+        {/* ── Fila superior: volver + acciones ── */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="-ml-1 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-base font-semibold text-foreground-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila"
+          >
+            <ChevronLeft className="h-5 w-5" /> Volver a clientes
+          </button>
 
-          <div className="relative mb-3 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              className="-ml-1 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[13px] font-semibold text-white/70 transition-colors hover:text-white"
-            >
-              <ChevronLeft className="h-4 w-4" /> Volver a clientes
-            </button>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {confirmDelete ? (
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-red-100">
-                    <TriangleAlert className="h-3.5 w-3.5" />
-                    ¿Eliminar &ldquo;{cliente?.marca}&rdquo;?
-                  </div>
-                  <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}
-                    className="h-9 rounded-lg border border-white/25 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20 disabled:opacity-50">
-                    Cancelar
-                  </button>
-                  <button type="button" onClick={handleDelete} disabled={deleting}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-300/40 bg-red-500/30 px-3 text-xs font-bold text-white transition-colors hover:bg-red-500/45 disabled:opacity-50">
-                    {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                    Eliminar
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {saveMsg === "success" && (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
-                      <CheckCircle2 className="h-3.5 w-3.5" />Guardado
-                    </span>
-                  )}
-                  {saveMsg === "error" && (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-red-200">
-                      <AlertCircle className="h-3.5 w-3.5" />Error
-                    </span>
-                  )}
-                  {!editing && (
-                    <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Eliminar"
-                      className="grid h-9 w-9 place-items-center rounded-lg border border-red-300/30 bg-red-500/15 text-red-100 transition-colors hover:bg-red-500/30">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                  {!editing ? (
-                    <button type="button" onClick={startEditing}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3.5 text-[13px] font-bold text-white transition-colors hover:bg-white/20">
-                      <Pencil className="h-3.5 w-3.5" />Editar
-                    </button>
-                  ) : (
-                    <>
-                      <button type="button" onClick={cancelEditing}
-                        className="h-9 rounded-lg border border-white/25 bg-white/10 px-3.5 text-[13px] font-bold text-white transition-colors hover:bg-white/20">
-                        Cancelar
-                      </button>
-                      <button type="button" onClick={handleSave} disabled={saving}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gold px-3.5 text-[13px] font-bold text-gold-foreground transition hover:brightness-95 disabled:opacity-50">
-                        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}Guardar
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          <p className="relative text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">Ficha de cliente</p>
-
-          <div className="relative mt-3 flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-2xl bg-gold text-[32px] font-black text-gold-foreground shadow-lg ring-1 ring-white/25">
-                {String(d?.marca || "?")[0]?.toUpperCase()}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {confirmDelete ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-card p-2 pl-4 shadow-card">
+                <span className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-bad">
+                  <TriangleAlert className="h-4 w-4" />
+                  ¿Eliminar &ldquo;{cliente?.marca}&rdquo;?
+                </span>
+                <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}
+                  className={`${pillBtn} h-11 border border-border bg-transparent text-foreground hover:bg-subtle`}>
+                  Cancelar
+                </button>
+                <button type="button" onClick={handleDelete} disabled={deleting}
+                  className={`${pillBtn} h-11 bg-bad text-white hover:brightness-110`}>
+                  {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Eliminar
+                </button>
               </div>
-              <div className="min-w-0">
-                <h1 className="font-display truncate text-[40px] font-bold leading-[1.05] text-white">
-                  {String(d?.marca || "—")}
-                </h1>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="text-[13px] font-semibold text-white/75">Cliente #{cliente?.id_cliente}</p>
-                  {cliente?.rubro && (
-                    <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                      {cliente.rubro}
-                    </span>
-                  )}
-                </div>
+            ) : (
+              <>
+                {saveMsg === "success" && (
+                  <span className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-ok">
+                    <CheckCircle2 className="h-4 w-4" />Guardado
+                  </span>
+                )}
+                {saveMsg === "error" && (
+                  <span className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-bad">
+                    <AlertCircle className="h-4 w-4" />Error
+                  </span>
+                )}
+                {!editing ? (
+                  <>
+                    <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Eliminar cliente"
+                      className="grid h-12 w-12 place-items-center rounded-full bg-card text-bad shadow-card transition-colors hover:bg-bad-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila">
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                    <button type="button" onClick={startEditing}
+                      className={`${pillBtn} bg-primary text-primary-foreground hover:brightness-110`}>
+                      <Pencil className="h-4 w-4" />Editar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" onClick={cancelEditing}
+                      className={`${pillBtn} border border-border bg-card text-foreground shadow-card hover:bg-subtle`}>
+                      Cancelar
+                    </button>
+                    <button type="button" onClick={handleSave} disabled={saving}
+                      className={`${pillBtn} bg-primary text-primary-foreground hover:brightness-110`}>
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Guardar
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* ── Hero (mismo azul en claro y oscuro) ── */}
+        <div className="relative isolate flex flex-col gap-4 overflow-hidden rounded-3xl bg-hero p-6 text-white sm:gap-[1.125rem] sm:px-[2.125rem] sm:py-[1.875rem]">
+          <MarcaAgua />
+          <p className="text-[0.9375rem] font-semibold text-white/[0.82]">Ficha de cliente</p>
+
+          <div className="flex items-center gap-4 sm:gap-[1.375rem]">
+            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white font-display text-[1.875rem] font-bold text-[#1D206B] sm:h-[5.75rem] sm:w-[5.75rem] sm:text-[2.625rem]">
+              {String(d?.marca || "?")[0]?.toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <h1 className="break-words font-display text-[2.125rem] font-bold leading-[1.05] text-white sm:text-[3.25rem]">
+                {String(d?.marca || "—")}
+              </h1>
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                <p className="font-mono text-lg text-white/90">Cliente #{cliente?.id_cliente}</p>
+                {cliente?.rubro && (
+                  <span className="inline-flex h-8 items-center gap-[0.4375rem] rounded-full bg-white/[0.16] px-3.5 text-[0.9375rem] font-semibold">
+                    <Tag className="h-4 w-4" aria-hidden="true" />{cliente.rubro}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
           {!editing && (
-            <div className="relative mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
-                {cliente?.razon_social && (
-                  <span className="inline-flex min-w-0 items-center gap-2 text-[15px] font-semibold text-white/90">
-                    <Building2 className="h-4 w-4 shrink-0 text-white/60" />
-                    <span className="truncate">{cliente.razon_social}</span>
-                  </span>
-                )}
-                {cliente?.transporte && (
-                  <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-white/90">
-                    <Truck className="h-4 w-4 shrink-0 text-white/60" />
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-white/55">Transp.</span>
-                    {cliente.transporte}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
+            <>
+              {(cliente?.razon_social || cliente?.transporte) && (
+                <div className="flex flex-wrap gap-x-7 gap-y-2 text-lg font-medium">
+                  {cliente?.razon_social && (
+                    <span className="inline-flex min-w-0 items-center gap-2.5">
+                      <Building2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span className="break-words">{cliente.razon_social}</span>
+                    </span>
+                  )}
+                  {cliente?.transporte && (
+                    <span className="inline-flex min-w-0 items-center gap-2.5">
+                      <Truck className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span className="break-words">Transp. {cliente.transporte}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2.5">
                 {heroWaUrl ? (
-                  <a href={heroWaUrl} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-4 py-2 text-[13.5px] font-bold text-gold-foreground transition hover:brightness-95">
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
+                  <a href={heroWaUrl} target="_blank" rel="noopener noreferrer" className={heroBtn}>
+                    <MessageCircle className={heroIcon} /> WhatsApp
                   </a>
                 ) : (
-                  <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-4 py-2 text-[13.5px] font-bold text-gold-foreground transition hover:brightness-95">
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
+                  <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar" className={heroBtn}>
+                    <MessageCircle className={heroIcon} /> WhatsApp
                   </button>
                 )}
                 {heroTelUrl ? (
-                  <a href={heroTelUrl}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-[13.5px] font-bold text-white transition hover:bg-white/20">
-                    <Phone className="h-4 w-4" /> Llamar
+                  <a href={heroTelUrl} className={heroBtn}>
+                    <Phone className={heroIcon} /> Llamar
                   </a>
                 ) : (
-                  <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-[13.5px] font-bold text-white transition hover:bg-white/20">
-                    <Phone className="h-4 w-4" /> Llamar
+                  <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar" className={heroBtn}>
+                    <Phone className={heroIcon} /> Llamar
                   </button>
                 )}
                 {heroMapsUrl ? (
-                  <a href={heroMapsUrl} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-[13.5px] font-bold text-white transition hover:bg-white/20">
-                    <Navigation className="h-4 w-4" /> Mapa
+                  <a href={heroMapsUrl} target="_blank" rel="noopener noreferrer" className={heroBtn}>
+                    <Navigation className={heroIcon} /> Mapa
                   </a>
                 ) : (
-                  <button type="button" onClick={() => { startEditing(); setTab("ubicacion") }} title="Sin coordenadas — clic para agregar"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-[13.5px] font-bold text-white transition hover:bg-white/20">
-                    <Navigation className="h-4 w-4" /> Mapa
+                  <button type="button" onClick={() => { startEditing(); setTab("ubicacion") }} title="Sin coordenadas — clic para agregar" className={heroBtn}>
+                    <Navigation className={heroIcon} /> Mapa
                   </button>
                 )}
               </div>
-            </div>
+            </>
           )}
-      </div>
+        </div>
 
-      <div className="px-5 pt-7 sm:px-8 lg:px-10">
         {editing ? (
-          <>
+          <div className="rounded-3xl bg-card p-5 shadow-card sm:p-7">
             {/* ── Tabs de edición ── */}
             <div className="mb-6 flex items-center gap-1.5 overflow-x-auto border-b border-border pb-3">
               {TABS.map(({ key, label, icon: Icon }) => {
@@ -885,13 +547,14 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
                     key={key}
                     type="button"
                     onClick={() => setTab(key)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all shrink-0 border ${
+                    aria-current={isActive ? "true" : undefined}
+                    className={`flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[0.9375rem] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila ${
                       isActive
-                        ? "bg-gold/15 text-gold border-gold/35 shadow-sm"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50 border-transparent"
+                        ? "bg-lila-soft text-lila"
+                        : "text-foreground-2 hover:bg-subtle hover:text-foreground"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+                    <Icon className="h-4 w-4" strokeWidth={2} />
                     {label}
                   </button>
                 )
@@ -899,46 +562,40 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
             </div>
             {buscadorRazonSocial}
             {renderTab()}
-          </>
+          </div>
         ) : (
-          <div>
+          <>
             {/* ── Presentaciones (protagonista) ── */}
-            <div className="mb-6 flex flex-wrap items-baseline gap-3">
-              <span className="text-2xl leading-none text-gold">★</span>
-              <h2 className="font-display text-[28px] font-bold text-foreground">Presentaciones</h2>
-              {productos.length > 0 && (
-                <span className="rounded-full bg-gold/15 px-3 py-0.5 text-sm font-bold text-gold">{productos.length}</span>
-              )}
-              <span className="ml-auto text-[15px] font-medium text-muted-foreground">Lo que le producimos a este cliente</span>
-            </div>
             {cliente && (
-              <ProductosTab clienteId={cliente.id} productos={productos} onProductosChange={setProductos} />
+              <PresentacionesPanel clienteId={cliente.id} productos={productos} onProductosChange={setProductos} />
             )}
 
             {/* ── Datos del cliente ── */}
-            <div className="mt-10">
-              <div className="mb-4 flex items-center gap-2.5">
-                <Building2 className="h-6 w-6 text-gold" />
-                <h2 className="text-[26px] font-bold text-foreground">Datos del cliente</h2>
+            <section aria-labelledby="datos-titulo" className="rounded-3xl bg-card p-6 shadow-card">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-subtle text-foreground-2">
+                  <Users className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                </span>
+                <h2 id="datos-titulo" className="font-display text-2xl font-bold text-foreground">Datos del cliente</h2>
               </div>
-              <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border sm:grid-cols-3 lg:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 xl:grid-cols-5">
                 {datos.map((f) => (
-                  <div key={f.label} className="border-b border-r border-border p-5">
-                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{f.label}</div>
-                    <div className="mt-2 text-[19px] font-bold text-foreground">
-                      {f.value || <span className="font-medium text-muted-foreground/40">—</span>}
-                    </div>
+                  <div key={f.label} className="min-w-0">
+                    <dt className="text-sm text-muted-foreground">{f.label}</dt>
+                    <dd className="mt-1 break-words text-[1.0625rem] font-semibold text-foreground">
+                      {f.value || <span className="font-normal text-muted-foreground">—</span>}
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
               {cliente?.observaciones && (
-                <div className="mt-3 rounded-2xl border border-border p-5">
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Observaciones</div>
-                  <div className="mt-2 text-[15px] font-medium leading-relaxed text-foreground/90">{cliente.observaciones}</div>
+                <div className="mt-5 rounded-[1.25rem] bg-subtle px-5 py-[1.125rem]">
+                  <p className="text-sm font-semibold text-muted-foreground">Observaciones</p>
+                  <p className="mt-1 text-base leading-relaxed text-foreground">{cliente.observaciones}</p>
                 </div>
               )}
-            </div>
-          </div>
+            </section>
+          </>
         )}
       </div>
     </div>

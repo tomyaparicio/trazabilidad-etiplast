@@ -4,23 +4,24 @@ import { useState, useEffect, useCallback } from "react"
 import { api } from "@/lib/api"
 import type { UserAdmin } from "@/lib/api/types"
 import { User, Mail, Shield, CheckCircle, XCircle, Hash, TriangleAlert, RefreshCw } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 
-const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  admin: { label: "Administrador", color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
-  user:  { label: "Usuario",       color: "text-blue-400",  bg: "bg-blue-500/10  border-blue-500/20"  },
+const ROLE_LABELS: Record<string, { label: string; variant: "info" | "warn" | "neutral" }> = {
+  admin: { label: "Administrador", variant: "info" },
+  user:  { label: "Usuario",       variant: "neutral" },
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const s = ROLE_LABELS[role] ?? { label: role, color: "text-muted-foreground", bg: "bg-muted/50 border-border" }
+  const s = ROLE_LABELS[role] ?? { label: role, variant: "neutral" as const }
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${s.bg} ${s.color}`}>
-      <Shield className="w-3 h-3" />
+    <Badge variant={s.variant}>
+      <Shield />
       {s.label}
-    </span>
+    </Badge>
   )
 }
 
@@ -31,13 +32,13 @@ function AvatarBlock({ user }: { user: UserAdmin }) {
     .toUpperCase() || user.email[0].toUpperCase()
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand to-[#3b37a0] flex items-center justify-center text-xl font-bold text-white shadow-lg shrink-0">
+    <div className="flex items-center gap-4 p-5 sm:gap-[1.375rem] sm:p-[2rem_2.25rem]">
+      <div className="flex size-20 shrink-0 items-center justify-center rounded-full bg-hero text-3xl font-bold text-white sm:size-24 sm:text-[2.125rem]">
         {initials}
       </div>
-      <div>
-        <p className="text-lg font-semibold text-foreground">{user.nombre_completo}</p>
-        <p className="text-sm text-muted-foreground">{user.email}</p>
+      <div className="min-w-0">
+        <p className="font-display text-2xl font-bold tracking-tight break-words text-foreground sm:text-[1.875rem]">{user.nombre_completo}</p>
+        <p className="mt-1 text-base break-all text-foreground-2 sm:text-lg">{user.email}</p>
       </div>
     </div>
   )
@@ -45,12 +46,14 @@ function AvatarBlock({ user }: { user: UserAdmin }) {
 
 function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between py-3.5 border-b border-border last:border-0">
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <Icon className="w-4 h-4 shrink-0" />
+    <div className="flex min-h-[4.5rem] items-center justify-between gap-4 border-t border-border px-5 py-4 sm:gap-[1.125rem] sm:px-9 sm:py-5">
+      <div className="flex shrink-0 items-center gap-3.5 text-base font-semibold text-foreground-2 sm:gap-[1.125rem]">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-subtle text-lila">
+          <Icon className="size-5" strokeWidth={1.75} />
+        </span>
         <span>{label}</span>
       </div>
-      <div className="text-sm font-medium text-foreground">{value}</div>
+      <div className="min-w-0 text-right text-[1.0625rem] font-semibold break-words text-foreground sm:text-[1.1875rem]">{value}</div>
     </div>
   )
 }
@@ -74,83 +77,80 @@ export default function PerfilPage() {
   return (
     <PageContainer>
 
-      {/* ── Header ── */}
-      <PageHeader title="Mi perfil" subtitle="Información de tu cuenta" />
+      <div className="mx-auto w-full max-w-[47.5rem] space-y-5">
+        {/* ── Header ── */}
+        <PageHeader title="Mi perfil" subtitle="Información de tu cuenta" />
 
-      <div className="max-w-[640px] space-y-6">
-      {loading && (
-        <div className="rounded-2xl border border-border bg-card p-6 space-y-5">
-          <div className="flex items-center gap-4">
-            <Skeleton className="w-16 h-16 rounded-2xl shrink-0" />
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-3 w-52" />
+        {loading && (
+          <div className="overflow-hidden rounded-3xl bg-card shadow-card dark:border dark:border-border">
+            <div className="flex items-center gap-5 p-5 sm:p-[2rem_2.25rem]">
+              <Skeleton className="size-20 shrink-0 rounded-full sm:size-24" />
+              <div className="space-y-2.5">
+                <Skeleton className="h-6 w-44 rounded-full" />
+                <Skeleton className="h-4 w-56 rounded-full" />
+              </div>
             </div>
-          </div>
-          <div className="border-t border-border pt-4 space-y-4">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center justify-between">
-                <Skeleton className="h-3 w-32" />
-                <Skeleton className="h-3 w-24" />
+              <div key={i} className="flex min-h-[4.5rem] items-center justify-between gap-4 border-t border-border px-5 py-4 sm:px-9">
+                <div className="flex items-center gap-4">
+                  <Skeleton className="size-12 rounded-full" />
+                  <Skeleton className="h-4 w-28 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-24 rounded-full" />
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {error && !loading && (
-        <div className="rounded-2xl border border-border bg-card px-6 py-12 flex flex-col items-center gap-3 text-center">
-          <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-destructive">
-            <TriangleAlert className="w-6 h-6" strokeWidth={1.5} />
+        {error && !loading && (
+          <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 text-center shadow-card dark:border dark:border-border">
+            <div className="flex size-16 items-center justify-center rounded-full bg-bad-soft text-bad">
+              <TriangleAlert className="size-7" strokeWidth={1.75} />
+            </div>
+            <p className="text-lg font-semibold text-foreground">{error}</p>
+            <Button onClick={loadProfile} variant="outline" className="mt-1">
+              <RefreshCw className="size-4" />
+              Reintentar
+            </Button>
           </div>
-          <p className="text-sm font-medium text-foreground">{error}</p>
-          <Button onClick={loadProfile} variant="outline" className="mt-1 gap-2">
-            <RefreshCw className="w-3.5 h-3.5" />
-            Reintentar
-          </Button>
-        </div>
-      )}
+        )}
 
-      {user && !loading && (
-        <>
-          {/* ── Tarjeta principal ── */}
-          <div className="rounded-2xl border border-border bg-card/80 p-6 space-y-5">
+        {user && !loading && (
+          /* ── Tarjeta principal ── */
+          <div className="overflow-hidden rounded-3xl bg-card shadow-card dark:border dark:border-border">
             <AvatarBlock user={user} />
 
-            <div className="border-t border-border pt-4 space-y-0.5">
-              <InfoRow
-                icon={Hash}
-                label="ID de usuario"
-                value={<span className="font-mono text-muted-foreground">#{user.id}</span>}
-              />
-              <InfoRow
-                icon={Mail}
-                label="Email"
-                value={user.email}
-              />
-              <InfoRow
-                icon={User}
-                label="Nombre"
-                value={user.nombre_completo}
-              />
-              <InfoRow
-                icon={Shield}
-                label="Rol"
-                value={<RoleBadge role={user.role} />}
-              />
-              <InfoRow
-                icon={user.is_active ? CheckCircle : XCircle}
-                label="Estado de la cuenta"
-                value={
-                  user.is_active
-                    ? <span className="inline-flex items-center gap-1.5 text-emerald-400 text-xs font-semibold"><CheckCircle className="w-3.5 h-3.5" /> Activa</span>
-                    : <span className="inline-flex items-center gap-1.5 text-red-400 text-xs font-semibold"><XCircle className="w-3.5 h-3.5" /> Inactiva</span>
-                }
-              />
-            </div>
+            <InfoRow
+              icon={Hash}
+              label="ID de usuario"
+              value={<span className="font-mono">#{user.id}</span>}
+            />
+            <InfoRow
+              icon={Mail}
+              label="Email"
+              value={user.email}
+            />
+            <InfoRow
+              icon={User}
+              label="Nombre"
+              value={user.nombre_completo}
+            />
+            <InfoRow
+              icon={Shield}
+              label="Rol"
+              value={<RoleBadge role={user.role} />}
+            />
+            <InfoRow
+              icon={user.is_active ? CheckCircle : XCircle}
+              label="Estado de la cuenta"
+              value={
+                user.is_active
+                  ? <Badge variant="ok"><CheckCircle /> Activa</Badge>
+                  : <Badge variant="bad"><XCircle /> Inactiva</Badge>
+              }
+            />
           </div>
-        </>
-      )}
+        )}
       </div>
     </PageContainer>
   )

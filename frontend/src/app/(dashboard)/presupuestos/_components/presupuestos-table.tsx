@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button"
 import { usePermisos } from "@/components/permisos-provider"
 import { Badge } from "@/components/ui/badge"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
+import { Pagination } from "@/components/ui/pagination"
 import { EmptyState } from "@/components/ui/empty-state"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import {
-  AlertTriangle, ChevronLeft, ChevronRight, FileText, Filter, Plus, RefreshCw, Search, Tag, X,
+  AlertTriangle, ChevronRight, FileText, Plus, RefreshCw, Search, X,
 } from "lucide-react"
 import { PresupuestoFormDialog } from "./presupuesto-form-dialog"
 import { PresupuestoDetailDialog } from "./presupuesto-detail-dialog"
@@ -26,87 +27,85 @@ export type PresupuestoRow = Presupuesto & {
   updated_at?: string | null
 }
 
-export const ESTADO_PRESUPUESTO: Record<EstadoPresupuesto, { label: string; className: string }> = {
-  borrador:   { label: "Borrador",   className: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30" },
-  enviado:    { label: "Enviado",    className: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
-  aprobado:   { label: "Aprobado",   className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
-  rechazado:  { label: "Rechazado",  className: "bg-red-500/15 text-red-400 border-red-500/30" },
-  vencido:    { label: "Vencido",    className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
-  convertido: { label: "Convertido", className: "bg-violet-500/15 text-violet-400 border-violet-500/30" },
+type VarianteEstado = "ok" | "warn" | "bad" | "info" | "neutral" | "lleno"
+
+export const ESTADO_PRESUPUESTO: Record<EstadoPresupuesto, { label: string; variant: VarianteEstado }> = {
+  borrador:   { label: "Borrador",   variant: "neutral" },
+  enviado:    { label: "Enviado",    variant: "info" },
+  aprobado:   { label: "Aprobado",   variant: "ok" },
+  rechazado:  { label: "Rechazado",  variant: "bad" },
+  vencido:    { label: "Vencido",    variant: "warn" },
+  convertido: { label: "Convertido", variant: "lleno" },
 }
 
 export function estadoPresupuestoBadge(estado: EstadoPresupuesto) {
-  const s = ESTADO_PRESUPUESTO[estado] ?? { label: estado, className: "" }
-  return (
-    <Badge variant="outline" className={`text-[11px] px-2.5 py-0.5 font-semibold tracking-wide ${s.className}`}>
-      {s.label}
-    </Badge>
-  )
+  const s = ESTADO_PRESUPUESTO[estado] ?? { label: estado, variant: "neutral" as const }
+  return <Badge variant={s.variant}>{s.label}</Badge>
 }
 
-const fmtMoneda = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 })
+const fmtARS = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 })
+const fmtUSD = new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD", minimumFractionDigits: 2 })
+
+/** Importe en la moneda del presupuesto (ARS por defecto): «$ 1.200,00» / «US$ 1.275,00». */
+export const fmtImporte = (v: number, moneda?: string | null) => (moneda === "USD" ? fmtUSD : fmtARS).format(v)
 
 const fmtFecha = (d?: string | null) =>
   d ? new Date(d + "T00:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—"
+
+const skel = (w: string) => <div className={`h-3 ${w} animate-pulse rounded-full bg-subtle`} />
 
 const COLUMNS: ColumnDef<PresupuestoRow>[] = [
   {
     key: "numero",
     header: "Número",
-    skeleton: <div className="h-3 w-20 rounded-full bg-muted animate-pulse" />,
-    cell: (p) => (
-      <span className="text-sm font-mono font-semibold text-foreground group-hover:text-gold transition-colors tabular-nums">
-        {p.numero}
-      </span>
-    ),
+    skeleton: skel("w-20"),
+    cell: (p) => <span className="ot-code">{p.numero}</span>,
   },
   {
     key: "cliente",
     header: "Cliente / Prospecto",
-    cellClassName: "max-w-[220px]",
-    skeleton: <div className="h-3 w-32 rounded-full bg-muted animate-pulse" />,
+    cellClassName: "max-w-[320px]",
+    skeleton: skel("w-32"),
     cell: (p) => (
-      <div className="min-w-0">
-        <span className="text-sm font-medium text-foreground truncate block">
+      <div className="flex min-w-0 items-center justify-end gap-2.5 md:justify-start">
+        <span className="truncate text-base font-semibold text-foreground">
           {p.cliente_nombre ?? p.prospecto_nombre ?? "—"}
         </span>
-        {!p.cliente_id && p.prospecto_nombre && (
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Prospecto</span>
-        )}
+        {!p.cliente_id && p.prospecto_nombre && <Badge variant="neutral" className="shrink-0">Prospecto</Badge>}
       </div>
     ),
   },
   {
     key: "fecha",
     header: "Fecha",
-    skeleton: <div className="h-3 w-20 rounded-full bg-muted animate-pulse" />,
-    cell: (p) => <span className="text-sm text-muted-foreground tabular-nums">{fmtFecha(p.fecha)}</span>,
+    skeleton: skel("w-20"),
+    cell: (p) => <span className="text-[0.9375rem] tabular-nums text-foreground-2">{fmtFecha(p.fecha)}</span>,
   },
   {
     key: "estado",
     header: "Estado",
-    skeleton: <div className="h-6 w-20 rounded-lg bg-muted animate-pulse" />,
+    skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-subtle" />,
     cell: (p) => estadoPresupuestoBadge(p.estado),
   },
   {
     key: "total",
     header: "Total",
-    skeleton: <div className="h-3 w-24 rounded-full bg-muted animate-pulse" />,
+    headerClassName: "md:text-right",
+    cellClassName: "md:text-right",
+    skeleton: skel("w-24"),
     cell: (p) => (
-      <span className="text-sm font-semibold text-foreground tabular-nums">
-        {p.total != null ? fmtMoneda.format(p.total) : "—"}
-        {p.moneda && p.moneda !== "ARS" && (
-          <span className="text-[10px] text-muted-foreground ml-1">{p.moneda}</span>
-        )}
+      <span className="inline-flex items-center justify-end gap-2 text-[1.0625rem] font-bold tabular-nums text-foreground">
+        {p.moneda && p.moneda !== "ARS" && <Badge variant="neutral" className="h-6 px-2 text-sm">{p.moneda}</Badge>}
+        {p.total != null ? fmtImporte(p.total, p.moneda) : "—"}
       </span>
     ),
   },
   {
     key: "arrow",
     header: "",
-    skeleton: <div className="w-4 h-4 rounded bg-muted animate-pulse" />,
+    skeleton: <div className="size-4 animate-pulse rounded bg-subtle" />,
     cell: () => (
-      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-gold group-hover:translate-x-0.5 transition-all duration-150" />
+      <ChevronRight className="size-5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
     ),
   },
 ]
@@ -133,7 +132,6 @@ export function PresupuestosTable() {
   }, [search])
 
   const perPage = 20
-  const totalPages = Math.ceil(total / perPage)
   const nf = new Intl.NumberFormat("es-AR")
 
   const fetchPresupuestos = useCallback(async () => {
@@ -180,90 +178,60 @@ export function PresupuestosTable() {
 
       {/* ── Header ── */}
       <PageHeader
-        icon={FileText}
-        iconClassName="text-white"
         title="Presupuestos"
         subtitle={`${nf.format(total)} registros encontrados`}
         actions={
           can("presupuestos:crear") ? (
-            <Button
-              onClick={() => { setEditTarget(null); setFormOpen(true) }}
-              className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95"
-            >
-              <Plus className="w-4 h-4" />
+            <Button onClick={() => { setEditTarget(null); setFormOpen(true) }}>
+              <Plus />
               Nuevo presupuesto
             </Button>
           ) : undefined
         }
       />
 
-      {/* ── Filters ── */}
-      <div className="rounded-2xl border border-border bg-card/60 p-5 backdrop-blur-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="rounded-lg p-1.5 bg-gold/10 border border-gold/20">
-            <Filter className="w-3.5 h-3.5 text-gold" strokeWidth={1.5} />
-          </div>
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Filtros
-          </span>
-          {(search || estado) && (
-            <button
-              onClick={() => { setSearch(""); setEstado(""); setPage(1) }}
-              className="ml-auto flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground hover:text-gold transition-colors"
-            >
-              <X className="w-3 h-3" />
-              Limpiar todo
-            </button>
-          )}
+      {/* ── Filtros ── */}
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+        <div className="relative md:flex-1">
+          <Search aria-hidden className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            autoComplete="off"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            placeholder="Número, marca de cliente o prospecto…"
+            className="h-[3.125rem] rounded-full border-0 bg-card pl-[3.25rem] pr-5 text-base shadow-card focus-visible:bg-card dark:border dark:border-border"
+          />
         </div>
-        <div className="flex flex-wrap gap-4">
-          <div className="flex-1 min-w-[240px]">
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">
-              Búsqueda
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                type="search"
-                autoComplete="off"
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-                placeholder="Número, marca de cliente o prospecto…"
-                className="pl-10 h-11 rounded-xl bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:border-gold/40 focus-visible:ring-gold/15 transition-all"
-              />
-            </div>
-          </div>
-          <div className="min-w-[180px]">
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">
-              Estado
-            </label>
-            <div className="relative">
-              <Tag className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none z-10" />
-              <Select
-                value={estado}
-                onChange={(e) => { setEstado(e.target.value); setPage(1) }}
-                aria-label="Filtrar por estado"
-                className="h-11 pl-10 rounded-xl focus-visible:border-gold/40 focus-visible:ring-gold/15"
-              >
-                <option value="">Todos los estados</option>
-                {(Object.keys(ESTADO_PRESUPUESTO) as EstadoPresupuesto[]).map((e) => (
-                  <option key={e} value={e}>{ESTADO_PRESUPUESTO[e].label}</option>
-                ))}
-              </Select>
-            </div>
-          </div>
+        <div className="md:w-auto md:shrink-0">
+          <Select
+            value={estado}
+            onChange={(e) => { setEstado(e.target.value); setPage(1) }}
+            aria-label="Filtrar por estado"
+            className="h-[3.125rem] w-auto min-w-fit rounded-full border-0 bg-card px-5 text-[0.9375rem] font-semibold shadow-card focus-visible:bg-card dark:border dark:border-border"
+          >
+            <option value="">Todos los estados</option>
+            {(Object.keys(ESTADO_PRESUPUESTO) as EstadoPresupuesto[]).map((e) => (
+              <option key={e} value={e}>{ESTADO_PRESUPUESTO[e].label}</option>
+            ))}
+          </Select>
         </div>
+        {(search || estado) && (
+          <Button variant="outline" onClick={() => { setSearch(""); setEstado(""); setPage(1) }} className="shrink-0">
+            <X /> Limpiar todo
+          </Button>
+        )}
       </div>
 
-      {/* ── Table ── */}
+      {/* ── Tabla ── */}
       {error ? (
         <EmptyState
-          icon={<AlertTriangle className="w-8 h-8 text-destructive" strokeWidth={1.5} />}
+          icon={<AlertTriangle className="size-7 text-destructive" strokeWidth={1.75} />}
           title="No se pudieron cargar los presupuestos"
           description={error}
           action={
-            <Button onClick={fetchPresupuestos} className="bg-brand hover:bg-brand-strong text-white gap-2">
-              <RefreshCw className="w-4 h-4" />
+            <Button onClick={fetchPresupuestos}>
+              <RefreshCw />
               Reintentar
             </Button>
           }
@@ -275,48 +243,11 @@ export function PresupuestosTable() {
           loading={loading}
           keyExtractor={(p) => p.id}
           onRowClick={setSelected}
-          emptyIcon={<FileText className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
+          emptyIcon={<FileText className="size-7" strokeWidth={1.75} />}
           emptyTitle="Sin presupuestos"
           emptyDescription="No se encontraron presupuestos con los filtros aplicados"
         >
-          {totalPages > 1 && (
-            <nav className="flex items-center justify-between px-5 py-4 border-t border-border" aria-label="Paginación">
-              <p className="text-xs text-muted-foreground">
-                Mostrando{" "}
-                <span className="text-foreground font-medium tabular-nums">
-                  {nf.format((page - 1) * perPage + 1)}–{nf.format(Math.min(page * perPage, total))}
-                </span>{" "}
-                de{" "}
-                <span className="text-foreground font-medium tabular-nums">{nf.format(total)}</span>
-              </p>
-              <div className="flex gap-1.5">
-                <Button variant="outline" size="icon"
-                  className="h-8 w-8 bg-muted/50 border-border text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg"
-                  onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} aria-label="Página anterior"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </Button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  const p = page <= 3 ? i + 1 : page + i - 2
-                  if (p < 1 || p > totalPages) return null
-                  return (
-                    <Button key={p} variant="outline" size="icon"
-                      className={`h-8 w-8 text-xs tabular-nums transition-all rounded-lg ${p === page ? "bg-gold/10 border-gold/30 text-gold hover:bg-gold/15 font-semibold" : "bg-muted/50 border-border text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-                      onClick={() => setPage(p)} aria-current={p === page ? "page" : undefined}
-                    >
-                      {p}
-                    </Button>
-                  )
-                })}
-                <Button variant="outline" size="icon"
-                  className="h-8 w-8 bg-muted/50 border-border text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg"
-                  onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} aria-label="Página siguiente"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} perPage={perPage} total={total} onPageChange={setPage} />
         </DataTable>
       )}
 

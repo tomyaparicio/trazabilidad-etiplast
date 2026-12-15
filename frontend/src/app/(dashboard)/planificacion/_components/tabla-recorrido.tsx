@@ -9,41 +9,22 @@
  * máquina. El papel sólo tiene casilleros binarios, así que se sabe EN QUÉ
  * etapa está un trabajo pero no DESDE CUÁNDO.
  *
- * ── Las dos señales de color, y por qué no compiten ──────────────────────────
+ * ── La forma es la de la maqueta ─────────────────────────────────────────────
  *
- * Toda esta pantalla usa exactamente dos acentos, con un significado fijo cada
- * uno, el mismo que ya usa el dashboard:
+ * Una grilla de siete columnas (la orden con su producto y su cliente, los cinco
+ * pasos y el estado). Dos señales con significado fijo, las mismas que usa el
+ * dashboard:
  *
- *   dorado (relleno)  → el trabajo está ACÁ, ahora, sobre una máquina
- *   ámbar  (contorno) → el trabajo pasó por acá y nadie lo escaneó en la
- *                       etapa siguiente: hay que ir a destrabarlo
+ *   bloque azul con punto amarillo → el trabajo está ACÁ, ahora
+ *   bloque ámbar con triángulo     → pasó y nadie lo escaneó en la etapa
+ *                                    siguiente: hay que ir a destrabarlo
  *
- * Están dibujados distinto a propósito y no sólo pintados distinto: el dorado
- * es un bloque relleno, el ámbar es un contorno más una barra gruesa en el
- * borde izquierdo de la fila entera. El tablero se mira de lejos y de costado,
- * y quien lo mira puede ser daltónico: la FORMA tiene que distinguirlos sola.
+ * La trabada se distingue también por la FORMA (triángulo, chip «Trabada» y una
+ * barra en el borde de la fila): el tablero se mira de lejos y quien lo mira
+ * puede ser daltónico.
  *
- * La maqueta aprobada usaba dorado para las dos cosas. No se copió: la señal
- * accionable (ir a destrabar) no puede verse igual que la señal informativa
- * (dónde está el trabajo), porque entonces ninguna de las dos avisa nada.
- *
- * ── Por qué no `DataTable` ───────────────────────────────────────────────────
- *
- * `components/ui/data-table.tsx` es la tabla del repo y la convención dice
- * usarla. Se evaluó y no da, por dos cosas que esta pantalla necesita:
- *
- *  - `ColumnDef.header` es `string`. La cabecera de acá es el número del paso
- *    arriba y el nombre debajo, en dos renglones — hace falta `ReactNode`.
- *  - No hay forma de marcar UNA fila. El `className` del `<tr>` está fijo
- *    adentro del componente, y marcar la fila entera de una orden trabada es el
- *    requisito principal de la pantalla.
- *
- * Además su estado vacío son 160 px de ilustración centrada, que es justo el
- * defecto que este rediseño vino a sacar. Las celdas de varias líneas sí las
- * soporta (`cell` devuelve `ReactNode`): no es eso lo que falta.
- *
- * El depósito, que no necesita ninguna de las dos cosas, podría usarla; va con
- * la misma cáscara que esta tabla para que las dos se lean igual.
+ * No usa `DataTable`: su `header` es `string` (acá lleva número y nombre) y no
+ * deja marcar una fila.
  *
  * ── El celular ───────────────────────────────────────────────────────────────
  *
@@ -58,7 +39,8 @@
  */
 import { PASOS_ORDENADOS, TITULO_PASO, type ClavePaso } from "@/lib/api/types"
 import type { CeldaPaso, FilaRecorrido, TonoEstado } from "@/lib/recorrido-ordenes"
-import { AlertTriangle, FileText } from "lucide-react"
+import { Check, FileText, TriangleAlert } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 
 const nf = new Intl.NumberFormat("es-AR")
@@ -79,152 +61,106 @@ const ABREV: Record<ClavePaso, string> = {
  * el estado por defecto de la cola de entrada, y pintarlo lo pondría a competir
  * con las dos señales que sí importan.
  */
-const TONO: Record<TonoEstado, string> = {
-  planta: "bg-brand/10 text-brand dark:bg-primary-200/15 dark:text-primary-200",
-  trabada: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  espera: "border border-border text-muted-foreground",
-  fin: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+const TONO: Record<TonoEstado, "info" | "warn" | "neutral" | "ok"> = {
+  planta: "info",
+  trabada: "warn",
+  espera: "neutral",
+  fin: "ok",
 }
+
+/** Las columnas de la planilla: la orden más ancha, los cinco pasos iguales y el estado fijo. */
+const COLUMNAS = "grid grid-cols-[minmax(0,1.3fr)_repeat(5,minmax(0,1fr))_8.75rem] items-center gap-2.5"
 
 export function TablaRecorrido({ filas, nota }: { filas: FilaRecorrido[]; nota?: string | null }) {
   if (filas.length === 0) return <SinOrdenes />
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-2xl border border-border bg-card lg:block">
+      <div className="hidden rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card lg:block">
         {/* `overflow-x-auto` como red de seguridad: en la tablet de planta
-            (1024 px) las ocho columnas entran justas, y si el nombre de un
-            producto las empuja, la tabla se desliza en vez de apretar el texto
-            hasta que no se lea. */}
-        {/* Ocho columnas con datos de verdad piden ~950 px. En un escritorio de
-            1280 entran justas; en la tablet de planta (1024, con el menú
-            abierto quedan ~690) no, y achicar la letra está prohibido. Ahí la
-            tabla se desliza —y la columna de la orden queda clavada a la
-            izquierda, así que nunca se pierde de vista de qué fila se está
-            leyendo el recorrido—. */}
+            (1024 px, con el menú abierto quedan ~690) las siete columnas no
+            entran, y achicar la letra está prohibido. Ahí la planilla se
+            desliza —y la columna de la orden queda clavada a la izquierda, así
+            que nunca se pierde de vista de qué fila se está leyendo el
+            recorrido—. */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] border-collapse">
-            <caption className="sr-only">
-              Una fila por orden y una columna por paso del recorrido. En cada celda, la
-              fecha en que pasó por esa etapa y quién la hizo.
-            </caption>
-            <thead>
-              {/* Anchos declarados: con ocho columnas en ~960 px el reparto
-                  automático le da al nombre del paso el espacio que necesita el
-                  PRODUCTO, y «Sin producto cargado» terminaba en tres renglones
-                  mientras «ORDEN DE TRABAJO» iba en uno. Fijados a mano, lo que
-                  envuelve es la cabecera —que se lee una vez— y no el dato. */}
-              <tr className="border-b border-border bg-muted/40">
+          <div role="table" aria-label="Recorrido de cada orden por los cinco pasos" className="min-w-[62.5rem]">
+            <div role="rowgroup">
+              <div
+                role="row"
+                className={`${COLUMNAS} h-10 border-b border-border px-1 text-sm font-semibold text-muted-foreground`}
+              >
                 {/* Clavada: fondo OPACO (`bg-card`) para tapar lo que pasa por
-                    debajo al deslizar, más el mismo velo `bg-muted/40` que la
-                    fila pintado encima. Poner `bg-muted` sólido y listo dejaba
-                    esta celda de un gris más oscuro que el resto de la
-                    cabecera, porque `/40` sobre la card no da `bg-muted`. */}
-                <th scope="col" className="sticky left-0 z-20 w-[132px] bg-card px-3 py-3 text-left text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-muted/40" />
-                  <span className="relative">Orden</span>
-                </th>
-                <th scope="col" className="w-[160px] px-3 py-3 text-left text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                  Producto
-                </th>
+                    debajo al deslizar. */}
+                <span role="columnheader" className="sticky left-0 z-20 flex h-full items-center bg-card pl-1">
+                  Orden
+                </span>
                 {PASOS_ORDENADOS.map((clave, i) => (
-                  <th
-                    key={clave}
-                    scope="col"
-                    className="w-[104px] border-l border-border px-2 py-3 text-center"
-                  >
+                  <span key={clave} role="columnheader" className="inline-flex items-center gap-2">
                     {/* El número del paso: el mismo recorrido de 5 que numera la
                         tira del dashboard. No son los ①②③ de la ficha impresa,
                         que numera las tres cosas que hace el operario. */}
-                    <span className="block text-base font-extrabold leading-none text-brand dark:text-primary-200">
+                    <em className="grid size-6 shrink-0 place-items-center rounded-full bg-subtle text-[0.8125rem] font-semibold not-italic text-foreground-2">
                       {i + 1}
-                    </span>
-                    <span className="mt-1 block text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                      {TITULO_PASO[clave]}
-                    </span>
-                  </th>
+                    </em>
+                    {TITULO_PASO[clave]}
+                  </span>
                 ))}
-                <th scope="col" className="w-[144px] border-l border-border px-3 py-3 text-right text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                  Estado
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                <span role="columnheader">Estado</span>
+              </div>
+            </div>
+            <div role="rowgroup">
               {filas.map((f) => (
-                <tr
+                <div
                   key={f.id}
-                  // Sin tinte de hover en la fila: la celda de la orden va
-                  // clavada y con fondo opaco, así que un fondo de fila no le
-                  // llegaría y la fila quedaría pintada con un agujero
-                  // justo en la primera columna. El link del número de orden ya
-                  // tiene su propio hover.
-                  className={`border-b border-border/60 last:border-b-0 ${
-                    f.trabada ? "bg-amber-500/[0.07]" : ""
-                  }`}
+                  role="row"
+                  className={`${COLUMNAS} border-b border-border px-1 py-3 last:border-b-0`}
                 >
-                  {/* La barra ámbar marca la fila ENTERA de una orden trabada.
-                      Va transparente en las demás para que el texto no se corra
-                      4 px entre una fila y la otra. */}
-                  <td
-                    className={`sticky left-0 z-10 border-l-4 bg-card px-3 py-3 align-middle ${
-                      f.trabada ? "border-l-amber-500" : "border-l-transparent"
+                  {/* La barra de aviso marca la fila ENTERA de una orden
+                      trabada, además del triángulo y el chip: el color solo no
+                      alcanza para quien no lo distingue. Va transparente en las
+                      demás para que el texto no se corra entre una fila y otra. */}
+                  <div
+                    role="cell"
+                    className={`sticky left-0 z-10 -my-3 flex min-w-0 flex-col justify-center self-stretch border-l-4 bg-card py-3 pl-2 ${
+                      f.trabada ? "border-l-warn" : "border-l-transparent"
                     }`}
                   >
-                    {/* El tinte ámbar de la fila se repinta acá encima: la celda
-                        clavada va con fondo opaco (si no, el resto de la fila le
-                        pasa por debajo al deslizar) y ese opaco tapaba el tinte
-                        justo en la celda que lleva la barra. */}
-                    {f.trabada && (
-                      <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-amber-500/[0.07]" />
-                    )}
-                    <Link href={`/ordenes?buscar=${f.numero}`} className="group relative block">
+                    <Link href={`/ordenes?buscar=${f.numero}`} className="group block min-w-0">
                       {/* Sin cortar: «OT-0003» partido en «OT-» y «0003» es el
                           identificador de la fila roto al medio. */}
-                      <span className="block whitespace-nowrap text-lg font-extrabold leading-tight text-foreground group-hover:text-brand dark:group-hover:text-primary-200">
-                        {f.numero}
+                      <span className="ot-code block leading-tight group-hover:underline">{f.numero}</span>
+                      <span className="mt-0.5 block break-words text-base font-semibold leading-tight text-foreground">
+                        {f.producto ?? "Sin producto cargado"}
                       </span>
-                      <span className="block text-sm font-semibold text-muted-foreground">
-                        {f.cliente ?? "Sin cliente"}
+                      {/* Cada dato envuelve ENTERO o no envuelve: el lote partido
+                          por sus guiones salía en tres renglones y dejaba de
+                          leerse como un código. Lo que se parte es la línea. */}
+                      <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
+                        <span>
+                          {f.cliente ?? "Sin cliente"}
+                          {f.cantidad != null && <> · {nf.format(f.cantidad)} u</>}
+                        </span>
+                        {f.lote && <span className="whitespace-nowrap font-mono">{f.lote}</span>}
                       </span>
                     </Link>
-                  </td>
-
-                  <td className="px-3 py-3 align-middle">
-                    {/* `break-words`: un nombre de producto de una sola palabra
-                        larga no puede ensanchar la columna, o empuja a la de
-                        Estado fuera del ancho disponible. */}
-                    <span className="block break-words text-base font-bold leading-tight text-foreground">
-                      {f.producto ?? "Sin producto cargado"}
-                    </span>
-                    {/* Cada dato envuelve ENTERO o no envuelve: el lote partido
-                        por sus guiones salía en tres renglones («L-» /
-                        «20261106-» / «0011») y dejaba de leerse como un código.
-                        Lo que se parte es la línea, no el dato. */}
-                    <span className="flex flex-wrap gap-x-1.5 text-sm font-semibold text-muted-foreground">
-                      {f.cantidad != null && (
-                        <span className="whitespace-nowrap">{nf.format(f.cantidad)} u</span>
-                      )}
-                      {f.lote && <span className="whitespace-nowrap font-mono">{f.lote}</span>}
-                    </span>
-                  </td>
+                  </div>
 
                   {f.celdas.map((c, i) => (
-                    <td
-                      key={PASOS_ORDENADOS[i]}
-                      className="border-l border-border px-2 py-3 text-center align-middle"
-                    >
+                    <div key={PASOS_ORDENADOS[i]} role="cell" className="min-w-0">
                       <Celda celda={c} paso={PASOS_ORDENADOS[i]} />
-                    </td>
+                    </div>
                   ))}
 
-                  <td className="border-l border-border px-3 py-3 text-right align-middle">
+                  <div role="cell">
                     <ChipEstado estado={f.estado} />
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </div>
         </div>
+        {nota && <p className="mt-3.5 text-sm text-muted-foreground">{nota}</p>}
       </div>
 
       {/* El celular: la misma fila, leída en vertical */}
@@ -234,98 +170,90 @@ export function TablaRecorrido({ filas, nota }: { filas: FilaRecorrido[]; nota?:
         ))}
       </ul>
 
-      {nota && <p className="mt-3 text-sm font-semibold text-muted-foreground">{nota}</p>}
+      {nota && <p className="text-sm text-muted-foreground lg:hidden">{nota}</p>}
     </>
   )
 }
 
 /** Una celda de paso: una sola de las cinco cosas, nunca dos. */
 function Celda({ celda, paso }: { celda: CeldaPaso; paso: ClavePaso }) {
+  const base = "flex min-h-[3.625rem] min-w-0 items-center gap-2 rounded-2xl px-2.5 py-2"
+
   if (celda.estado === "pendiente") {
     return (
-      <>
-        <span aria-hidden="true" className="text-xl font-bold leading-none text-muted-foreground">
-          ·
-        </span>
+      <div className={`${base} justify-center text-[1.375rem] text-muted-foreground`}>
+        <span aria-hidden="true">·</span>
         <span className="sr-only">Todavía no llegó a {TITULO_PASO[paso].toLowerCase()}</span>
-      </>
+      </div>
     )
   }
 
-  if (celda.estado === "ahora") {
+  // `cola` —emitida, todavía sin entrar a la planta— se dibuja como «acá,
+  // ahora», igual que en la maqueta: dice hace cuánto espera para arrancar.
+  if (celda.estado === "ahora" || celda.estado === "cola") {
     return (
-      <span className="inline-flex flex-col items-center rounded-lg bg-gold px-2 py-1.5 text-gold-foreground">
-        <span className="sr-only">Está acá ahora, hace </span>
-        <span className="text-base font-extrabold leading-none">{celda.cuando ?? "recién"}</span>
-        {celda.quien && (
-          <span className="mt-1 text-sm font-bold leading-none">{celda.quien}</span>
-        )}
-      </span>
+      <div className={`${base} bg-hero text-white`}>
+        <span
+          aria-hidden="true"
+          className="size-2.5 shrink-0 rounded-full bg-gold shadow-[0_0_0_4px_rgba(245,235,74,0.25)]"
+        />
+        <span className="min-w-0">
+          <span className="sr-only">
+            {celda.estado === "cola" ? "Esperando para arrancar hace " : "Está acá ahora, hace "}
+          </span>
+          <b className="block text-[0.9375rem] font-bold leading-tight">
+            {celda.cuando ? `hace ${celda.cuando}` : "recién"}
+          </b>
+          {(celda.quien || celda.estado === "cola") && (
+            <small className="block break-words text-sm leading-tight opacity-90">
+              {celda.quien ?? "Sin arrancar"}
+            </small>
+          )}
+        </span>
+      </div>
     )
   }
 
   if (celda.estado === "trabada") {
-    // El triángulo en vez de la palabra «esperando»: escrita, la palabra es la
-    // celda más ancha de la tabla y empujaba la columna de Estado fuera del
-    // ancho disponible. Lo que la celda tiene que gritar —«acá hay algo
-    // parado»— ya lo dicen la forma (contorno ámbar), la barra de la fila y el
-    // chip «Trabada» del final. El texto completo va para el lector de
-    // pantalla, que no tiene ni forma ni color.
+    // El triángulo además del color: la FORMA tiene que decir «acá hay algo
+    // parado» sola. El texto completo va también para el lector de pantalla.
     return (
-      <span className="inline-flex flex-col items-center rounded-lg border-2 border-amber-500 px-2 py-1.5 text-amber-700 dark:text-amber-300">
-        <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-        <span className="sr-only">Esperando la etapa siguiente hace </span>
-        <span className="mt-1 text-base font-extrabold leading-none">
-          {celda.cuando ?? "recién"}
-        </span>
-      </span>
+      <div className={`${base} bg-warn-soft`}>
+        <TriangleAlert aria-hidden="true" className="size-[1.125rem] shrink-0 text-warn" />
+        <b className="text-[0.9375rem] font-bold leading-tight text-foreground">
+          esperando hace {celda.cuando ?? "un rato"}
+        </b>
+      </div>
     )
   }
 
-  // `cola` y `hecho` se dibujan igual —dato arriba, quién abajo, sin relleno—
-  // y es a propósito: los dos dicen «esto ya está resuelto, no hay nada que
-  // mirar acá». Lo que diferencia a `cola` es QUÉ dice arriba: «1 día» en vez
-  // de un día del calendario, o sea hace cuánto espera para arrancar.
-  //
-  // Ya pasó. Sin fecha registrada igual se dice que pasó: la orden está más
-  // adelante en el recorrido, eso es un hecho. Lo que no hay es el dato del
+  // `hecho`: ya pasó. Sin fecha registrada igual se dice que pasó: la orden está
+  // más adelante en el recorrido, eso es un hecho. Lo que no hay es el dato del
   // papel, y poner un «·» ahí sería decir que todavía no llegó, que es falso.
-  if (!celda.cuando) {
-    return (
-      <>
-        <span aria-hidden="true" className="text-base font-bold leading-none text-muted-foreground">
-          ✓
-        </span>
-        <span className="sr-only">Pasó por acá, sin fecha registrada</span>
-      </>
-    )
-  }
-
   return (
-    <>
-      <span className="sr-only">
-        {celda.estado === "cola" ? "Esperando para arrancar hace " : "Pasó por acá el "}
+    <div className={base}>
+      <span aria-hidden="true" className="grid size-[1.625rem] shrink-0 place-items-center rounded-full bg-ok-soft text-ok">
+        <Check className="size-4" strokeWidth={3} />
       </span>
-      <span className="block text-base font-bold leading-none tabular-nums text-foreground">
-        {celda.cuando}
-      </span>
-      {celda.quien && (
-        <span className="mt-1 block text-sm font-semibold leading-tight text-muted-foreground">
-          {celda.quien}
+      {celda.cuando ? (
+        <span className="min-w-0">
+          <span className="sr-only">Pasó por acá el </span>
+          <b className="block text-[0.9375rem] font-bold leading-tight tabular-nums text-foreground">{celda.cuando}</b>
+          {celda.quien && <small className="block break-words text-sm leading-tight text-muted-foreground">{celda.quien}</small>}
         </span>
+      ) : (
+        <span className="sr-only">Pasó por acá, sin fecha registrada</span>
       )}
-    </>
+    </div>
   )
 }
 
 function ChipEstado({ estado }: { estado: FilaRecorrido["estado"] }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold ${TONO[estado.tono]}`}
-    >
-      {estado.tono === "trabada" && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
+    <Badge variant={TONO[estado.tono]}>
+      {estado.tono === "trabada" && <TriangleAlert aria-hidden="true" />}
       {estado.texto}
-    </span>
+    </Badge>
   )
 }
 
@@ -349,27 +277,27 @@ function FilaChica({ fila }: { fila: FilaRecorrido }) {
 
   return (
     <li
-      className={`rounded-2xl border bg-card ${
-        fila.trabada ? "border-amber-500/50 border-l-4 border-l-amber-500" : "border-border"
+      className={`overflow-hidden rounded-3xl bg-card shadow-card ${
+        fila.trabada ? "border-l-4 border-l-warn" : ""
       }`}
     >
-      <Link href={`/ordenes?buscar=${fila.numero}`} className="block px-4 py-4">
+      <Link href={`/ordenes?buscar=${fila.numero}`} className="block px-5 py-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="block text-lg font-extrabold leading-tight text-foreground">
+            <span className="ot-code block font-mono font-semibold leading-tight text-lila">
               {fila.numero}
             </span>
-            <span className="block text-sm font-semibold text-muted-foreground">
+            <span className="block text-[0.9375rem] text-foreground-2">
               {fila.cliente ?? "Sin cliente"}
             </span>
           </div>
           <ChipEstado estado={fila.estado} />
         </div>
 
-        <p className="mt-2 text-base font-bold leading-tight text-foreground">
+        <p className="mt-2 text-[1.0625rem] font-semibold leading-tight text-foreground">
           {fila.producto ?? "Sin producto cargado"}
         </p>
-        <p className="flex flex-wrap gap-x-1.5 text-sm font-semibold text-muted-foreground">
+        <p className="flex flex-wrap gap-x-1.5 text-[0.9375rem] text-foreground-2">
           {fila.cantidad != null && (
             <span className="whitespace-nowrap">{nf.format(fila.cantidad)} u</span>
           )}
@@ -384,12 +312,12 @@ function FilaChica({ fila }: { fila: FilaRecorrido }) {
             <span
               key={PASOS_ORDENADOS[i]}
               className={`h-1.5 flex-1 rounded-full ${
-                c.estado === "ahora"
-                  ? "bg-gold"
+                c.estado === "ahora" || c.estado === "cola"
+                  ? "bg-primary"
                   : c.estado === "trabada"
-                    ? "bg-amber-500"
-                    : c.estado === "hecho" || c.estado === "cola"
-                      ? "bg-muted-foreground"
+                    ? "bg-warn"
+                    : c.estado === "hecho"
+                      ? "bg-ok"
                       : "bg-border"
               }`}
             />
@@ -398,12 +326,12 @@ function FilaChica({ fila }: { fila: FilaRecorrido }) {
 
         {actual && (
           <p
-            className={`mt-2.5 inline-flex flex-wrap items-baseline gap-x-2 rounded-lg px-2.5 py-1.5 text-base font-extrabold ${
-              actual.estado === "ahora"
-                ? "bg-gold text-gold-foreground"
+            className={`mt-3 inline-flex flex-wrap items-baseline gap-x-2 rounded-2xl px-4 py-2.5 text-base font-bold ${
+              actual.estado === "ahora" || actual.estado === "cola"
+                ? "bg-hero text-white"
                 : actual.estado === "trabada"
-                  ? "border-2 border-amber-500 text-amber-700 dark:text-amber-300"
-                  : "border border-border text-foreground"
+                  ? "bg-warn-soft text-foreground"
+                  : "bg-subtle text-foreground"
             }`}
           >
             <span>
@@ -425,7 +353,7 @@ function FilaChica({ fila }: { fila: FilaRecorrido }) {
         )}
 
         {cumplidos.length > 0 && (
-          <p className="mt-2 text-sm font-semibold leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-[0.9375rem] leading-relaxed text-foreground-2">
             {cumplidos.map(({ c, clave }, i) => (
               <span key={clave}>
                 {i > 0 && " · "}
@@ -449,11 +377,11 @@ function FilaChica({ fila }: { fila: FilaRecorrido }) {
  */
 function SinOrdenes() {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-border bg-card px-5 py-4 text-base font-semibold text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-3xl bg-card px-6 py-5 text-base font-semibold text-foreground-2 shadow-card">
       <FileText aria-hidden="true" className="size-5 shrink-0" />
       <span className="font-bold text-foreground">No hay ninguna orden en la planta.</span>
       Las órdenes aparecen acá en cuanto se cargan.
-      <Link href="/ordenes/nueva" className="font-bold text-brand underline dark:text-primary-200">
+      <Link href="/ordenes/nueva" className="font-bold text-lila underline">
         Cargar una orden
       </Link>
     </p>

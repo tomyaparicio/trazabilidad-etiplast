@@ -4,21 +4,23 @@
  * Alta de cliente por PASOS (wizard).
  * Diseño aprobado: 5 pasos con letras grandes para usuarios mayores,
  * una pregunta por pantalla, trío de envase destacado y paso final de
- * revisión antes de crear. Header azul de marca + progreso dorado.
+ * revisión antes de crear. Header hero azul + progreso con acento dorado.
  */
 
 import { useCallback, useState, useEffect, useRef } from "react"
+import { MarcaAgua } from "@/components/marca-agua"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import type { Cliente, Filtros } from "@/types/database"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
+import { Button } from "@/components/ui/button"
 import {
   RazonSocialSelector, AVISO_RAZON_SOCIAL_PENDIENTE, type RazonSocialElegida,
 } from "@/components/razon-social-selector"
 import {
-  Loader2, X, Check, ChevronLeft, ChevronRight,
+  Loader2, X, Check, ChevronLeft, ChevronRight, Lightbulb,
   Building2, MapPin, Phone, Package, ClipboardCheck,
   type LucideIcon,
 } from "lucide-react"
@@ -68,14 +70,14 @@ interface ClienteNuevoDialogProps {
 }
 
 // ── Bloques de UI reutilizables ──────────────────────────────────────────────
-const LABEL_CLS = "block text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground mb-2"
-const INPUT_CLS = "h-14 rounded-xl border-[1.5px] bg-input border-border text-[17px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-gold focus-visible:ring-gold/15"
+const LABEL_CLS = "block text-[0.9375rem] font-semibold text-foreground-2 mb-2"
+const INPUT_CLS = "h-14 text-[1.0625rem] font-semibold placeholder:font-normal"
 
 function Etiqueta({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
     <label className={LABEL_CLS}>
       {children}
-      {hint && <span className="ml-1.5 font-semibold normal-case tracking-normal text-muted-foreground/70">· {hint}</span>}
+      {hint && <span className="ml-1.5 font-medium text-muted-foreground">· {hint}</span>}
     </label>
   )
 }
@@ -232,7 +234,7 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
 
   // Resumen: "valor o —" con estilo apagado para vacíos.
   const Sum = ({ children, vacio }: { children?: React.ReactNode; vacio?: boolean }) => (
-    <span className={`text-right text-[16.5px] font-extrabold ${vacio ? "text-muted-foreground/40 font-semibold" : "text-foreground"}`}>
+    <span className={`text-right text-[1.0625rem] font-bold ${vacio ? "text-muted-foreground font-semibold" : "text-foreground"}`}>
       {children}
     </span>
   )
@@ -240,27 +242,23 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
 
   return (
     <Dialog open={open} onOpenChange={handleOpen}>
-      <DialogContent showCloseButton={false} className="w-[95vw] max-w-[1080px] max-h-[92vh] overflow-hidden flex flex-col gap-0 p-0 bg-card border-border shadow-2xl">
+      <DialogContent showCloseButton={false} className="flex max-h-[92dvh] w-[95vw] max-w-[1080px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1080px]">
 
-        {/* ── Header azul de marca + stepper ── */}
-        <div
-          className="relative shrink-0 overflow-hidden px-7 pt-6 text-white sm:px-9"
-          style={{ background: "var(--color-brand)" }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logoSOLO.png" alt="" aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-52 w-52 select-none object-contain opacity-[0.12] brightness-0 invert" />
+        {/* ── Header hero + stepper ── */}
+        <div className="relative isolate shrink-0 overflow-hidden bg-hero px-5 pt-6 text-white sm:px-9">
+          <MarcaAgua />
 
           <div className="relative flex items-start justify-between gap-4">
             <div>
-              <p className="text-[11.5px] font-extrabold uppercase tracking-[0.22em] text-white/65">Alta de cliente</p>
-              <DialogTitle className="font-brand mt-1 text-[32px] lowercase leading-none tracking-tight text-white">Nuevo cliente</DialogTitle>
+              <p className="text-[0.9375rem] font-semibold text-white/80">Alta de cliente</p>
+              <DialogTitle className="font-display mt-1 text-[1.75rem] font-bold leading-none tracking-tight text-white sm:text-[2rem]">Nuevo cliente</DialogTitle>
               <DialogDescription className="sr-only">Asistente por pasos para dar de alta un cliente</DialogDescription>
             </div>
             <button
               type="button"
               onClick={() => handleOpen(false)}
               aria-label="Cerrar"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/20"
             >
               <X className="h-5 w-5" />
             </button>
@@ -276,10 +274,10 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
                   key={s.key}
                   type="button"
                   onClick={() => { if (i > 0 && (!marcaOk() || !razonSocialOk())) return; irA(i) }}
-                  className="flex flex-1 flex-col gap-2.5 px-1 pb-4 text-left"
+                  className="flex min-h-11 flex-1 flex-col gap-2.5 px-1 pb-4 text-left"
                 >
-                  <span className={`h-[5px] rounded-full ${act ? "bg-gold" : done ? "bg-gold/50" : "bg-white/20"}`} />
-                  <span className={`flex items-center gap-2 text-[14px] font-extrabold ${act ? "text-white" : done ? "text-white/80" : "text-white/50"}`}>
+                  <span className={`h-[0.3125rem] rounded-full ${act ? "bg-gold" : done ? "bg-gold/50" : "bg-white/20"}`} />
+                  <span className={`flex items-center gap-2 text-[0.9375rem] font-bold `}>
                     {/* `text-brand-yellow` y no `text-gold`: el header de este
                         wizard se pinta con `background: var(--color-brand)`
                         inline (#292d96), que no sigue al tema — queda azul en
@@ -289,8 +287,8 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
                         (#f5eb4a) da 5,72:1 y es el mismo en los dos temas.
                         El `bg-gold`/`border-gold` se quedan: usan `--gold`,
                         constante entre temas. */}
-                    <span className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border-2 text-[13px] ${
-                      act ? "border-gold bg-gold text-gold-foreground" : done ? "border-gold/60 bg-gold/20 text-brand-yellow" : "border-white/35"
+                    <span className={`grid size-7 shrink-0 place-items-center rounded-full border-2 text-[0.875rem] ${
+                      act ? "border-gold bg-gold text-gold-foreground" : done ? "border-gold/60 bg-gold/20 text-brand-yellow" : "border-white/50"
                     }`}>
                       {done ? <Check className="h-3.5 w-3.5" /> : i + 1}
                     </span>
@@ -303,10 +301,10 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
         </div>
 
         {/* ── Cuerpo del paso (key={paso} remonta el contenido → anima la entrada) ── */}
-        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-7 py-7 sm:px-9">
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-9 sm:py-7">
           <div key={paso} className={`animate-in fade-in duration-300 ${dir === 1 ? "slide-in-from-right-8" : "slide-in-from-left-8"}`}>
-          <h2 className="font-display text-[24px] font-bold leading-tight text-foreground">{pregunta}</h2>
-          <p className="mb-6 mt-1 text-[16px] text-muted-foreground">{sub}</p>
+          <h2 className="font-display text-[1.5rem] font-bold leading-tight text-foreground">{pregunta}</h2>
+          <p className="mb-6 mt-1 text-base text-foreground-2 sm:text-[1.0625rem]">{sub}</p>
 
           {/* PASO 1 · Cliente */}
           {paso === 0 && (
@@ -359,8 +357,9 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
                 <Etiqueta>CUIT</Etiqueta>
                 <Input autoComplete="off" value={val("cuit")} onChange={set("cuit")} placeholder="30-12345678-9" className={INPUT_CLS} />
               </div>
-              <div className="sm:col-span-6 rounded-xl border-[1.5px] border-dashed border-border px-5 py-4 text-[15px] text-muted-foreground">
-                💡 Con solo la <span className="font-bold text-gold">Marca</span> ya podés crear el cliente. Nada más es obligatorio.
+              <div className="flex items-start gap-3 rounded-2xl bg-subtle px-5 py-4 text-base text-foreground-2 sm:col-span-6">
+                <Lightbulb aria-hidden className="mt-0.5 size-5 shrink-0 text-lila" />
+                <p>Con solo la <span className="font-bold text-foreground">Marca</span> ya podés crear el cliente. Nada más es obligatorio.</p>
               </div>
             </div>
           )}
@@ -413,7 +412,7 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
                   value={val("observaciones")}
                   onChange={set("observaciones")}
                   placeholder="Observaciones del cliente…"
-                  className="h-28 w-full resize-none rounded-xl border-[1.5px] border-border bg-input px-4 py-3.5 text-[17px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground focus:border-gold focus:ring-2 focus:ring-gold/15"
+                  className="h-28 w-full resize-none rounded-2xl border border-border bg-subtle px-4 py-3.5 text-[1.0625rem] font-semibold text-foreground outline-none transition-[color,box-shadow,background-color] placeholder:font-normal placeholder:text-muted-foreground focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/40"
                 />
               </div>
             </div>
@@ -440,10 +439,11 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
                         key={u}
                         type="button"
                         onClick={() => setFormData((prev) => ({ ...prev, volumen_unidad: activa ? null : u }))}
-                        className={`h-14 flex-1 rounded-xl border-[1.5px] text-[17px] font-extrabold transition-colors ${
+                        aria-pressed={activa}
+                        className={`h-14 flex-1 rounded-2xl border-2 text-[1.0625rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           activa
-                            ? "border-gold bg-gold/15 text-gold"
-                            : "border-border bg-input text-muted-foreground hover:border-border hover:text-foreground"
+                            ? "border-lila bg-lila-soft text-lila"
+                            : "border-transparent bg-subtle text-foreground-2 hover:text-foreground"
                         }`}
                       >
                         {u}
@@ -454,8 +454,8 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
               </div>
 
               {/* Trío de envase destacado */}
-              <div className="sm:col-span-6 rounded-2xl border border-border bg-secondary/40 p-5">
-                <p className="mb-4 text-[13px] font-extrabold uppercase tracking-[0.16em] text-gold">★ Envase</p>
+              <div className="sm:col-span-6 rounded-3xl bg-subtle p-5">
+                <p className="mb-4 flex items-center gap-2 font-display text-[1.1875rem] font-bold text-foreground"><Package aria-hidden className="size-5 text-lila" /> Envase</p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <Etiqueta>Tipo de envase</Etiqueta>
@@ -471,26 +471,27 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
                               setFormData((prev) => ({ ...prev, envase: e.target.value || null }))
                             }
                           }}
-                          className="h-14 rounded-xl border-[1.5px] border-border bg-input text-[17px] font-semibold text-foreground focus-visible:border-gold focus-visible:ring-gold/15 md:text-[17px]"
+                          className="h-14 text-[1.0625rem] font-semibold"
                         >
-                          <option value="" style={{ color: "#0b0d1e", backgroundColor: "#fff" }}>Elegir…</option>
+                          <option value="">Elegir…</option>
                           {(filtros.envases ?? []).map((e) => (
-                            <option key={e} value={e} style={{ color: "#0b0d1e", backgroundColor: "#fff" }}>{e}</option>
+                            <option key={e} value={e}>{e}</option>
                           ))}
-                          <option value="__otro__" style={{ color: "#0b0d1e", backgroundColor: "#fff" }}>✏️ Otro (escribir)…</option>
+                          <option value="__otro__">Otro (escribir)…</option>
                         </Select>
                       </>
                     ) : (
                       <div className="flex gap-2">
                         <Input autoFocus autoComplete="off" value={val("envase")} onChange={set("envase")} placeholder="Nombre del envase" className={INPUT_CLS} />
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
                           onClick={() => { setEnvaseLibre(false); setFormData((prev) => ({ ...prev, envase: null })) }}
                           title="Volver a la lista"
-                          className="h-14 shrink-0 rounded-xl border-[1.5px] border-border px-4 text-[14px] font-extrabold text-muted-foreground transition-colors hover:text-foreground"
+                          className="h-14 shrink-0"
                         >
                           Lista
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -531,66 +532,66 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
           {paso === 4 && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {/* Identidad */}
-              <div className="flex items-center gap-4 rounded-2xl border border-gold/35 bg-gold/[0.06] px-5 py-4 lg:col-span-2">
-                <div className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl bg-gold text-[24px] font-black text-gold-foreground">
+              <div className="flex items-center gap-4 rounded-3xl bg-lila-soft px-5 py-4 lg:col-span-2">
+                <div className="grid size-[3.25rem] shrink-0 place-items-center rounded-full bg-primary font-display text-[1.5rem] font-bold text-primary-foreground">
                   {(val("marca") || "?")[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-[24px] font-bold leading-tight text-foreground">{val("marca") || "Sin marca"}</p>
-                  <p className="truncate text-[14.5px] font-semibold text-muted-foreground">
+                  <p className="truncate font-display text-[1.5rem] font-bold leading-tight text-foreground">{val("marca") || "Sin marca"}</p>
+                  <p className="truncate text-[0.9375rem] font-semibold text-foreground-2">
                     {[val("razon_social") || null, filled("cuit") ? `CUIT ${val("cuit")}` : null, filled("rubro") ? `Rubro ${val("rubro")}` : null, filled("id_cliente") ? `N° ${val("id_cliente")}` : null].filter(Boolean).join(" · ") || "Completá los datos que falten desde la ficha"}
                   </p>
                 </div>
               </div>
 
               {/* Ubicación */}
-              <div className="rounded-2xl border border-border bg-secondary/40 p-5">
+              <div className="rounded-3xl bg-subtle p-5">
                 <div className="mb-2.5 flex items-baseline justify-between">
-                  <h3 className="text-[13px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">📍 Ubicación</h3>
-                  <button type="button" onClick={() => irA(1)} className="text-[13px] font-extrabold text-gold hover:brightness-110">Editar</button>
+                  <h3 className="flex items-center gap-2 font-display text-[1.125rem] font-bold text-foreground"><MapPin aria-hidden className="size-5 text-lila" /> Ubicación</h3>
+                  <button type="button" onClick={() => irA(1)} className="min-h-11 px-1 text-[0.9375rem] font-bold text-lila hover:underline">Editar</button>
                 </div>
                 {[["Domicilio", "domicilio"], ["Localidad", "localidad"], ["Provincia", "provincia"], ["País", "pais"]].map(([l, k]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-[15px] last:border-b-0">
+                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-base last:border-b-0">
                     <span className="font-bold text-muted-foreground">{l}</span>{sumVal(k)}
                   </div>
                 ))}
               </div>
 
               {/* Contacto */}
-              <div className="rounded-2xl border border-border bg-secondary/40 p-5">
+              <div className="rounded-3xl bg-subtle p-5">
                 <div className="mb-2.5 flex items-baseline justify-between">
-                  <h3 className="text-[13px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">📞 Contacto</h3>
-                  <button type="button" onClick={() => irA(2)} className="text-[13px] font-extrabold text-gold hover:brightness-110">Editar</button>
+                  <h3 className="flex items-center gap-2 font-display text-[1.125rem] font-bold text-foreground"><Phone aria-hidden className="size-5 text-lila" /> Contacto</h3>
+                  <button type="button" onClick={() => irA(2)} className="min-h-11 px-1 text-[0.9375rem] font-bold text-lila hover:underline">Editar</button>
                 </div>
                 {[["Teléfono", "telefono"], ["Transporte", "transporte"], ["Notas", "observaciones"]].map(([l, k]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-[15px] last:border-b-0">
+                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-base last:border-b-0">
                     <span className="font-bold text-muted-foreground">{l}</span>{sumVal(k)}
                   </div>
                 ))}
               </div>
 
               {/* Presentación */}
-              <div className="rounded-2xl border border-border bg-secondary/40 p-5 lg:col-span-2">
+              <div className="rounded-3xl bg-subtle p-5 lg:col-span-2">
                 <div className="mb-2.5 flex items-baseline justify-between">
-                  <h3 className="text-[13px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">📦 Presentación</h3>
-                  <button type="button" onClick={() => irA(3)} className="text-[13px] font-extrabold text-gold hover:brightness-110">Editar</button>
+                  <h3 className="flex items-center gap-2 font-display text-[1.125rem] font-bold text-foreground"><Package aria-hidden className="size-5 text-lila" /> Presentación</h3>
+                  <button type="button" onClick={() => irA(3)} className="min-h-11 px-1 text-[0.9375rem] font-bold text-lila hover:underline">Editar</button>
                 </div>
-                <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-[15px]">
+                <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-base">
                   <span className="font-bold text-muted-foreground">Producto</span>
                   {filled("producto") ? <Sum>{val("producto")}{filled("volumen_cantidad") ? ` · ${val("volumen_cantidad")} ${val("volumen_unidad")}`.trimEnd() : ""}</Sum> : <Sum vacio>—</Sum>}
                 </div>
-                <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-[15px]">
+                <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-base">
                   <span className="font-bold text-muted-foreground">Envase</span>
                   {filled("envase") || filled("envase_codificado") || filled("ubicacion") ? (
-                    <span className="text-right text-[16.5px] font-extrabold text-foreground">
+                    <span className="text-right text-[1.0625rem] font-bold text-foreground">
                       {val("envase") || "—"}
                       {(filled("envase_codificado") || filled("ubicacion")) && (
-                        <span className="text-gold"> · {[val("envase_codificado") || null, filled("ubicacion") ? `Ubic. ${val("ubicacion")}` : null].filter(Boolean).join(" · ")}</span>
+                        <span className="text-lila"> · {[val("envase_codificado") || null, filled("ubicacion") ? `Ubic. ${val("ubicacion")}` : null].filter(Boolean).join(" · ")}</span>
                       )}
                     </span>
                   ) : <Sum vacio>—</Sum>}
                 </div>
-                <div className="flex items-baseline justify-between gap-4 py-2 text-[15px]">
+                <div className="flex items-baseline justify-between gap-4 py-2 text-base">
                   <span className="font-bold text-muted-foreground">Especificaciones</span>
                   {filled("lamina") || filled("alto") || filled("cilindro") || filled("cierre") ? (
                     <Sum>
@@ -610,32 +611,27 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
         </div>
 
         {/* ── Footer de navegación ── */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-7 py-4 sm:px-9">
-          <span className="text-[15px] font-extrabold text-muted-foreground">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-9">
+          <span className="text-base font-bold text-foreground-2">
             Paso <span className="text-foreground">{paso + 1}</span> de {PASOS.length}
           </span>
           <div className="flex flex-wrap items-center gap-2.5">
             {paso > 0 && !esUltimo && (
-              <button type="button" onClick={avanzar} className="h-[52px] rounded-xl px-4 text-[15.5px] font-extrabold text-muted-foreground transition-colors hover:text-foreground">
+              <Button type="button" variant="ghost" onClick={avanzar}>
                 Omitir este paso
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={() => irA(Math.max(paso - 1, 0))}
-              disabled={paso === 0}
-              className="inline-flex h-[52px] items-center gap-2 rounded-xl border-[1.5px] border-border px-6 text-[16.5px] font-extrabold text-foreground transition-colors hover:bg-muted/40 disabled:pointer-events-none disabled:opacity-35"
-            >
-              <ChevronLeft className="h-5 w-5" /> Atrás
-            </button>
+            <Button type="button" variant="outline" onClick={() => irA(Math.max(paso - 1, 0))} disabled={paso === 0}>
+              <ChevronLeft /> Atrás
+            </Button>
             {!esUltimo ? (
-              <button type="button" onClick={avanzar} className="inline-flex h-[52px] items-center gap-2 rounded-xl bg-gold px-7 text-[16.5px] font-extrabold text-gold-foreground transition hover:brightness-95">
-                Continuar <ChevronRight className="h-5 w-5" />
-              </button>
+              <Button type="button" onClick={avanzar}>
+                Continuar <ChevronRight />
+              </Button>
             ) : (
-              <button type="button" onClick={handleSave} disabled={saving} className="inline-flex h-[52px] items-center gap-2 rounded-xl bg-gold px-7 text-[16.5px] font-extrabold text-gold-foreground transition hover:brightness-95 disabled:opacity-60">
-                {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Crear cliente
-              </button>
+              <Button type="button" onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="animate-spin" /> : <Check />} Crear cliente
+              </Button>
             )}
           </div>
         </div>

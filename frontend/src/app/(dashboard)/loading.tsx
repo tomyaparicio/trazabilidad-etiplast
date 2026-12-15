@@ -19,7 +19,7 @@ export default function DashboardLoading() {
 
       {/* Hero + side stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-card/80 border border-border rounded-2xl p-8 min-h-[220px] flex flex-col justify-between">
+        <div className="lg:col-span-2 bg-card/80 border border-border rounded-2xl p-8 min-h-[13.75rem] flex flex-col justify-between">
           <div>
             <Skeleton className="h-4 w-32 bg-muted mb-5" />
             <Skeleton className="h-16 w-48 bg-muted mb-3" />
@@ -50,11 +50,11 @@ export default function DashboardLoading() {
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
         <div className="xl:col-span-2 bg-card/80 border border-border rounded-2xl p-6">
           <Skeleton className="h-5 w-44 mb-6 bg-muted" />
-          <Skeleton className="h-[300px] w-full rounded-xl bg-muted/50" />
+          <Skeleton className="h-[18.75rem] w-full rounded-xl bg-muted/50" />
         </div>
         <div className="xl:col-span-3 bg-card/80 border border-border rounded-2xl p-6">
           <Skeleton className="h-5 w-36 mb-6 bg-muted" />
-          <Skeleton className="h-[300px] w-full rounded-xl bg-muted/50" />
+          <Skeleton className="h-[18.75rem] w-full rounded-xl bg-muted/50" />
         </div>
       </div>
 

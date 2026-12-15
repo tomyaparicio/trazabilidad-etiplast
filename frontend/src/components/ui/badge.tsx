@@ -4,20 +4,27 @@ import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
+// Chip del mockup: 30px de alto, 14px semibold, sin borde, colores "soft".
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex h-[1.875rem] w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full border-0 px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring aria-invalid:ring-2 aria-invalid:ring-destructive [&>svg]:pointer-events-none [&>svg]:size-3.5",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
-        outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
+        // Estados semánticos (los de las pantallas del rediseño).
+        ok: "bg-ok-soft text-ok",
+        warn: "bg-warn-soft text-warn",
+        bad: "bg-bad-soft text-bad",
+        info: "bg-info-soft text-info",
+        neutral: "bg-neutral-soft text-neutral",
+        /** Sólido lila: el estado "activo / lleno". */
+        lleno: "bg-lila text-card",
+        // Alias de los nombres viejos de shadcn.
+        default: "bg-info-soft text-info",
+        secondary: "bg-neutral-soft text-neutral",
+        destructive: "bg-bad-soft text-bad",
+        outline: "bg-neutral-soft text-neutral",
+        ghost: "text-foreground-2 [a&]:hover:bg-subtle",
+        link: "text-lila underline-offset-4 [a&]:hover:underline",
       },
     },
     defaultVariants: {

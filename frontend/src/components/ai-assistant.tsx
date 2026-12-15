@@ -204,7 +204,7 @@ function AiAssistantContent({ dockOpen = false }: { dockOpen?: boolean }) {
   const dockVisible = dockOpen || expanded
 
   return (
-    <div className={`fixed bottom-5 right-[calc(50%+44px)] z-50 flex flex-col items-end gap-2 transition-all duration-200 ${
+    <div className={`fixed bottom-5 right-[calc(50%+2.75rem)] z-50 flex flex-col items-end gap-2 transition-all duration-200 ${
       dockVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
     }`}>
 
@@ -222,7 +222,7 @@ function AiAssistantContent({ dockOpen = false }: { dockOpen?: boolean }) {
               {history.length > 0 && (
                 <button
                   onClick={clearHistory}
-                  className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded"
+                  className="text-[0.6875rem] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded"
                 >
                   Limpiar
                 </button>
@@ -237,14 +237,14 @@ function AiAssistantContent({ dockOpen = false }: { dockOpen?: boolean }) {
           {lastAction && <ActionBanner action={lastAction} />}
 
           {/* Mensajes */}
-          <div className="flex-1 overflow-y-auto max-h-80 px-3 py-3 space-y-2 min-h-[80px]">
+          <div className="flex-1 overflow-y-auto max-h-80 px-3 py-3 space-y-2 min-h-[5rem]">
             {history.length === 0 && !loading ? (
               <div className="flex flex-col items-center justify-center h-20 gap-2 text-center">
                 <Sparkles className="w-6 h-6 text-muted-foreground/40" />
                 <p className="text-xs text-muted-foreground/60">
                   Escribí una consulta para empezar
                 </p>
-                <p className="text-[10px] text-muted-foreground/40">
+                <p className="text-[0.625rem] text-muted-foreground/40">
                   Podés preguntar por clientes, órdenes, editar datos y más
                 </p>
               </div>
@@ -269,7 +269,7 @@ function AiAssistantContent({ dockOpen = false }: { dockOpen?: boolean }) {
                     {msg.toolsUsed && msg.toolsUsed.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         {msg.toolsUsed.map((t, ti) => (
-                          <span key={`${t}-${ti}`} className="text-[10px] opacity-60 bg-black/10 rounded px-1.5 py-0.5">
+                          <span key={`${t}-${ti}`} className="text-[0.625rem] opacity-60 bg-black/10 rounded px-1.5 py-0.5">
                             {TOOL_LABELS[t]?.replace("...", "").trim() ?? t.replace(/_/g, " ")}
                           </span>
                         ))}

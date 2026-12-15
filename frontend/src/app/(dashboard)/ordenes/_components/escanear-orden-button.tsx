@@ -264,16 +264,16 @@ export function EscanearOrdenButton() {
       <Button
         variant="outline"
         onClick={() => setOpen(true)}
-        className="h-11 gap-2 rounded-xl border-white/40 bg-transparent px-4 text-sm font-semibold text-white hover:bg-white/10 hover:text-white dark:border-white/40 dark:bg-transparent dark:hover:bg-white/10"
+        className="gap-2"
       >
-        <ScanLine className="w-4 h-4" />
+        <ScanLine className="size-5" />
         Escanear orden
       </Button>
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-            <ScanLine className="w-4 h-4 text-brand dark:text-primary-200" />
+          <DialogTitle className="flex items-center gap-2 font-display text-[1.3125rem] font-bold">
+            <ScanLine className="size-5 text-lila" />
             Escanear hoja de pedido
           </DialogTitle>
 
@@ -285,17 +285,17 @@ export function EscanearOrdenButton() {
                 onDragLeave={() => setDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 cursor-pointer transition-colors ${
+                className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 cursor-pointer transition-colors ${
                   dragging
-                    ? "border-brand bg-brand/5"
-                    : "border-border hover:border-foreground/30 hover:bg-muted/40"
+                    ? "border-lila bg-lila-soft"
+                    : "border-border bg-subtle hover:border-lila/50"
                 }`}
               >
-                <Upload className="w-7 h-7 text-muted-foreground/60" />
-                <p className="text-sm font-medium text-foreground">
+                <Upload className="size-7 text-muted-foreground" />
+                <p className="text-base font-semibold text-foreground text-center">
                   Arrastrá una foto o PDF acá
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-foreground-2 text-center">
                   o hacé click para elegir un archivo · JPG, PNG, WebP o PDF (máx 4MB)
                 </p>
               </div>
@@ -303,15 +303,15 @@ export function EscanearOrdenButton() {
               <Button
                 variant="outline"
                 onClick={() => camaraInputRef.current?.click()}
-                className="w-full gap-2 h-9 rounded-lg sm:hidden"
+                className="w-full gap-2 sm:hidden"
               >
-                <Camera className="w-4 h-4" />
+                <Camera className="size-5" />
                 Sacar foto con la cámara
               </Button>
 
               {error && (
-                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 border border-destructive/25 px-3 py-2 text-xs text-destructive">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">
+                  <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
               )}
@@ -337,8 +337,8 @@ export function EscanearOrdenButton() {
           {/* ── Fase: procesando ── */}
           {fase === "procesando" && (
             <div className="flex flex-col items-center justify-center gap-3 py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-brand dark:text-primary-200" />
-              <p className="text-sm text-muted-foreground">Leyendo documento…</p>
+              <Loader2 className="size-8 animate-spin text-lila" />
+              <p className="text-base text-foreground-2">Leyendo documento…</p>
             </div>
           )}
 
@@ -348,42 +348,42 @@ export function EscanearOrdenButton() {
 
               {/* Cliente detectado / selector manual */}
               {cliente && !buscandoCliente ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2">
-                  <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400">
-                    <Check className="w-3.5 h-3.5 shrink-0" />
+                <div className="flex items-center justify-between gap-2 rounded-2xl bg-ok-soft px-4 py-3">
+                  <div className="flex items-center gap-2 text-[0.9375rem] text-ok">
+                    <Check className="size-4 shrink-0" />
                     <span className="font-medium">Cliente detectado:</span>
                     <span>{cliente.marca ?? `#${cliente.id}`}</span>
                   </div>
                   <button
                     onClick={() => { setBuscandoCliente(true); setClienteSearch("") }}
-                    className="text-[11px] text-muted-foreground hover:text-foreground shrink-0"
+                    className="shrink-0 min-h-11 px-2 text-sm font-semibold text-foreground-2 hover:text-foreground"
                   >
                     Cambiar
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-                  <p className="text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5" />
+                <div className="space-y-2 rounded-2xl bg-warn-soft p-4">
+                  <p className="text-[0.9375rem] font-semibold text-warn flex items-center gap-1.5">
+                    <AlertTriangle className="size-4" />
                     {cliente ? "Elegí otro cliente" : "No se detectó el cliente — buscalo manualmente"}
                   </p>
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       placeholder="Buscar cliente por marca..."
                       value={clienteSearch}
                       onChange={(e) => setClienteSearch(e.target.value)}
-                      className="pl-9 h-8 text-sm"
+                      className="pl-11"
                       autoFocus
                     />
                   </div>
                   {searchLoading && (
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                      <Loader2 className="w-3 h-3 animate-spin" /> Buscando…
+                    <p className="text-sm text-foreground-2 flex items-center gap-1.5">
+                      <Loader2 className="size-3.5 animate-spin" /> Buscando…
                     </p>
                   )}
                   {clienteResultados.length > 0 && (
-                    <div className="max-h-36 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+                    <div className="max-h-48 overflow-y-auto rounded-2xl bg-card divide-y divide-border">
                       {clienteResultados.map((c) => (
                         <button
                           key={c.id}
@@ -391,10 +391,10 @@ export function EscanearOrdenButton() {
                             setCliente({ id: c.id, marca: c.marca ?? null })
                             setBuscandoCliente(false)
                           }}
-                          className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors flex items-center justify-between gap-2"
+                          className="w-full text-left px-4 py-3 text-base hover:bg-subtle transition-colors flex items-center justify-between gap-2"
                         >
-                          <span className="font-medium">{c.marca ?? "Sin nombre"}</span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="font-semibold">{c.marca ?? "Sin nombre"}</span>
+                          <span className="text-sm text-foreground-2">
                             {c.rubro ?? ""}{c.id_cliente != null ? ` · N°${c.id_cliente}` : ""}
                           </span>
                         </button>
@@ -402,31 +402,28 @@ export function EscanearOrdenButton() {
                     </div>
                   )}
                   {!searchLoading && clienteSearch.trim().length >= 2 && clienteResultados.length === 0 && (
-                    <p className="text-xs text-muted-foreground">Sin resultados</p>
+                    <p className="text-sm text-foreground-2">Sin resultados</p>
                   )}
                 </div>
               )}
 
               {/* Tabla de campos extraídos */}
-              <div className="rounded-lg border border-border overflow-hidden">
-                <table className="w-full text-sm">
+              <div className="rounded-2xl bg-subtle overflow-hidden">
+                <table className="w-full text-base">
                   <tbody className="divide-y divide-border">
                     {LABELS.map(({ key, label }) => {
                       const valor = extraido[key]
                       const esDudoso = dudosos.has(key)
                       return (
-                        <tr key={key} className="hover:bg-muted/40">
-                          <td className="px-3 py-1.5 text-xs text-muted-foreground w-44">{label}</td>
-                          <td className="px-3 py-1.5">
+                        <tr key={key}>
+                          <td className="px-4 py-2.5 text-sm text-foreground-2 w-40 sm:w-44">{label}</td>
+                          <td className="px-4 py-2.5">
                             <div className="flex items-center gap-2">
-                              <span className={valor == null ? "text-muted-foreground/50" : "text-foreground"}>
+                              <span className={valor == null ? "text-muted-foreground" : "font-semibold text-foreground"}>
                                 {formatValor(valor)}
                               </span>
                               {esDudoso && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[10px] px-1.5 py-0 bg-amber-500/15 text-amber-400 border-amber-500/30"
-                                >
+                                <Badge variant="warn">
                                   verificar
                                 </Badge>
                               )}
@@ -440,8 +437,8 @@ export function EscanearOrdenButton() {
               </div>
 
               {dudosos.size > 0 && (
-                <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                  <FileText className="w-3 h-3 shrink-0" />
+                <p className="text-sm text-foreground-2 flex items-center gap-1.5">
+                  <FileText className="size-3.5 shrink-0" />
                   Los campos marcados con &quot;verificar&quot; no se leyeron con certeza — revisalos en el formulario.
                 </p>
               )}
@@ -451,18 +448,18 @@ export function EscanearOrdenButton() {
                 <Button
                   variant="outline"
                   onClick={reset}
-                  className="gap-2 h-9 rounded-lg"
+                  className="gap-2"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="size-4" />
                   Reintentar
                 </Button>
                 <Button
                   onClick={cargarEnFormulario}
                   disabled={!cliente}
                   title={!cliente ? "Seleccioná un cliente primero" : undefined}
-                  className="bg-brand hover:bg-brand-strong text-white gap-2 h-9 rounded-lg"
+                  className="gap-2"
                 >
-                  <ClipboardList className="w-3.5 h-3.5" />
+                  <ClipboardList className="size-4" />
                   Cargar en formulario
                 </Button>
               </div>

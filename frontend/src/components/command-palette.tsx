@@ -204,7 +204,7 @@ export function CommandPalette({ isAdmin }: CommandPaletteProps) {
             className="flex-1 bg-transparent py-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
           {buscando && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
-          <kbd className="hidden sm:inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <kbd className="hidden sm:inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[0.625rem] font-medium text-muted-foreground">
             ESC
           </kbd>
         </div>
@@ -219,7 +219,7 @@ export function CommandPalette({ isAdmin }: CommandPaletteProps) {
           {clientes.length > 0 && (
             <Command.Group
               heading="Clientes"
-              className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
+              className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[0.625rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
             >
               {clientes.map((cli) => (
                 <Command.Item
@@ -244,7 +244,7 @@ export function CommandPalette({ isAdmin }: CommandPaletteProps) {
                       también el `group` en el className del item. */}
                   <UserRound className="h-4 w-4 shrink-0 text-gold group-data-[selected=true]:text-white" />
                   <span className="min-w-0 flex-1 truncate font-semibold">{cli.marca || cli.razon_social || `Cliente #${cli.id_cliente}`}</span>
-                  <span className="max-w-[45%] truncate text-[11px] font-medium text-muted-foreground">
+                  <span className="max-w-[45%] truncate text-[0.6875rem] font-medium text-muted-foreground">
                     {[cli.id_cliente != null ? `#${cli.id_cliente}` : null, cli.localidad || cli.rubro].filter(Boolean).join(" · ")}
                   </span>
                 </Command.Item>
@@ -255,7 +255,7 @@ export function CommandPalette({ isAdmin }: CommandPaletteProps) {
           {accionesVisibles.length > 0 && (
           <Command.Group
             heading="Acciones rápidas"
-            className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
+            className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[0.625rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
           >
             {accionesVisibles.map((item) => (
               <PaletteItem key={item.label} item={item} accent />
@@ -267,7 +267,7 @@ export function CommandPalette({ isAdmin }: CommandPaletteProps) {
           {navVisibles.length > 0 && (
           <Command.Group
             heading="Navegación"
-            className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
+            className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[0.625rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
           >
             {navVisibles.map((item) => (
               <PaletteItem key={item.label} item={item} />
@@ -279,7 +279,7 @@ export function CommandPalette({ isAdmin }: CommandPaletteProps) {
           {isAdmin && adminVisibles.length > 0 && (
             <Command.Group
               heading="Administración"
-              className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
+              className="px-1 py-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[0.625rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
             >
               {adminVisibles.map((item) => (
                 <PaletteItem key={item.label} item={item} />
@@ -306,7 +306,7 @@ function PaletteItem({ item, accent }: { item: Item; accent?: boolean }) {
       <Icon className={`h-4 w-4 shrink-0 ${accent ? "text-gold" : "text-muted-foreground"} group-data-[selected=true]:text-white`} />
       <span className="flex-1">{item.label}</span>
       {item.hint && (
-        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
           {item.hint}
         </span>
       )}

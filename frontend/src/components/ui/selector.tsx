@@ -328,15 +328,15 @@ export function Selector({
           "flex w-full items-center gap-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
           esCampo
             ? // Mismos valores que `<Input>` — si cambia uno, cambian los dos.
-              "h-9 min-w-0 rounded-[10px] border-[1.5px] border-input bg-[#f4f5fa] px-3 py-1 text-base outline-none md:text-sm dark:bg-white/[0.04] focus-visible:border-ring focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-ring/15"
-            : "border-b-[1.5px] border-input px-0.5 pb-2 text-[19px] hover:border-foreground/40 focus-visible:border-gold focus-visible:outline-none",
+              "h-12 min-w-0 rounded-2xl border border-border bg-subtle px-4 py-2 text-base outline-none focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/40"
+            : "border-b-[1.5px] border-input px-0.5 pb-2 text-[1.1875rem] hover:border-foreground/40 focus-visible:border-gold focus-visible:outline-none",
           claseDisparador
         )}
       >
         <span
           className={cn(
             "flex-1 truncate",
-            esCampo ? "" : "text-[19px]",
+            esCampo ? "" : "text-[1.1875rem]",
             elegida ? "font-semibold text-foreground" : "font-medium text-muted-foreground"
           )}
         >
@@ -345,7 +345,7 @@ export function Selector({
         <ChevronDown
           className={cn(
             "shrink-0 text-muted-foreground transition-transform",
-            esCampo ? "size-4" : "h-[18px] w-[18px]",
+            esCampo ? "size-5" : "h-[1.125rem] w-[1.125rem]",
             abierto && "rotate-180"
           )}
         />
@@ -388,7 +388,7 @@ export function Selector({
               tabIndex={-1}
               onKeyDown={alTeclear}
               style={{ maxHeight: coords.alto }}
-              className="w-full overflow-y-auto overscroll-contain rounded-xl border border-border bg-card py-1.5 shadow-2xl"
+              className="w-full overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-1.5 shadow-xl"
             >
               {opciones.map((o, i) => {
                 const esElegida = o.valor === valor
@@ -405,11 +405,11 @@ export function Selector({
                     onMouseEnter={() => !o.disabled && setMarcada(i)}
                     // Alto cómodo a propósito: esto lo usa gente grande en planta.
                     className={cn(
-                      "flex items-center gap-2.5 px-4 py-3 text-[17px]",
+                      "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-[1.0625rem]",
                       o.disabled
                         ? "cursor-not-allowed text-muted-foreground/50"
                         : "cursor-pointer",
-                      i === marcada && !o.disabled && "bg-gold/15",
+                      i === marcada && !o.disabled && "bg-subtle",
                       esElegida
                         ? "font-bold text-foreground"
                         : !o.disabled && "font-medium text-secondary-foreground"
@@ -417,7 +417,7 @@ export function Selector({
                   >
                     <Check
                       className={cn(
-                        "h-[18px] w-[18px] shrink-0 text-gold",
+                        "h-[1.125rem] w-[1.125rem] shrink-0 text-lila",
                         !esElegida && "invisible"
                       )}
                       strokeWidth={2.6}

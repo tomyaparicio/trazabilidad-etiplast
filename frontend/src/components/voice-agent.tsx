@@ -114,7 +114,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
   const dockVisible = dockOpen || expanded || state !== "idle"
 
   return (
-    <div className={`fixed bottom-5 left-[calc(50%+44px)] z-50 flex flex-col items-start gap-2 transition-all duration-200 ${
+    <div className={`fixed bottom-5 left-[calc(50%+2.75rem)] z-50 flex flex-col items-start gap-2 transition-all duration-200 ${
       dockVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
     }`}>
 
@@ -127,7 +127,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
             <div className="flex items-center gap-2">
               <Bot className="w-4 h-4 text-brand dark:text-[#6b7aff]" />
               <span className="text-sm font-semibold text-foreground">Asistente Etiplast</span>
-              <span className="text-[10px] text-muted-foreground/50 hidden sm:block">Ctrl+Espacio</span>
+              <span className="text-[0.625rem] text-muted-foreground/50 hidden sm:block">Ctrl+Espacio</span>
             </div>
             <div className="flex items-center gap-1">
               {/* Toggle wake word */}
@@ -135,7 +135,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
                 <button
                   onClick={toggleWakeWord}
                   title={wakeEnabled ? 'Desactivar "Hola Eti"' : 'Activar "Hola Eti"'}
-                  className={`flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
+                  className={`flex items-center gap-1 text-[0.6875rem] font-medium px-2 py-0.5 rounded-full border transition-colors ${
                     wakeEnabled
                       ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
                       : "text-muted-foreground border-border hover:text-foreground"
@@ -148,7 +148,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
               {history.length > 0 && (
                 <button
                   onClick={clearHistory}
-                  className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded"
+                  className="text-[0.6875rem] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded"
                 >
                   Limpiar
                 </button>
@@ -163,7 +163,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
           {lastAction && <ActionBanner action={lastAction} />}
 
           {/* Mensajes */}
-          <div className="flex-1 overflow-y-auto max-h-80 px-3 py-3 space-y-2 min-h-[80px]">
+          <div className="flex-1 overflow-y-auto max-h-80 px-3 py-3 space-y-2 min-h-[5rem]">
             {history.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-20 gap-2 text-center">
                 <Mic className="w-6 h-6 text-muted-foreground/40" />
@@ -172,7 +172,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
                     ? "Presioná el micrófono o escribí una consulta"
                     : "Escribí una consulta para empezar"}
                 </p>
-                <p className="text-[10px] text-muted-foreground/40">
+                <p className="text-[0.625rem] text-muted-foreground/40">
                   Podés preguntar por clientes, órdenes, editar datos y más
                 </p>
               </div>
@@ -199,7 +199,7 @@ function VoiceAgentContent({ dockOpen = false }: { dockOpen?: boolean }) {
                     {msg.toolsUsed && msg.toolsUsed.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         {msg.toolsUsed.map((t) => (
-                          <span key={t} className="text-[10px] opacity-60 bg-black/10 rounded px-1.5 py-0.5">
+                          <span key={t} className="text-[0.625rem] opacity-60 bg-black/10 rounded px-1.5 py-0.5">
                             {TOOL_LABELS[t]?.replace("...", "").trim() ?? t.replace(/_/g, " ")}
                           </span>
                         ))}

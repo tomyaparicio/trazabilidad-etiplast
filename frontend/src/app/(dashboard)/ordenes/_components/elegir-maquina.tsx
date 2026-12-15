@@ -1,9 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { MarcaAgua } from "@/components/marca-agua"
 import { ChevronLeft, Printer, Sticker, TriangleAlert, type LucideIcon } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Maquina } from "@/lib/api/types"
+import { Badge } from "@/components/ui/badge"
 
 /**
  * Paso 0 del alta de una orden de trabajo: en qué máquina se imprime.
@@ -219,54 +221,46 @@ export function ElegirMaquina({ actual = null, onElegir, onCancelar }: Props) {
   }, [])
 
   return (
-    <div className="min-h-full w-full bg-background">
-      {/* Header azul de marca, igual que el del formulario */}
-      <div className="bg-brand relative overflow-hidden px-5 pt-5 pb-8 text-white sm:px-8 lg:px-10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/logoSOLO.png"
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute -right-10 -top-6 h-52 w-52 select-none object-contain opacity-[0.12] brightness-0 invert"
-        />
-        <button
-          type="button"
-          onClick={onCancelar}
-          className="relative -ml-1 mb-3 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] font-semibold text-white/75 transition-colors hover:text-white"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Volver al formulario
-        </button>
-        <p className="relative text-center text-[11px] font-extrabold uppercase tracking-[0.22em] text-white/65">
-          Nueva orden de trabajo
-        </p>
-        <h1 className="font-brand relative mt-2 text-center text-[32px] leading-tight tracking-tight text-white sm:text-[38px]">
+    <div className="mx-auto w-full max-w-[1300px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+      <button
+        type="button"
+        onClick={onCancelar}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-base font-semibold text-foreground-2 transition-colors hover:text-foreground"
+      >
+        <ChevronLeft className="size-5" />
+        Volver al formulario
+      </button>
+
+      <div className="bg-hero relative isolate overflow-hidden rounded-3xl px-6 py-8 text-center text-white">
+        <MarcaAgua />
+        <p className="text-[0.9375rem] font-semibold text-white/80">Nueva orden de trabajo</p>
+        <h1 className="mt-1 font-display text-[1.75rem] font-bold leading-tight tracking-tight md:text-[2.375rem]">
           ¿En qué máquina se imprime?
         </h1>
       </div>
 
-      <div className="px-5 py-8 sm:px-8 lg:px-10">
+      <div className="space-y-5">
         {sinCatalogo && (
-          <p className="mx-auto mb-6 flex max-w-4xl items-start gap-2.5 rounded-xl border-[1.5px] border-gold/40 bg-gold/10 px-4 py-3 text-[15px] font-bold text-foreground">
-            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-gold" strokeWidth={2.4} />
+          <p className="mx-auto flex max-w-4xl items-start gap-2.5 rounded-2xl bg-warn-soft px-5 py-4 text-base font-semibold text-foreground">
+            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={2.2} />
             No pudimos leer el listado de máquinas. Igual podés elegir una de las tres de siempre y seguir.
           </p>
         )}
 
         {cargando && (
-          <p className="mx-auto max-w-4xl text-center text-[17px] font-semibold text-muted-foreground">
+          <p className="mx-auto max-w-4xl text-center text-[1.0625rem] font-semibold text-foreground-2">
             Buscando las máquinas…
           </p>
         )}
 
         {!cargando && opciones.length === 0 && (
-          <p className="mx-auto flex max-w-4xl items-start gap-2.5 rounded-xl border-[1.5px] border-gold/40 bg-gold/10 px-4 py-3 text-[15px] font-bold text-foreground">
-            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-gold" strokeWidth={2.4} />
+          <p className="mx-auto flex max-w-4xl items-start gap-2.5 rounded-2xl bg-warn-soft px-5 py-4 text-base font-semibold text-foreground">
+            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={2.2} />
             No hay impresoras cargadas. Pedile a un administrador que las agregue en Administración → Máquinas.
           </p>
         )}
 
-        <div className="mx-auto grid max-w-4xl grid-cols-1 gap-5 sm:grid-cols-3">
+        <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
           {opciones.map((o) => {
             /* Por NOMBRE, no por id. Los ids de las tarjetas los arma
                `armarOpciones` —"venus", "reinaflex", "autoadhesiva" o
@@ -289,36 +283,32 @@ export function ElegirMaquina({ actual = null, onElegir, onCancelar }: Props) {
                 key={o.id}
                 type="button"
                 onClick={() => onElegir({ id: o.id, label: o.label, valor: o.valor })}
-                className={`group flex min-h-[210px] flex-col items-center gap-4 rounded-2xl border-[3px] p-6 text-center transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/60 ${
+                className={`group flex min-h-[13.125rem] flex-col items-center justify-center gap-4 rounded-3xl p-6 text-center shadow-card transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   elegida
-                    ? "border-gold bg-gold/10"
-                    : "border-border bg-secondary/30 hover:border-gold hover:bg-secondary/60"
+                    ? "bg-card ring-2 ring-lila"
+                    : "bg-card hover:ring-2 hover:ring-lila/50"
                 }`}
               >
                 <span
-                  className={`grid h-16 w-16 shrink-0 place-items-center rounded-full border-[2.5px] transition ${
-                    elegida ? "border-gold bg-gold text-gold-foreground" : "border-gold/50 bg-gold/15 text-gold"
+                  className={`grid size-16 shrink-0 place-items-center rounded-full transition ${
+                    elegida ? "bg-primary text-primary-foreground" : "bg-lila-soft text-lila"
                   }`}
                 >
-                  <o.icon className="h-8 w-8" strokeWidth={2.2} />
+                  <o.icon className="size-8" strokeWidth={1.75} />
                 </span>
-                <span className="text-[26px] font-extrabold leading-tight text-foreground">{o.label}</span>
+                <span className="font-display text-[1.625rem] font-bold leading-tight text-foreground">{o.label}</span>
                 {o.alias.length > 0 && (
-                  <span className="text-[13.5px] font-semibold text-muted-foreground">
+                  <span className="text-[0.9375rem] text-foreground-2">
                     También figura como {o.alias.join(" · ")}
                   </span>
                 )}
-                {elegida && (
-                  <span className="rounded-full bg-gold px-3 py-1 text-[12px] font-extrabold uppercase tracking-wider text-gold-foreground">
-                    Elegida
-                  </span>
-                )}
+                {elegida && <Badge variant="lleno">Elegida</Badge>}
               </button>
             )
           })}
         </div>
 
-        <p className="mx-auto mt-7 max-w-4xl text-center text-[15px] font-semibold text-muted-foreground">
+        <p className="mx-auto max-w-4xl text-center text-base text-foreground-2">
           Tocá la máquina y seguimos con el resto de la orden.
         </p>
       </div>

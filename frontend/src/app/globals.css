@@ -47,6 +47,25 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  --font-mono: var(--font-dm-mono);
+  --color-foreground-2: var(--foreground-2);
+  --color-subtle: var(--subtle);
+  --color-lila: var(--lila);
+  --color-lila-soft: var(--lila-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-nav-on: var(--nav-on);
+  --color-nav-on-foreground: var(--nav-on-foreground);
+  --color-nav-dot: var(--nav-dot);
+  --shadow-card: var(--shadow-card);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
   /* Gold legible para TEXTO: oscuro sobre fondos claros, brillante en oscuro.
@@ -84,7 +103,7 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 1rem; /* rounded-3xl = 28px: el radio de las tarjetas bento */
 
   /* ── Escalas de marca Etiplast (de la web oficial) — referencia absoluta ── */
   --primary-50: #eeeeff;
@@ -112,93 +131,129 @@
   --surface-500: #454a78;
 }
 
-/* ── Tema por defecto: DARK EDITORIAL "Panel Etiplast" (mockup aprobado) ──
-   Vistas navy calmo #0b0d1e, cards #14172f, acento amarillo, azul de marca
-   reservado al hero (bg-brand). Es el default (:root) para evitar flash claro. */
+/* ── Rediseño 2027 "bento Etiplast" (canvas aprobado 15/12/2026) ──
+   Oscuro = default (:root) para evitar flash claro. Azules de Etiplast; el
+   amarillo #F5EB4A SÓLO en detalles chicos (puntos, chips, etiqueta de
+   ubicación): en bloques grandes "quema los ojos". */
 :root,
 [data-theme="dark"] {
-  --background: #0b0d1e;
-  --foreground: #f3f4fc;
-  --card: #14172f;
-  --card-foreground: #f3f4fc;
-  --popover: #1c2040;
-  --popover-foreground: #f3f4fc;
-  --primary: #5b61e6;
+  --background: #0b0d2a;
+  --foreground: #f5f6fc;
+  --foreground-2: #c4c6e8;
+  --card: #15184a;
+  --card-foreground: #f5f6fc;
+  --subtle: #20245c;
+  --popover: #20245c;
+  --popover-foreground: #f5f6fc;
+  --primary: #4f55e0;
   --primary-foreground: #ffffff;
-  --secondary: #1c2040;
-  --secondary-foreground: #c3c6e6;
-  --muted: #14172f;
-  --muted-foreground: #8286b0;
-  --accent: #1c2040;
-  --accent-foreground: #f3f4fc;
-  --destructive: #fb7185;
-  --border: rgba(159, 164, 214, 0.12);
-  --input: rgba(159, 164, 214, 0.20);
-  --ring: #5b61e6;
+  --secondary: #20245c;
+  --secondary-foreground: #c4c6e8;
+  --muted: #20245c;
+  --muted-foreground: #9da0cf;
+  --accent: #20245c;
+  --accent-foreground: #f5f6fc;
+  --destructive: #ff8f85;
+  --border: #2d3170;
+  --input: #2d3170;
+  --ring: #a9adff;
+  --lila: #a9adff;
+  --lila-soft: rgba(169, 173, 255, 0.26);
+  --ok: #6fdb9e;
+  --ok-soft: rgba(111, 219, 158, 0.14);
+  --warn: #efe37a;
+  --warn-soft: rgba(239, 227, 122, 0.13);
+  --bad: #ff8f85;
+  --bad-soft: rgba(255, 143, 133, 0.15);
+  --info: #b9bcff;
+  --info-soft: rgba(169, 173, 255, 0.18);
+  --neutral: #c4c6e8;
+  --neutral-soft: rgba(196, 198, 232, 0.12);
+  --nav-on: #ffffff;
+  --nav-on-foreground: #1d206b;
+  --nav-dot: #292d96;
+  --shadow-card: none;
   --gold: #f5eb4a;
   --gold-text: #f5eb4a;
   --gold-foreground: #12142e;
-  --chart-1: #8a8dff;
-  --chart-2: #5b61e6;
-  --chart-3: #f5eb4a;
-  --chart-4: #34d399;
-  --chart-5: #b9bbe8;
-  /* Sidebar — navy oscuro (seamless con las vistas, hairline a la derecha) */
-  --sidebar: #0b0d1e;
+  --chart-1: #8a8fff;
+  --chart-2: #f5eb4a;
+  --chart-3: #d3d5ff;
+  --chart-4: #555a92;
+  --chart-5: #ff8f85;
+  --sidebar: #0b0d2a;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #f5eb4a;
   --sidebar-primary-foreground: #12142e;
-  --sidebar-accent: rgba(91, 97, 230, 0.14);
+  --sidebar-accent: rgba(169, 173, 255, 0.14);
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgba(159, 164, 214, 0.12);
+  --sidebar-border: #2d3170;
   --sidebar-ring: #f5eb4a;
 }
 
-/* Modo claro (alternativo, vía toggle) — paleta clara de la marca */
 [data-theme="light"] {
-  --background: #f6f7fb;
-  --foreground: #141733;
+  --background: #ecedf7;
+  --foreground: #13163f;
+  --foreground-2: #4a4e78;
   --card: #ffffff;
-  --card-foreground: #141733;
+  --card-foreground: #13163f;
+  --subtle: #f1f2fa;
   --popover: #ffffff;
-  --popover-foreground: #141733;
+  --popover-foreground: #13163f;
   --primary: #292d96;
   --primary-foreground: #ffffff;
-  --secondary: #eef0f7;
+  --secondary: #f1f2fa;
   --secondary-foreground: #292d5c;
-  --muted: #f0f1f8;
-  --muted-foreground: #6b6f91;
-  --accent: #eef0ff;
-  --accent-foreground: #1b1e75;
-  --destructive: #dc2626;
-  --border: #e7e8f2;
-  --input: #e7e8f2;
+  --muted: #f1f2fa;
+  --muted-foreground: #61658c;
+  --accent: #e3e4fa;
+  --accent-foreground: #1d206b;
+  --destructive: #b8322a;
+  --border: #e0e2f0;
+  --input: #e0e2f0;
   --ring: #292d96;
+  --lila: #292d96;
+  --lila-soft: rgba(41, 45, 150, 0.13);
+  --ok: #1b7a44;
+  --ok-soft: #ddf3e6;
+  --warn: #5f5700;
+  --warn-soft: #faf3b4;
+  --bad: #b8322a;
+  --bad-soft: #fbe3e0;
+  --info: #292d96;
+  --info-soft: #e3e4fa;
+  --neutral: #4a4e78;
+  --neutral-soft: #ecedf5;
+  --nav-on: #1d206b;
+  --nav-on-foreground: #ffffff;
+  --nav-dot: #f5eb4a;
+  --shadow-card: 0 1px 2px rgba(19, 22, 63, 0.04), 0 10px 30px rgba(19, 22, 63, 0.07);
   --gold: #f5eb4a;
-  /* Dorado para TEXTO en claro. El valor anterior (#8a7200) daba 4,37:1 sobre
-     --background #f6f7fb: por debajo del 4,5 de AA. #806900 es la misma hue
-     (49°) y la misma saturación, dos puntos de luminosidad más abajo — sigue
-     leyéndose dorado, no marrón — y pasa AA sobre TODAS las superficies claras:
-       #ffffff card 5,33:1 · #f6f7fb background 4,98:1 · #eef0ff accent 4,71:1
-       #eef0f7 secondary 4,68:1 · #f0f1f8 muted 4,73:1
-     Sobre bg-brand (#292d96) da 2,06:1, pero bg-brand NO sigue el tema: ahí va
-     text-brand-yellow (--etiplast-500), no text-gold. */
+  /* Dorado para TEXTO en claro: #806900 pasa AA sobre todas las superficies claras. */
   --gold-text: #806900;
   --gold-foreground: #141733;
   --chart-1: #292d96;
-  --chart-2: #4f54d6;
-  --chart-3: #f5eb4a;
-  --chart-4: #8a8fe0;
-  --chart-5: #b6b9d8;
-  /* Sidebar — panel de marca azul (constante en ambos temas) */
-  --sidebar: #292d96;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: #f5eb4a;
-  --sidebar-primary-foreground: #101248;
-  --sidebar-accent: rgba(255, 255, 255, 0.10);
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgba(255, 255, 255, 0.10);
-  --sidebar-ring: #f5eb4a;
+  --chart-2: #ede02a;
+  --chart-3: #9a9ee6;
+  --chart-4: #c3c5d8;
+  --chart-5: #e0574c;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #13163f;
+  --sidebar-primary: #1d206b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f2fa;
+  --sidebar-accent-foreground: #13163f;
+  --sidebar-border: #e0e2f0;
+  --sidebar-ring: #292d96;
+}
+
+/* Escala de escritorio: en monitores (≥1280px) el ERP entero se achica parejo,
+   como el zoom del navegador pero sin romper alturas ni desplegables (todo va en
+   rem). La escala depende del ALTO de la ventana: un monitor de 1366×768 (≈650px
+   útiles) queda en ~11,6px de base y uno de 1920×1080 (≈930px) en 13px.
+   Celular y tablet quedan al 100%. Para ajustar la densidad, tocar SÓLO esto. */
+@media (min-width: 1280px) {
+  html { font-size: clamp(11.5px, calc(8.25px + 0.5vh), 13px); }
 }
 
 @layer base {
@@ -210,6 +265,19 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+  }
+  /* El autocompletado del navegador pinta los campos de celeste claro (Chrome
+     #E8F0FE) y en modo oscuro quedan como manchas blancas. Se tapa con la
+     superficie del tema y se conserva el color del texto. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    box-shadow: 0 0 0 1000px var(--subtle) inset;
+    transition: background-color 9999s ease-out 0s;
   }
 }
 
@@ -265,14 +333,27 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-/* Fondo del hero: gradiente que arranca en el azul oscuro (arriba) y aclara al
-   azul de marca — evita la costura dura contra el top-bar oscuro. */
+/* Degradé "hero" de marca: las tarjetas azules se quedan azules en claro y
+   oscuro (fuente única; el único color de tema hard-codeado a propósito). */
 @utility bg-hero {
-  background-image: linear-gradient(
-    180deg,
-    var(--color-brand-strong) 0%,
-    var(--color-brand) 62%
-  );
+  background-image:
+    radial-gradient(100% 120% at 0% 0%, #4248c9 0%, rgba(66, 72, 201, 0) 60%),
+    linear-gradient(135deg, #2e33a6 0%, #292d96 45%, #1d206b 100%);
+}
+
+/* Marca de agua de Etiplast sobre los bloques azules (componente MarcaAgua).
+   Cuadrada, alta como el bloque (con piso y tope: en las franjas bajas queda
+   más grande que el bloque y se ve como un arco), corrida hacia afuera para
+   que la esquina de abajo a la derecha la corte. Un bloque puede cambiar el alto con
+   `--marca-alto`. El padre lleva `relative isolate overflow-hidden`. */
+.eti-marca {
+  position: absolute; right: 0; bottom: 0; z-index: -1; pointer-events: none;
+  height: clamp(9rem, var(--marca-alto, 120%), 13rem); width: auto; aspect-ratio: 1 / 1;
+  transform: translate(18%, 30%);
+  color: #fff; opacity: 0.1;
+}
+@media (min-width: 640px) {
+  .eti-marca { height: clamp(11rem, var(--marca-alto, 120%), 26rem); }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -299,37 +380,57 @@
 }
 .eti-emerge { transform-origin: top center; animation: eti-emerge 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
-/* Card base: plana con profundidad sutil (theme-aware) + hover con elevación */
+/* Card base del bento: 28px, fondo de tarjeta, sombra suave en claro (en
+   oscuro el token --shadow-card vale `none`; ahí separa el color de fondo). */
 .stat-card {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  background: linear-gradient(158deg, color-mix(in srgb, var(--card), #ffffff 3%), var(--card));
-  border: 1px solid var(--border);
-  box-shadow: 0 26px 50px -18px rgba(20, 23, 75, 0.30), 0 8px 18px -8px rgba(20, 23, 75, 0.14);
-  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.3s, box-shadow 0.3s;
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.3s;
 }
-.stat-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--primary) 32%, transparent);
-  box-shadow: 0 34px 60px -18px rgba(20, 23, 75, 0.38), 0 10px 22px -8px rgba(20, 23, 75, 0.18);
-}
-/* En oscuro las cards son planas (sin glows): sólo un realce interno sutil. */
-[data-theme="dark"] .stat-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 26px 50px -34px rgba(0, 0, 0, 0.6); }
-[data-theme="dark"] .stat-card:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 60px -30px rgba(0, 0, 0, 0.7); }
+.stat-card:hover { transform: translateY(-2px); }
 
-/* Card "hero" rellena (KPI destacado) y banner de saludo — azul de marca
-   PLANO (#292d96), sin degradés ni glows: decisión del usuario (2026-08-30). */
+/* Card "hero" rellena (KPI destacado) y banner de saludo: degradé azul de
+   Etiplast que NO cambia con el tema. El amarillo va sólo en detalles chicos. */
 .stat-hero, .dash-banner {
   border: none;
   color: #fff;
-  background: var(--color-brand);
-  box-shadow: 0 26px 50px -18px rgba(20, 23, 75, 0.32), 0 8px 18px -8px rgba(20, 23, 75, 0.16);
+  background-image:
+    radial-gradient(100% 120% at 0% 0%, #4248c9 0%, rgba(66, 72, 201, 0) 60%),
+    linear-gradient(135deg, #2e33a6 0%, #292d96 45%, #1d206b 100%);
+  background-color: #292d96;
+  box-shadow: none;
 }
-[data-theme="dark"] .stat-hero, [data-theme="dark"] .dash-banner { box-shadow: none; }
+.stat-hero { border-radius: 28px; }
 .dash-banner {
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 28px;
+}
+
+/* Piezas de número para tarjetas KPI (capa `components`: una utility de
+   Tailwind en el elemento las pisa). Uso: <p class="stat-label">…</p>
+   <p class="stat-num">1.234</p>. Código de orden: <span class="ot-code">. */
+@layer components {
+  .stat-num {
+    font-family: "Century Gothic", var(--font-questrial), var(--font-brand), system-ui, sans-serif;
+    font-size: 2.375rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 768px) { .stat-num { font-size: 2.75rem; } }
+  .stat-num--sm { font-size: 2rem; }
+  .stat-label { font-size: 0.9375rem; font-weight: 600; color: var(--foreground-2); }
+  .ot-code {
+    font-family: var(--font-dm-mono), ui-monospace, monospace;
+    font-weight: 500;
+    font-size: 0.9375rem;
+    color: var(--lila);
+    white-space: nowrap;
+  }
 }
 
 /* ── Wizard Nueva OT: campos BLANCOS (alto contraste, usuarios mayores) ──
@@ -339,7 +440,7 @@
 .ot-wizard select,
 .ot-wizard textarea {
   min-height: 46px;
-  font-size: 15.5px;
+  font-size: 0.9688rem;
   font-weight: 600;
   border-radius: 12px;
   background: #ffffff !important;
@@ -424,7 +525,7 @@
   border-bottom: 2.5px solid #0f0c44;
   padding: 0 2px 4px;
   margin-bottom: 16px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 800;
   color: #0f0c44;
   letter-spacing: 0.12em;
@@ -439,7 +540,7 @@
    da 6,37:1. */
 .ficha-rotulo {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 800;
   /* #5a5f6e daba 6,37:1 y alcanzaba el mínimo, pero el mínimo no es la meta
      con los usuarios grandes de la planta: #3a3f52 da 9,9:1 y el rótulo deja
@@ -464,7 +565,7 @@
   min-height: 34px !important;
   /* 17 px y no 15: el valor impreso mide 16,5 y esta pantalla la usa gente
      grande. El rótulo puede ser chico —es una etiqueta—; el DATO no. */
-  font-size: 17px !important;
+  font-size: 1.0625rem !important;
   font-weight: 700;
   color: #111 !important;
   background: transparent !important;
@@ -501,14 +602,14 @@
 /* 17 px y negrita, igual que `.ficha-campo`: al lado de «Ancho» y «Micronaje»
    el «Blanco» del color se veía más chico y más flaco que los números, como
    si fuera un dato de segunda. */
-.ficha-selector > button > span { font-size: 17px; font-weight: 700; color: #111; }
+.ficha-selector > button > span { font-size: 1.0625rem; font-weight: 700; color: #111; }
 .ficha-selector > button > svg { color: #888; }
 .ficha-selector-panel ul {
   background: #ffffff;
   border-color: #d0d3e0;
   box-shadow: 0 18px 40px -16px rgba(15, 12, 68, 0.35);
 }
-.ficha-selector-panel li { color: #333; font-size: 15px; padding: 10px 14px; }
+.ficha-selector-panel li { color: #333; font-size: 0.9375rem; padding: 10px 14px; }
 .ficha-selector-panel li[aria-selected="true"] { color: #0f0c44; font-weight: 700; }
 /* El tilde de la opción elegida, en azul de marca. */
 .ficha-selector-panel li svg { color: #0f0c44; }
@@ -519,7 +620,7 @@
   border-bottom-color: #c0c4d8 !important;
   min-height: 30px;   /* a la misma altura que el resto de los campos */
 }
-.ficha .relative > div[class*="border-b"] span { color: #111; font-size: 15px; }
+.ficha .relative > div[class*="border-b"] span { color: #111; font-size: 0.9375rem; }
 .ficha .relative > div[class*="border-b"] svg { color: #888; }
 .ficha .absolute {
   background: #ffffff;
@@ -544,7 +645,7 @@
 .ficha .absolute div[class*="uppercase"] {
   background: #eceef5 !important;
   color: #5a5f6e !important;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 /* Cada marca del listado */
@@ -552,15 +653,15 @@
 .ficha .absolute button:hover { background: #eef1f8 !important; }
 .ficha .absolute button[class*="bg-primary"] { background: #e9ecfa !important; }
 .ficha .absolute button svg { color: #0f0c44; }
-.ficha .absolute button p { color: #111 !important; font-size: 15px; }
+.ficha .absolute button p { color: #111 !important; font-size: 0.9375rem; }
 /* El renglón de abajo («3 productos»): secundario, pero legible. */
-.ficha .absolute button p + p { color: #6b7185 !important; font-size: 12px; }
+.ficha .absolute button p + p { color: #6b7185 !important; font-size: 0.75rem; }
 
 /* «Sin resultados», «Escribí para buscar», «Buscando…» */
 .ficha .absolute div[class*="text-center"],
 .ficha .absolute div[class*="justify-center"] {
   color: #5a5f6e !important;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 
 /* Tabla de bobinas: celdas con marco, como la del papel. */
@@ -569,7 +670,7 @@
   background: #eceef5;
   border: 1px solid #d0d3e0;
   padding: 6px 10px;
-  font-size: 10.5px;
+  font-size: 0.6562rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -593,69 +694,52 @@
 
 /* Pill de variación (verde sube / rojo baja) */
 .delta-pill {
-  display: inline-flex; align-items: center; gap: 3px;
-  background: rgba(52, 211, 153, 0.14); color: #34d399;
-  font-size: 11px; font-weight: 600; padding: 3px 9px 3px 7px;
-  border-radius: 99px; border: 1px solid rgba(52, 211, 153, 0.22);
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--ok-soft); color: var(--ok);
+  font-size: 0.875rem; font-weight: 600; padding: 3px 10px 3px 8px;
+  border-radius: 999px; border: 0;
 }
-.delta-pill.is-down {
-  background: rgba(251, 113, 133, 0.14); color: #fb7185; border-color: rgba(251, 113, 133, 0.22);
-}
+.delta-pill.is-down { background: var(--bad-soft); color: var(--bad); }
 
-/* ── Editorial: composición tipo revista (números protagonistas, hairlines, menos cajas) ── */
-.ed-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted-foreground); }
-.ed-figure { font-family: "Century Gothic", var(--font-questrial), var(--font-brand), system-ui, sans-serif; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 0.92; }
+/* ── Editorial: números protagonistas, hairlines, islas bento ── */
+.ed-eyebrow { font-size: 0.9375rem; font-weight: 600; color: var(--foreground-2); }
+.ed-figure { font-family: "Century Gothic", var(--font-questrial), var(--font-brand), system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
 /* Franja de stats separada por hairlines verticales (sin cajas) */
 .ed-strip > * + * { border-left: 1px solid var(--border); }
-/* Zona "isla": sólo contorno fino + esquinas suaves, fondo casi transparente.
-   En MODO CLARO lleva sombra suave para despegarse del fondo blanco; en oscuro
-   queda plana (decisión del usuario: sin glows sobre navy). */
+/* Isla = tarjeta bento: 28px, fondo de tarjeta, sombra de token. */
 .ed-island {
-  border: 1px solid var(--border);
-  border-radius: 26px;
-  background: color-mix(in srgb, var(--card) 60%, transparent);
-  box-shadow: 0 26px 50px -18px rgba(20, 23, 75, 0.30), 0 8px 18px -8px rgba(20, 23, 75, 0.14);
+  border: 0;
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
 }
-/* Islas clickeables (accesos rápidos): al hover la sombra se agranda. */
-a.ed-island:hover { box-shadow: 0 34px 60px -18px rgba(20, 23, 75, 0.38), 0 10px 22px -8px rgba(20, 23, 75, 0.18); }
-[data-theme="dark"] .ed-island,
-[data-theme="dark"] a.ed-island:hover { box-shadow: none; }
-/* Islas con color (fondo tintado por sección) */
+/* Islas clickeables (accesos rápidos): leve elevación al hover. */
+a.ed-island { transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+a.ed-island:hover { transform: translateY(-2px); }
+/* Variantes con tinte (todas sobre tokens, sin amarillo en bloques). */
 .ed-island--blue {
-  background: radial-gradient(130% 130% at 100% 0%, rgba(124, 136, 255, 0.16), transparent 52%), var(--card);
-  border-color: rgba(124, 136, 255, 0.20);
+  background: linear-gradient(var(--lila-soft), var(--lila-soft)), var(--card);
 }
-/* Isla dorada: en claro el tinte amarillo sobre blanco ensucia → tinte azul. */
-.ed-island--gold {
-  background: radial-gradient(130% 130% at 100% 0%, rgba(41, 45, 150, 0.07), transparent 52%), var(--card);
-  border-color: rgba(41, 45, 150, 0.16);
-}
-[data-theme="dark"] .ed-island--gold {
-  background: radial-gradient(130% 130% at 100% 0%, rgba(245, 235, 74, 0.13), transparent 52%), var(--card);
-  border-color: rgba(245, 235, 74, 0.22);
-}
+.ed-island--gold { background: var(--subtle); }
 .ed-island--green {
-  background: radial-gradient(130% 130% at 100% 0%, rgba(67, 214, 163, 0.13), transparent 52%), var(--card);
-  border-color: rgba(67, 214, 163, 0.22);
+  background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--card);
 }
-/* Isla rellena con el azul de marca Etiplast (#292d96) PLANO — igual que el
-   hero de etiplastargentina.com (sin degradé ni glow, decisión del usuario). */
+/* Isla de marca: el degradé azul de Etiplast, igual en claro y oscuro. */
 .ed-island--brand {
-  background: var(--color-brand);
-  border-color: transparent;
+  background-image:
+    radial-gradient(100% 120% at 0% 0%, #4248c9 0%, rgba(66, 72, 201, 0) 60%),
+    linear-gradient(135deg, #2e33a6 0%, #292d96 45%, #1d206b 100%);
+  background-color: #292d96;
   color: #fff;
-  /* Hereda la sombra de .ed-island en claro; en oscuro la anula la regla de arriba. */
+  box-shadow: none;
 }
-.ed-island--brand .ed-eyebrow { color: rgba(255, 255, 255, 0.72); }
+.ed-island--brand .ed-eyebrow { color: rgba(255, 255, 255, 0.82); }
 .ed-hair { height: 1px; width: 100%; background: var(--border); }
 
 /* Barras del gráfico mensual */
 .bar-grow { transform-origin: bottom; animation: eti-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.bar-fill { background: linear-gradient(180deg, rgba(138, 141, 255, 0.5), rgba(138, 141, 255, 0.12)); }
-.bar-fill--hot {
-  background: linear-gradient(180deg, var(--primary), #49c2ff);
-  box-shadow: 0 0 24px rgba(73, 194, 255, 0.4);
-}
+.bar-fill { background: color-mix(in srgb, var(--chart-1) 35%, transparent); border-radius: 10px 10px 4px 4px; }
+.bar-fill--hot { background: var(--chart-1); border-radius: 10px 10px 4px 4px; }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {

@@ -7,6 +7,8 @@ import { api } from "@/lib/api"
 import { ApiError } from "@/lib/api/client"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Pagination } from "@/components/ui/pagination"
 import { PageHeader } from "@/components/ui/page-header"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { ClienteNuevoDialog } from "@/app/(dashboard)/clientes/_components/cliente-nuevo-dialog"
@@ -17,13 +19,13 @@ import { tamanioDesdeNombre } from "@/components/presentacion-card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
 } from "@/components/ui/dialog"
 import {
   Building2, Plus, Pencil, Loader2,
-  Search, Boxes, AlertCircle, Eye, Trash2, X,
-  ChevronLeft, ChevronRight, RefreshCw,
+  Search, Boxes, AlertCircle, Trash2,
+  ChevronLeft, ArrowUpRight, Tag, RefreshCw,
 } from "lucide-react"
 
 const PER_PAGE = 30
@@ -74,16 +76,15 @@ interface RazonSocialDetalle extends RazonSocialRow {
   marcas: MarcaDetalle[]
 }
 
-// ─── Rubro colors ────────────────────────────────────────────────────────────
-const RUBRO_COLOR: Record<string, string> = {
-  Agua:             "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-  "Jugos-Gaseosas": "bg-orange-500/10 text-orange-400 border-orange-500/20",
-  Limpieza:         "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  Agroquimicos:     "bg-red-500/10 text-red-400 border-red-500/20",
-  Aceite:           "bg-amber-500/10 text-amber-400 border-amber-500/20",
+// ─── Rubro → variante del Badge ──────────────────────────────────────────────
+const RUBRO_VARIANT: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> = {
+  Agua: "info",
+  "Jugos-Gaseosas": "warn",
+  Limpieza: "ok",
+  Agroquimicos: "bad",
+  Aceite: "warn",
 }
-const rubroColor = (r?: string | null) =>
-  RUBRO_COLOR[r ?? ""] ?? "bg-muted/50 text-muted-foreground border-border"
+const rubroVariant = (r?: string | null) => RUBRO_VARIANT[r ?? ""] ?? "neutral"
 
 /** El tamaño es lo que identifica una presentación de un vistazo:
  *  "Agua x 500 ml" → "500 ml". Sin " x " se muestra el nombre entero. */
@@ -103,16 +104,18 @@ function CampoRS({ label, value, onChange, full = false }: {
   full?: boolean
 }) {
   return (
-    <div className={`space-y-1.5 ${full ? "col-span-2" : ""}`}>
-      <label className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">{label}</label>
-      <Input value={value} onChange={onChange}
-        className="h-9 rounded-lg border-border bg-input text-sm focus-visible:border-gold/40 focus-visible:ring-gold/10" />
+    <div className={`space-y-1.5 ${full ? "sm:col-span-2" : ""}`}>
+      <label className="block text-sm font-bold text-foreground">{label}</label>
+      <Input value={value} onChange={onChange} />
     </div>
   )
 }
 
-// ─── Detail dialog ────────────────────────────────────────────────────────────
-function DetalleMarcasDialog({
+// ─── Panel de detalle (columna lateral) ──────────────────────────────────────
+/** Lo que responde «¿qué marcas hace esta empresa?». La ficha técnica completa
+ *  vive en el cliente: desde cada marca se salta a ella. En celular ocupa toda
+ *  la pantalla (lista → detalle en 2 pasos) y «Volver» regresa a la lista. */
+function DetalleMarcasPanel({
   rs, onClose, onEdit, onAgregarMarca,
 }: {
   rs: RazonSocialRow
@@ -136,143 +139,111 @@ function DetalleMarcasDialog({
   useEffect(() => { fetchDetalle() }, [fetchDetalle])
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent
-        showCloseButton={false}
-        // Radix enfoca el primer elemento al abrir y eso dejaba el "Editar"
-        // resaltado con su anillo de foco, como si estuviera apretado. El foco
-        // se queda en el diálogo: Escape y el tabulado siguen funcionando.
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className="flex max-h-[88vh] w-[95vw] max-w-[1100px] flex-col overflow-hidden border-border bg-card p-0"
-      >
+    <section
+      aria-label={`Detalle de ${rs.razon_social}`}
+      className="rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card lg:sticky lg:top-6"
+    >
+      <Button variant="ghost" size="sm" onClick={onClose} className="-ml-2 mb-2 lg:hidden">
+        <ChevronLeft />Volver a la lista
+      </Button>
 
-        {/* Cabecera: mismo lenguaje que el banner de las páginas — azul de marca,
-            redondeado abajo, identidad grande y acciones a la derecha. */}
-        <div className="bg-hero relative shrink-0 overflow-hidden rounded-b-3xl px-7 pb-7 pt-7 text-white">
-          <Building2 aria-hidden className="pointer-events-none absolute -right-6 -top-10 size-48 text-white/[0.06]" strokeWidth={0.8} />
-          <div className="relative flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">Entidad legal</p>
-              <DialogTitle className="mt-1.5 font-display text-[30px] font-bold leading-[1.05] tracking-tight text-white">
-                {rs.razon_social}
-              </DialogTitle>
-              <DialogDescription asChild>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-baseline gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">CUIT</span>
-                    <span className="font-mono text-[13px] font-bold tabular-nums text-white">{rs.cuit || "—"}</span>
-                  </span>
-                  <span className="inline-flex items-baseline gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">N° Cliente</span>
-                    <span className="font-mono text-[13px] font-bold tabular-nums text-white">{rs.numero ?? "—"}</span>
-                  </span>
-                  <span className="inline-flex items-center rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[13px] font-semibold text-white">
-                    {rs.cantidad_marcas} marca{rs.cantidad_marcas !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              </DialogDescription>
-            </div>
-            {/* Editar y cerrar son un par: misma altura, mismo lenguaje. El anillo
-                de foco del Button base es lavanda y sobre el azul se ve como un
-                borde doble mal dibujado — se reemplaza por uno blanco. */}
-            <div className="flex shrink-0 items-center gap-2">
-              {/* Sin esta acción el usuario terminaba creando otra razón social
-                  con el mismo N° de cliente, porque era el único camino visible. */}
-              <Button
-                onClick={onAgregarMarca}
-                className="h-10 gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20 focus-visible:border-white/60 focus-visible:ring-2 focus-visible:ring-white/30"
-              >
-                <Plus className="size-4" />Agregar marca
-              </Button>
-              <Button
-                onClick={onEdit}
-                className="h-10 gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20 focus-visible:border-white/60 focus-visible:ring-2 focus-visible:ring-white/30"
-              >
-                <Pencil className="size-4" />Editar
-              </Button>
-              <DialogClose
-                aria-label="Cerrar"
-                className="grid size-10 place-items-center rounded-xl border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:border-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-              >
-                <X className="size-[18px]" />
-              </DialogClose>
-            </div>
+      <p className="text-[0.9375rem] font-semibold text-foreground-2">Entidad legal</p>
+      <h2 className="mt-1 font-display text-[1.75rem] leading-[1.05] font-bold tracking-tight text-foreground">
+        {rs.razon_social}
+      </h2>
+
+      <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3 rounded-[1.25rem] bg-subtle px-5 py-4">
+        <div>
+          <p className="text-sm font-semibold text-muted-foreground">CUIT</p>
+          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-foreground">{rs.cuit || "—"}</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-muted-foreground">N° Cliente</p>
+          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-foreground">{rs.numero ?? "—"}</p>
+        </div>
+      </div>
+
+      {/* Sin «Agregar marca» el usuario terminaba creando otra razón social
+          con el mismo N° de cliente, porque era el único camino visible. */}
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        <Button onClick={onAgregarMarca}>
+          <Plus />Agregar marca
+        </Button>
+        <Button variant="outline" onClick={onEdit} className="shadow-none">
+          <Pencil />Editar
+        </Button>
+      </div>
+
+      <h3 className="mt-6 font-display text-[1.1875rem] font-bold text-foreground">
+        Marcas vinculadas
+        <sup className="ml-1 text-sm font-semibold text-muted-foreground">{data ? data.marcas.length : rs.cantidad_marcas}</sup>
+      </h3>
+
+      <div className="mt-3 space-y-3">
+        {loading ? (
+          <div className="flex items-center justify-center gap-3 py-10 text-base text-foreground-2">
+            <Loader2 className="size-5 animate-spin" />Cargando marcas…
           </div>
-        </div>
-
-        {/* Cuerpo: esto responde "¿qué marcas hace esta empresa?". La ficha
-            técnica completa vive en el cliente — desde acá se salta a ella. */}
-        <div className="flex-1 overflow-y-auto px-7 py-6">
-          {loading ? (
-            <div className="flex items-center justify-center gap-3 py-16 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />Cargando marcas…
+        ) : fetchError ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <div className="flex items-center gap-2 rounded-2xl bg-bad-soft p-3 text-sm font-semibold text-bad">
+              <AlertCircle className="size-4 shrink-0" />{fetchError}
             </div>
-          ) : fetchError ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-              <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
-                <AlertCircle className="size-4 shrink-0" />{fetchError}
-              </div>
-              <Button variant="outline" size="sm" onClick={fetchDetalle} className="gap-1.5">
-                <RefreshCw className="size-3.5" />Reintentar
-              </Button>
+            <Button variant="outline" size="sm" onClick={fetchDetalle}>
+              <RefreshCw />Reintentar
+            </Button>
+          </div>
+        ) : !data || data.marcas.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <div className="flex size-14 items-center justify-center rounded-full bg-subtle">
+              <Boxes className="size-7 text-muted-foreground" strokeWidth={1.5} />
             </div>
-          ) : !data || data.marcas.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
-              <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-muted/30">
-                <Boxes className="size-7 opacity-30" strokeWidth={1.5} />
-              </div>
-              <p className="text-sm font-medium">Sin marcas vinculadas</p>
-              <p className="text-xs text-muted-foreground/60">Las marcas se vinculan desde la ficha del cliente</p>
-            </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {data.marcas.map((marca) => (
-                <Link
-                  key={marca.id}
-                  href={`/clientes/${marca.id}`}
-                  className="group flex flex-col rounded-xl border border-border bg-muted/10 p-5 transition-colors hover:border-primary/40 hover:bg-muted/30"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-display text-[21px] font-bold leading-tight tracking-tight text-foreground">
-                      {marca.marca || <span className="italic text-muted-foreground">Sin nombre</span>}
-                    </h3>
-                    {marca.rubro && (
-                      <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${rubroColor(marca.rubro)}`}>
-                        {marca.rubro}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-1 font-mono text-[11.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                    {marca.productos.length === 0
-                      ? "sin presentaciones"
-                      : `${marca.productos.length} presentacio${marca.productos.length === 1 ? "n" : "nes"}`}
-                  </p>
-
-                  {/* Los tamaños alcanzan para saber qué le hacemos a esta marca. */}
-                  {marca.productos.length > 0 && (
-                    <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      {marca.productos.map((prod) => (
-                        <span
-                          key={prod.id}
-                          className="rounded-lg border border-border bg-card px-2.5 py-1 text-[13px] font-semibold text-foreground"
-                        >
-                          {resumenPresentacion(prod)}
-                        </span>
-                      ))}
-                    </div>
+            <p className="text-base font-bold text-foreground">Sin marcas vinculadas</p>
+            <p className="text-sm text-foreground-2">Las marcas se vinculan desde la ficha del cliente</p>
+          </div>
+        ) : (
+          data.marcas.map((marca) => (
+            <div key={marca.id} className="rounded-[1.25rem] bg-subtle p-4">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila">
+                  <Tag className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h4 className="truncate font-display text-lg font-bold leading-tight text-foreground">
+                    {marca.marca || <span className="italic text-muted-foreground">Sin nombre</span>}
+                  </h4>
+                  {marca.productos.length === 0 && (
+                    <p className="text-sm font-semibold text-foreground-2">sin presentaciones</p>
                   )}
-
-                  <span className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-muted-foreground transition-colors group-hover:text-primary-300">
-                    Ver ficha completa <ChevronRight className="size-3.5" />
-                  </span>
+                </div>
+                <Link
+                  href={`/clientes/${marca.id}`}
+                  aria-label={`Ver la ficha de ${marca.marca || "la marca"}`}
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-foreground transition-colors hover:bg-lila-soft hover:text-lila focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowUpRight className="size-5" />
                 </Link>
-              ))}
+              </div>
+
+              {/* Los tamaños alcanzan para saber qué le hacemos a esta marca. */}
+              {(marca.rubro || marca.productos.length > 0) && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {marca.rubro && <Badge variant={rubroVariant(marca.rubro)}>{marca.rubro}</Badge>}
+                  {marca.productos.map((prod) => (
+                    <span
+                      key={prod.id}
+                      className="rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground"
+                    >
+                      {resumenPresentacion(prod)}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+          ))
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -302,22 +273,22 @@ function OpcionCard({ nombre, activa, peligro = false, titulo, detalle, onElegir
   onElegir: () => void
 }) {
   const borde = activa
-    ? peligro ? "border-red-500/50 bg-red-500/10" : "border-gold/60 bg-gold/10"
-    : "border-border bg-muted/20 hover:bg-muted/40"
+    ? peligro ? "border-bad bg-bad-soft" : "border-lila bg-lila-soft"
+    : "border-transparent bg-subtle hover:bg-subtle/70"
   return (
     <label
       // relative: el radio oculto queda dentro de la tarjeta y, al elegir con las
       // flechas, la tarjeta se desplaza a la vista.
-      className={`relative flex w-full cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-4 py-3 text-left transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-gold/40 ${borde}`}
+      className={`relative flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring ${borde}`}
     >
       <input type="radio" name={nombre} checked={activa} onChange={onElegir} className="sr-only" />
-      <span aria-hidden className={`mt-1 grid size-[18px] shrink-0 place-items-center rounded-full border-2 ${
-        activa ? (peligro ? "border-red-400" : "border-gold") : "border-muted-foreground/50"}`}>
-        {activa && <span className={`size-2 rounded-full ${peligro ? "bg-red-400" : "bg-gold"}`} />}
+      <span aria-hidden className={`mt-1 grid size-[1.125rem] shrink-0 place-items-center rounded-full border-2 ${
+        activa ? (peligro ? "border-bad" : "border-lila") : "border-muted-foreground/60"}`}>
+        {activa && <span className={`size-2 rounded-full ${peligro ? "bg-bad" : "bg-lila"}`} />}
       </span>
       <span className="min-w-0">
-        <span className={`block text-[15px] font-bold ${peligro && activa ? "text-red-400" : "text-foreground"}`}>{titulo}</span>
-        <span className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{detalle}</span>
+        <span className={`block text-base font-bold ${peligro && activa ? "text-bad" : "text-foreground"}`}>{titulo}</span>
+        <span className="mt-0.5 block text-sm leading-snug text-foreground-2">{detalle}</span>
       </span>
     </label>
   )
@@ -441,30 +412,30 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
       }}
     >
       {cargando && (
-        <p className="flex items-center gap-2 text-[14px] text-muted-foreground">
+        <p className="flex items-center gap-2 text-sm text-foreground-2">
           <Loader2 className="size-4 animate-spin" />Revisando sus marcas…
         </p>
       )}
       {errorCarga && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3">
-          <p className="text-[14px] font-semibold text-foreground">No se pudieron revisar sus marcas.</p>
-          <Button variant="outline" size="sm" onClick={recargar} className="h-9 gap-1.5 rounded-lg">
-            <RefreshCw className="size-3.5" />Reintentar
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-bad-soft px-4 py-3">
+          <p className="text-sm font-semibold text-foreground">No se pudieron revisar sus marcas.</p>
+          <Button variant="outline" size="sm" onClick={recargar}>
+            <RefreshCw />Reintentar
           </Button>
         </div>
       )}
       {tieneMarcas && (
         <div className="space-y-3">
-          <div className="rounded-xl border border-border bg-muted/30 px-4 py-3">
-            <p className="text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="rounded-2xl bg-subtle px-4 py-3">
+            <p className="text-sm font-bold text-foreground-2">
               Tiene {cuenta(cantidad, "marca", "marcas")}
             </p>
             {nombres.length > 0 && (
-              <p className="mt-1 text-[15px] font-semibold text-foreground">{nombres.join(" · ")}</p>
+              <p className="mt-1 text-[0.9375rem] font-semibold text-foreground">{nombres.join(" · ")}</p>
             )}
           </div>
 
-          <p className="text-[15px] font-semibold text-foreground">¿Qué hacemos con {plural ? "sus marcas" : "su marca"}?</p>
+          <p className="text-[0.9375rem] font-semibold text-foreground">¿Qué hacemos con {plural ? "sus marcas" : "su marca"}?</p>
           <div role="radiogroup" aria-label="Qué hacer con las marcas" className="space-y-2">
             <OpcionCard
               nombre={`marcas-${rs.id}`}
@@ -506,7 +477,7 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
               {/* El destino se nombra siempre: es lo que se confirma, y no puede
                   depender de lo que haya quedado escrito en el buscador. */}
               {destino && (
-                <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+                <p className="mt-2 text-[0.875rem] leading-relaxed text-muted-foreground">
                   {plural ? "Pasan" : "Pasa"} a{" "}
                   <span className="font-bold text-foreground">«{destino.razon_social}»</span>
                   {destino.tipo === "nueva" && <> (se crea al confirmar)</>}
@@ -526,27 +497,27 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
           )}
 
           {opcion === "borrar" && (
-            <div className="space-y-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3">
-              <p className="text-[14px] font-bold text-foreground">Esto se pierde para siempre:</p>
-              <ul className="list-disc space-y-0.5 pl-5 text-[14px] text-foreground">
+            <div className="space-y-2 rounded-2xl bg-bad-soft px-4 py-3">
+              <p className="text-[0.875rem] font-bold text-foreground">Esto se pierde para siempre:</p>
+              <ul className="list-disc space-y-0.5 pl-5 text-[0.875rem] text-foreground">
                 <li>{cuenta(cantidad, "marca", "marcas")}, con sus presentaciones</li>
                 {historial && historial.ordenes > 0 && <li>{cuenta(historial.ordenes, "orden de trabajo", "órdenes de trabajo")}</li>}
                 {historial && historial.remitos > 0 && <li>{cuenta(historial.remitos, "remito", "remitos")}</li>}
                 {historial && historial.presupuestos > 0 && <li>{cuenta(historial.presupuestos, "presupuesto", "presupuestos")}</li>}
               </ul>
               {historial && historial.facturas > 0 && (
-                <p className="text-[14px] text-foreground">
+                <p className="text-[0.875rem] text-foreground">
                   {historial.facturas === 1 ? "La factura no se borra" : `Las ${historial.facturas} facturas no se borran`},
                   pero {historial.facturas === 1 ? "queda" : "quedan"} <span className="font-bold">sin cliente</span>:
                   no se va a saber de quién {historial.facturas === 1 ? "era" : "eran"}.
                 </p>
               )}
-              <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-[14px] font-semibold text-foreground">
+              <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-[0.875rem] font-semibold text-foreground">
                 <input
                   type="checkbox"
                   checked={entiendo}
                   onChange={(e) => setEntiendo(e.target.checked)}
-                  className="size-[18px] accent-red-500"
+                  className="size-5 accent-bad"
                 />
                 Entiendo que no se puede recuperar
               </label>
@@ -565,13 +536,14 @@ export default function RazonesSocialesPage() {
   const [error, setError]         = useState("")
   const [search, setSearch]       = useState("")
   const [page, setPage]           = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal]         = useState(0)
   const [viewRS, setViewRS]       = useState<RazonSocialRow | null>(null)
   const [nuevoOpen, setNuevoOpen] = useState(false)
   const [editRS, setEditRS]       = useState<RazonSocialRow | null>(null)
   // Alta de cliente con la razón social ya elegida, desde su propia ficha.
   const [marcaPara, setMarcaPara]  = useState<RazonSocialRow | null>(null)
+  // Sube al agregar una marca: obliga al panel de detalle a volver a pedir las suyas.
+  const [panelV, setPanelV]        = useState(0)
   const [borrarRS, setBorrarRS]    = useState<RazonSocialRow | null>(null)
   const [filtros, setFiltros]      = useState<Filtros>(FILTROS_VACIOS)
 
@@ -586,7 +558,6 @@ export default function RazonesSocialesPage() {
       const res = await api.razonessociales.list({ search: q || undefined, page: p, per_page: PER_PAGE })
       setRows(res.data as RazonSocialRow[])
       setTotal(res.total)
-      setTotalPages(res.total_pages)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al cargar")
     } finally {
@@ -640,50 +611,31 @@ export default function RazonesSocialesPage() {
     }
   }
 
-  // Genera los números de página a mostrar (máx 7 botones)
-  const pageNumbers = (() => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
-    if (page <= 4) return [1, 2, 3, 4, 5, "…", totalPages]
-    if (page >= totalPages - 3) return [1, "…", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
-    return [1, "…", page - 1, page, page + 1, "…", totalPages]
-  })()
-
   const columns: ColumnDef<RazonSocialRow>[] = [
     {
       key: "numero",
       header: "N°",
-      cellClassName: "whitespace-nowrap text-sm font-mono text-muted-foreground",
-      cell: (rs) => rs.numero ?? <span className="text-muted-foreground/30">—</span>,
+      cellClassName: "whitespace-nowrap font-mono text-[0.9375rem] text-foreground-2",
+      cell: (rs) => rs.numero ?? <span className="text-muted-foreground">—</span>,
     },
     {
       key: "razon_social",
       header: "Razón Social",
       cell: (rs) => (
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-muted/50 border border-border flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">
-            {rs.razon_social[0]?.toUpperCase()}
-          </div>
-          <span className="text-sm font-semibold text-foreground">{rs.razon_social}</span>
-        </div>
+        <span className="text-base font-semibold text-foreground">{rs.razon_social}</span>
       ),
     },
     {
       key: "cuit",
       header: "CUIT",
-      cellClassName: "text-sm text-muted-foreground font-mono",
-      cell: (rs) => rs.cuit || <span className="text-muted-foreground/30 text-xs">—</span>,
+      cellClassName: "font-mono text-[0.9375rem] text-lila",
+      cell: (rs) => rs.cuit || <span className="text-muted-foreground">—</span>,
     },
     {
       key: "marcas",
       header: "Marcas",
       cell: (rs) => (
-        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${
-          rs.cantidad_marcas > 0
-            ? "bg-violet-500/10 text-violet-400 border-violet-500/20"
-            : "bg-muted/50 text-muted-foreground border-border"
-        }`}>
-          {rs.cantidad_marcas}
-        </span>
+        <Badge variant={rs.cantidad_marcas > 0 ? "info" : "neutral"}>{rs.cantidad_marcas}</Badge>
       ),
     },
     {
@@ -692,32 +644,22 @@ export default function RazonesSocialesPage() {
       headerClassName: "text-right",
       cellClassName: "text-right",
       cell: (rs) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setViewRS(rs)}
-            className="h-8 rounded-lg text-xs gap-1.5 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
-          >
-            <Eye className="w-3.5 h-3.5" />Ver marcas
+        <div className="flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <Button variant="outline" size="sm" className="shadow-none" onClick={() => setViewRS(rs)}>
+            Ver marcas
+          </Button>
+          <Button variant="outline" size="sm" className="shadow-none" onClick={() => setEditRS(rs)}>
+            Editar
           </Button>
           <Button
             variant="outline"
-            size="sm"
-            onClick={() => setEditRS(rs)}
-            className="h-8 rounded-lg text-xs gap-1.5 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
-          >
-            <Pencil className="w-3.5 h-3.5" />Editar
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
+            size="icon-sm"
+            className="text-bad shadow-none"
             onClick={() => setBorrarRS(rs)}
             title="Borrar razón social"
             aria-label="Borrar razón social"
-            className="h-8 w-8 rounded-lg border-border p-0 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 />
           </Button>
         </div>
       ),
@@ -732,119 +674,77 @@ export default function RazonesSocialesPage() {
         title="Razones Sociales"
         subtitle={loading ? "Cargando…" : `${total.toLocaleString("es-AR")} entidades legales`}
         actions={
-          <Button
-            onClick={() => setNuevoOpen(true)}
-            className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95"
-          >
-            <Plus className="w-4 h-4" />Nueva razón social
+          <Button onClick={() => setNuevoOpen(true)}>
+            <Plus />Nueva razón social
           </Button>
         }
       />
 
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-        <Input
-          value={search}
-          onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Buscar por nombre, CUIT o número…"
-          className="pl-9 h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/10"
-        />
-      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_min(26.25rem,32%)]">
+        {/* ── Buscador + lista (en celular se esconden mientras se ve el detalle) ── */}
+        <div className={`flex min-w-0 flex-col gap-5 ${viewRS ? "max-lg:hidden" : ""}`}>
+          {/* Search */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-foreground-2" />
+            <Input
+              value={search}
+              onChange={(e) => handleSearch(e.target.value)}
+              placeholder="Buscar por nombre, CUIT o número…"
+              aria-label="Buscar razón social"
+              className="h-[3.25rem] rounded-full border-0 bg-card pl-12 shadow-card"
+            />
+          </div>
 
-      {/* Tabla / Error */}
-      {error ? (
-        <EmptyState
-          icon={<AlertCircle className="w-8 h-8" strokeWidth={1.5} />}
-          title="No se pudieron cargar las razones sociales"
-          description={error}
-          action={
-            <Button variant="outline" size="sm" onClick={retry} className="gap-1.5">
-              <RefreshCw className="w-3.5 h-3.5" />
-              Reintentar
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={rows}
-          loading={loading}
-          skeletonRows={PER_PAGE}
-          keyExtractor={(r) => r.id}
-          emptyIcon={<Building2 className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
-          emptyTitle={search ? "Sin resultados para esa búsqueda" : "Sin razones sociales registradas"}
-          emptyDescription={search ? "Probá con otro nombre, CUIT o número." : "Todavía no se registraron razones sociales."}
-        >
-          {/* Pagination footer */}
-          {!loading && totalPages > 1 && (
-            <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-t border-border bg-muted/10 flex-wrap">
-
-              {/* Info */}
-              <p className="text-xs text-muted-foreground whitespace-nowrap">
-                Página <span className="font-semibold text-foreground">{page}</span> de{" "}
-                <span className="font-semibold text-foreground">{totalPages}</span>
-                {" · "}{total.toLocaleString("es-AR")} registros
-              </p>
-
-              {/* Controles */}
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => goToPage(page - 1)}
-                  disabled={page === 1}
-                  aria-label="Página anterior"
-                  className="h-8 w-8 p-0 rounded-lg border-border text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30"
-                >
-                  <ChevronLeft className="w-4 h-4" />
+          {/* Tabla / Error */}
+          {error ? (
+            <EmptyState
+              icon={<AlertCircle className="w-8 h-8" strokeWidth={1.5} />}
+              title="No se pudieron cargar las razones sociales"
+              description={error}
+              action={
+                <Button variant="outline" size="sm" onClick={retry}>
+                  <RefreshCw />
+                  Reintentar
                 </Button>
-
-                {pageNumbers.map((n, i) =>
-                  n === "…" ? (
-                    <span key={`ellipsis-${i}`} className="w-8 text-center text-xs text-muted-foreground">…</span>
-                  ) : (
-                    <Button
-                      key={n}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => goToPage(n as number)}
-                      className={`h-8 w-8 p-0 rounded-lg text-xs border-border transition-colors ${
-                        page === n
-                          ? "bg-gold/10 text-gold border-gold/30 font-bold hover:bg-gold/15"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                      }`}
-                    >
-                      {n}
-                    </Button>
-                  )
-                )}
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => goToPage(page + 1)}
-                  disabled={page === totalPages}
-                  aria-label="Página siguiente"
-                  className="h-8 w-8 p-0 rounded-lg border-border text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
+              }
+            />
+          ) : (
+            <DataTable
+              columns={columns}
+              data={rows}
+              loading={loading}
+              skeletonRows={PER_PAGE}
+              keyExtractor={(r) => r.id}
+              onRowClick={(r) => setViewRS(r)}
+              emptyIcon={<Building2 className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
+              emptyTitle={search ? "Sin resultados para esa búsqueda" : "Sin razones sociales registradas"}
+              emptyDescription={search ? "Probá con otro nombre, CUIT o número." : "Todavía no se registraron razones sociales."}
+            >
+              {!loading && (
+                <Pagination page={page} perPage={PER_PAGE} total={total} onPageChange={goToPage} />
+              )}
+            </DataTable>
           )}
-        </DataTable>
-      )}
+        </div>
 
-      {/* Detail dialog */}
-      {viewRS && (
-        <DetalleMarcasDialog
-          rs={viewRS}
-          onClose={() => setViewRS(null)}
-          onEdit={() => { setEditRS(viewRS); setViewRS(null) }}
-          onAgregarMarca={() => { setMarcaPara(viewRS); setViewRS(null) }}
-        />
-      )}
+        {/* ── Columna lateral: detalle de la razón social elegida ── */}
+        {viewRS ? (
+          <DetalleMarcasPanel
+            key={`${viewRS.id}-${panelV}`}
+            rs={viewRS}
+            onClose={() => setViewRS(null)}
+            onEdit={() => setEditRS(viewRS)}
+            onAgregarMarca={() => setMarcaPara(viewRS)}
+          />
+        ) : (
+          <section className="hidden rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card lg:block">
+            <p className="text-[0.9375rem] font-semibold text-foreground-2">Entidad legal</p>
+            <p className="mt-1 text-base text-foreground-2">
+              Elegí una razón social de la lista para ver sus marcas vinculadas.
+            </p>
+          </section>
+        )}
+      </div>
 
       {/* Borrar: irreversible, se confirma nombrando la razón social */}
       {borrarRS && (
@@ -876,6 +776,7 @@ export default function RazonesSocialesPage() {
           onCreated={() => {
             toast.success(`Marca agregada a ${marcaPara.razon_social}`)
             setMarcaPara(null)
+            setPanelV((n) => n + 1)
             fetchRows(search, page)   // el contador de marcas quedó viejo
           }}
         />
@@ -1020,10 +921,10 @@ function RSDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v && !ocupado) onClose() }}>
-      <DialogContent className="sm:max-w-[560px] max-h-[88vh] overflow-y-auto bg-card border-border">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Building2 className="w-5 h-5 text-gold" />
+          <DialogTitle className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila"><Building2 className="size-5" /></span>
             {isEdit ? "Editar razón social" : "Nueva razón social"}
           </DialogTitle>
           <DialogDescription>
@@ -1033,7 +934,7 @@ function RSDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">{error}</div>
+            <div className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">{error}</div>
           )}
 
           {/* Antes de crear: lo que ya está cargado y puede ser la misma empresa.
@@ -1041,9 +942,9 @@ function RSDialog({
               esta pantalla chocaba contra el 409 del servidor sin forma de
               contestarlo, y «Aguas del Sur SRL» no se podía dar de alta. */}
           {pregunta && (
-            <div className="space-y-2.5 rounded-xl border-[1.5px] border-gold/50 bg-gold/10 px-4 py-3.5">
-              <p className="text-[16px] font-bold text-foreground">¿Es alguna de estas?</p>
-              <p className="text-[14px] leading-snug text-muted-foreground">
+            <div className="space-y-2.5 rounded-2xl bg-warn-soft px-4 py-3.5">
+              <p className="text-base font-bold text-foreground">¿Es alguna de estas?</p>
+              <p className="text-sm leading-snug text-foreground-2">
                 {pregunta.items.length === 1
                   ? "Ya hay una razón social cargada que puede ser la misma empresa."
                   : "Ya hay razones sociales cargadas que pueden ser la misma empresa."}
@@ -1056,10 +957,10 @@ function RSDialog({
                     type="button"
                     onClick={() => onElegirExistente?.(s)}
                     disabled={ocupado}
-                    className="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-gold/60 hover:bg-muted/40 disabled:opacity-50"
+                    className="flex w-full flex-col gap-0.5 rounded-2xl bg-card px-4 py-3 text-left transition-colors hover:ring-2 hover:ring-lila disabled:opacity-50"
                   >
-                    <span className="text-[15px] font-semibold text-foreground">{s.razon_social}</span>
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-[0.9375rem] font-semibold text-foreground">{s.razon_social}</span>
+                    <span className="text-sm text-foreground-2">
                       {s.numero != null ? `N° ${s.numero}` : "Sin N°"}
                       {" · "}
                       {s.cantidad_marcas === 1 ? "1 marca" : `${s.cantidad_marcas} marcas`}
@@ -1069,18 +970,19 @@ function RSDialog({
                 ))}
               </div>
               {yaExisteIgual ? (
-                <p className="text-[14px] font-semibold leading-snug text-foreground">
+                <p className="text-[0.875rem] font-semibold leading-snug text-foreground">
                   Con ese mismo nombre no se puede crear otra: nadie podría distinguirlas en la lista.
                   Elegila de arriba, o cambiale el nombre.
                 </p>
               ) : (
                 <Button
                   type="button"
+                  variant="soft"
                   onClick={() => guardar(true)}
                   disabled={ocupado}
-                  className="h-11 w-full gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-[15px] font-semibold text-emerald-400 hover:bg-emerald-500/20"
+                  className="w-full"
                 >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                  {saving ? <Loader2 className="animate-spin" /> : <Plus />}
                   No, es otra empresa: crearla igual
                 </Button>
               )}
@@ -1088,38 +990,37 @@ function RSDialog({
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              Razón Social <span className="text-red-400">*</span>
+            <label className="block text-sm font-bold text-foreground">
+              Razón Social <span className="text-bad">*</span>
             </label>
-            <Input autoFocus value={form.razon_social} onChange={set("razon_social")} placeholder="Aguas del Sur SA"
-              className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15" />
+            <Input autoFocus value={form.razon_social} onChange={set("razon_social")} placeholder="Aguas del Sur SA" />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">N° de Cliente</label>
+            <label className="block text-sm font-bold text-foreground">N° de Cliente</label>
             <Input value={form.numero} onChange={set("numero")} inputMode="numeric" placeholder="226"
-              className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15 font-mono tabular-nums" />
-            <p className="text-[11px] leading-snug text-muted-foreground">
+              className="font-mono tabular-nums" />
+            <p className="text-sm leading-snug text-foreground-2">
               Lo comparten todas las marcas de esta razón social y es el número con el que se las busca.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-muted-foreground uppercase tracking-wider">CUIT</label>
+            <label className="block text-sm font-bold text-foreground">CUIT</label>
             <Input value={form.cuit} onChange={set("cuit")} placeholder="30-12345678-9"
-              className="h-10 rounded-xl bg-input border-border focus-visible:border-gold/40 focus-visible:ring-gold/15 font-mono" />
+              className="font-mono" />
           </div>
 
           {/* Datos de la empresa: los heredan todas sus marcas, salvo las que
               tengan el suyo propio cargado. */}
-          <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="space-y-3 rounded-2xl bg-subtle p-4">
+            <p className="text-base font-bold text-foreground">
               Datos de la empresa
-              <span className="ml-1.5 normal-case tracking-normal text-muted-foreground/70">
+              <span className="ml-1.5 text-sm font-medium text-foreground-2">
                 · los heredan sus marcas
               </span>
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <CampoRS label="Domicilio" value={form.domicilio} onChange={set("domicilio")} full />
               <CampoRS label="Localidad" value={form.localidad} onChange={set("localidad")} />
               <CampoRS label="Provincia" value={form.provincia} onChange={set("provincia")} />
@@ -1132,12 +1033,11 @@ function RSDialog({
           </div>
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={ocupado} className="rounded-xl border-border">Cancelar</Button>
+            <Button type="button" variant="outline" onClick={onClose} disabled={ocupado}>Cancelar</Button>
             {/* Con la pregunta en pantalla se contesta ahí: este botón volvería a
                 preguntar lo mismo. Cambiar el nombre la saca y lo reactiva. */}
-            <Button type="submit" disabled={ocupado || !nombre || !!pregunta}
-              className="rounded-xl bg-gold/10 hover:bg-gold/20 text-gold border border-gold/25 gap-2">
-              {ocupado && <Loader2 className="w-4 h-4 animate-spin" />}
+            <Button type="submit" disabled={ocupado || !nombre || !!pregunta}>
+              {ocupado && <Loader2 className="animate-spin" />}
               {consultando ? "Revisando…" : isEdit ? "Guardar cambios" : "Crear"}
             </Button>
           </DialogFooter>

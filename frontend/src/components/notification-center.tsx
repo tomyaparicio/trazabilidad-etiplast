@@ -5,7 +5,7 @@
  * Polling del contador cada 60s. Lista paginada simple, ítems clickables que
  * marcan como leída y navegan al link. Botón "Marcar todas como leídas".
  *
- * Montado en header.tsx — implementar acá sin tocar el header.
+ * Montado en top-nav.tsx (botón redondo de 48px).
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -112,18 +112,20 @@ export function NotificationCenter() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label="Notificaciones"
-        className="relative flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="relative inline-flex size-11 shrink-0 items-center sm:size-12 justify-center rounded-full bg-card text-foreground-2 shadow-card transition-colors hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <Bell className="h-[18px] w-[18px]" />
+        <Bell className="size-5" strokeWidth={1.8} />
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-brand">
-            {count > 99 ? "99+" : count}
-          </span>
+          <span
+            role="status"
+            aria-label={`${count} sin leer`}
+            className="absolute right-3 top-[0.6875rem] size-[0.5625rem] rounded-full bg-[#FF6B5E] shadow-[0_0_0_2px_var(--card)]"
+          />
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="fixed inset-x-4 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-96 overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl animate-in fade-in slide-in-from-top-1 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <span className="text-sm font-semibold text-foreground">Notificaciones</span>
@@ -131,7 +133,7 @@ export function NotificationCenter() {
               <button
                 type="button"
                 onClick={handleMarcarTodas}
-                className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="flex items-center gap-1 text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 Marcar todas
@@ -165,13 +167,13 @@ export function NotificationCenter() {
                       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-gold" />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className={`truncate text-[13px] ${n.leida ? "font-medium text-foreground" : "font-semibold text-foreground"}`}>
+                      <p className={`truncate text-[0.8125rem] ${n.leida ? "font-medium text-foreground" : "font-semibold text-foreground"}`}>
                         {n.titulo}
                       </p>
                       {n.mensaje && (
                         <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{n.mensaje}</p>
                       )}
-                      <p className="mt-1 text-[10px] text-muted-foreground/70">{tiempoRelativo(n.created_at)}</p>
+                      <p className="mt-1 text-[0.625rem] text-muted-foreground/70">{tiempoRelativo(n.created_at)}</p>
                     </div>
                   </div>
                 </button>

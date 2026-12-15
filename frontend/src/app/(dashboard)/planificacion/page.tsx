@@ -39,7 +39,7 @@
  *
  * ── Los chips ───────────────────────────────────────────────────────────────
  *
- * De ocho a tres. Un cero no es noticia: «0 SIN ARRANCAR» ocupaba primera
+ * De ocho a tres (más la alarma de las sin ubicar). Un cero no es noticia: «0 SIN ARRANCAR» ocupaba primera
  * pantalla para decir que no pasaba nada. Quedaron los tres que contestan algo
  * que la tabla no dice de un vistazo: cuánto hay sobre la planta, cuánto está
  * trabado, y si hay impresora libre para meter otro trabajo. «Finalizadas»,
@@ -64,11 +64,13 @@
  */
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import type { PasoTablero } from "@/lib/api/types"
 import { useTablero, refrescarTablero } from "@/lib/use-tablero"
 import { useRecorrido, refrescarRecorrido } from "@/lib/use-recorrido"
 import { enPlantaDe, filasDeRecorrido, trabadasDe } from "@/lib/recorrido-ordenes"
-import { AlertCircle, CircleSlash, Factory, Loader2, RefreshCw } from "lucide-react"
+import { AlertCircle, Loader2, RefreshCw, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { useMemo } from "react"
 import { Deposito } from "./_components/deposito"
@@ -100,6 +102,16 @@ export default function PlanificacionPage() {
   const total = pasos.reduce((n, p) => n + p.total, 0)
   const canceladas = datos?.resumen.canceladas ?? 0
 
+  // «Venus y Taurus»: cuáles son, no sólo cuántas. Sale de las máquinas que
+  // el tablero ya manda sin orden encima.
+  const nombresLibres = (datos?.maquinas ?? []).filter((m) => m.orden === null).map((m) => m.nombre)
+  const libresTexto =
+    nombresLibres.length === 0
+      ? "Todas están trabajando"
+      : nombresLibres.length === 1
+        ? nombresLibres[0]
+        : `${nombresLibres.slice(0, -1).join(", ")} y ${nombresLibres[nombresLibres.length - 1]}`
+
   const notas: string[] = []
   if (filas.length < total) {
     notas.push(`Se ven ${nf.format(filas.length)} de ${nf.format(total)} órdenes: las más recientes de cada paso.`)
@@ -115,79 +127,92 @@ export default function PlanificacionPage() {
   return (
     <PageContainer>
       <PageHeader
-        icon={Factory}
-        eyebrow="Producción"
         title="Tablero de planta"
         subtitle="Una fila por orden, una columna por paso: cuándo pasó cada etapa, quién la hizo y en qué máquina"
         actions={
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => {
               refrescarTablero()
               refrescarRecorrido()
             }}
-            // `/50` y no `/25` como otras cabeceras: contra el azul más claro
-            // del degradado del hero (#292d96) el borde al 25 % queda en 2,3:1
-            // y el límite del botón tiene que llegar a 3:1 para distinguirse.
-            // Medido: al 50 % da 3,96:1.
-            className="flex items-center gap-2 rounded-lg border border-white/50 bg-white/10 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-white/20"
+            className="gap-2"
           >
             <RefreshCw aria-hidden="true" className={`size-4 ${cargando ? "animate-spin" : ""}`} />
             Actualizar
-          </button>
+          </Button>
         }
       />
 
       {datos && (
-        <div className="flex flex-wrap gap-2.5">
-          <Chip label={enPlanta === 1 ? "trabajo en la planta" : "trabajos en la planta"} valor={enPlanta} />
+        <div
+          className={`grid gap-5 sm:grid-cols-2 ${
+            datos.sin_ubicar.length > 0
+              ? "lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.5fr)]"
+              : "lg:grid-cols-3"
+          }`}
+        >
+          <Kpi
+            label={enPlanta === 1 ? "Trabajo en la planta" : "Trabajos en la planta"}
+            valor={enPlanta}
+            detalle="En extrusión, impresión y troquelado"
+          />
           {/* La etiqueta sirve para 1 y para muchas sin cambiarla, así que no
               hay plural que armar. */}
-          <Chip label="esperando la etapa siguiente" valor={trabadas} alerta={trabadas > 0} />
-          <Chip
-            label={datos.resumen.libres === 1 ? "impresora libre" : "impresoras libres"}
-            valor={datos.resumen.libres}
+          <Kpi
+            label="Esperando la etapa siguiente"
+            valor={trabadas}
+            alerta={trabadas > 0}
+            detalle="Terminaron un paso y nadie las escaneó en el siguiente"
           />
+          <Kpi
+            label={datos.resumen.libres === 1 ? "Impresora libre" : "Impresoras libres"}
+            valor={datos.resumen.libres}
+            detalle={libresTexto}
+          />
+
+          {/* Alarma aparte de las trabadas, y no se mezclan: una orden trabada
+              está en un paso conocido y sólo falta escanearla en el siguiente.
+              Estas no están en ninguna máquina y el tablero no sabe dónde
+              quedaron. */}
+          {datos.sin_ubicar.length > 0 && (
+            <section className="flex gap-3.5 rounded-3xl bg-card p-[1.25rem_1.375rem] shadow-card sm:col-span-2 lg:col-span-1">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-warn-soft text-warn">
+                <TriangleAlert aria-hidden="true" className="size-[1.375rem]" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-[1.0625rem] font-bold leading-tight text-foreground">
+                  Ninguna máquina las tiene tomadas
+                </h2>
+                <p className="mt-1.5 text-[0.9375rem] leading-[1.45] text-foreground-2">
+                  Están en producción pero ahora mismo no hay ninguna máquina trabajándolas:{" "}
+                  {datos.sin_ubicar.map((o, i) => (
+                    <span key={o.id}>
+                      {i > 0 && (i === datos.sin_ubicar.length - 1 ? " y " : ", ")}
+                      <Link
+                        href={`/ordenes?buscar=${o.numero}`}
+                        className="ot-code whitespace-nowrap font-semibold text-lila hover:underline"
+                      >
+                        {o.numero}
+                      </Link>
+                    </span>
+                  ))}
+                </p>
+              </div>
+            </section>
+          )}
         </div>
       )}
 
       {falló && mensaje && (
-        <p className="flex items-center gap-2 rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-3 text-base font-semibold text-red-700 dark:text-red-400">
+        <p className="flex items-center gap-2 rounded-2xl bg-bad-soft px-5 py-4 text-base font-semibold text-bad">
           <AlertCircle aria-hidden="true" className="size-5 shrink-0" />
           {mensaje}
         </p>
       )}
 
-      {/* Alarma aparte de las trabadas, y no se mezclan: una orden trabada está
-          en un paso conocido y sólo falta escanearla en el siguiente. Estas no
-          están en ninguna máquina y el tablero no sabe dónde quedaron. */}
-      {datos && datos.sin_ubicar.length > 0 && (
-        <section className="rounded-xl border-2 border-amber-500 bg-amber-500/10 px-4 py-3">
-          {/* `amber-800` en claro y no `amber-700`: medido sobre el fondo real
-              del cartel (ámbar al 10 % sobre el fondo de página), el 700 da
-              4,34:1 y este texto son 16 px —no llega a «texto grande», así que
-              el mínimo es 4,5—. El 800 da 6,2:1. */}
-          <h2 className="flex items-center gap-2 text-base font-extrabold uppercase tracking-[0.1em] text-amber-800 dark:text-amber-300">
-            <CircleSlash aria-hidden="true" className="size-5 shrink-0" />
-            Ninguna máquina las tiene tomadas
-          </h2>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-base font-semibold text-foreground">
-            Están en producción pero ahora mismo no hay ninguna máquina trabajándolas:
-            {datos.sin_ubicar.map((o) => (
-              <Link
-                key={o.id}
-                href={`/ordenes?buscar=${o.numero}`}
-                className="font-extrabold text-foreground underline decoration-amber-500 decoration-2 underline-offset-2"
-              >
-                {o.numero}
-              </Link>
-            ))}
-          </p>
-        </section>
-      )}
-
       {cargando && !datos ? (
-        <p className="flex items-center gap-3 py-16 text-lg font-semibold text-muted-foreground">
+        <p className="flex items-center gap-3 py-16 text-lg font-semibold text-foreground-2">
           <Loader2 aria-hidden="true" className="size-6 animate-spin" />
           Leyendo la planta…
         </p>
@@ -202,36 +227,23 @@ export default function PlanificacionPage() {
 }
 
 /**
- * Un número grande con lo que significa al lado.
+ * Una tarjeta KPI: la etiqueta arriba, el número grande y una línea que dice a
+ * qué se refiere.
  *
  * `alerta` sólo para el que pide una acción —las órdenes trabadas—: si todos
- * los chips pudieran encenderse, encenderse no querría decir nada.
+ * podrían encenderse, encenderse no querría decir nada.
  */
-function Chip({ label, valor, alerta }: { label: string; valor: number; alerta?: boolean }) {
+function Kpi({
+  label, valor, detalle, alerta,
+}: { label: string; valor: number; detalle: string; alerta?: boolean }) {
   return (
-    <p
-      className={`flex items-baseline gap-2 rounded-xl border px-4 py-2 ${
-        alerta ? "border-amber-500 bg-amber-500/10" : "border-border bg-card"
-      }`}
-    >
-      <span
-        className={`text-2xl font-extrabold tabular-nums leading-none ${
-          alerta ? "text-amber-700 dark:text-amber-300" : "text-foreground"
-        }`}
-      >
-        {nf.format(valor)}
-      </span>
-      {/* En el chip de alerta la etiqueta va en `foreground` y no en
-          `muted-foreground`: sobre el fondo ámbar el gris apagado baja a
-          4,2:1 y son 14 px. Además es el único chip que pide una acción, así
-          que que se lea más fuerte que los otros dos es correcto. */}
-      <span
-        className={`text-sm font-bold uppercase tracking-wider ${
-          alerta ? "text-foreground" : "text-muted-foreground"
-        }`}
-      >
-        {label}
-      </span>
-    </p>
+    <section className="flex flex-col gap-1.5 rounded-3xl bg-card p-[1.25rem_1.375rem] shadow-card">
+      <h2 className="text-base font-semibold text-foreground-2">{label}</h2>
+      <div className="mt-1 flex flex-wrap items-center gap-2.5">
+        <p className="stat-num font-normal text-foreground">{nf.format(valor)}</p>
+        {alerta && <Badge variant="warn">Revisar</Badge>}
+      </div>
+      <p className="text-sm text-muted-foreground">{detalle}</p>
+    </section>
   )
 }

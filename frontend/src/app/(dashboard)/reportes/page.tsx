@@ -5,21 +5,19 @@ import { PageContainer } from "@/components/ui/page-container"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { descargarCSV } from "@/lib/csv"
-import { AlertCircle, BarChart3, RefreshCw, TrendingUp, Users } from "lucide-react"
 import { KpiCards, KpiCardsSkeleton, type KpiData } from "./_components/kpi-cards"
 import { ReportesToolbar } from "./_components/reportes-toolbar"
 import { PageHeader } from "@/components/ui/page-header"
-import { EmptyState } from "@/components/ui/empty-state"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Button } from "@/components/ui/button"
-import { OrdenesLineChart, type OrdenesSeriePunto } from "@/components/charts/ordenes-line-chart"
-import { ProduccionBarChart, type ProduccionPunto } from "@/components/charts/produccion-bar-chart"
-import { TiemposEtapaChart } from "@/components/charts/tiempos-etapa-chart"
+import { ProduccionCard, type Agrupacion } from "./_components/produccion-card"
+import { OrdenesTiempoCard } from "./_components/ordenes-tiempo-card"
+import { TiemposEtapasCard } from "./_components/tiempos-etapas-card"
+import { TopClientesCard } from "./_components/top-clientes-card"
 import { EstimacionesTabla } from "./_components/estimaciones-tabla"
 import { EsperasTabla } from "./_components/esperas-tabla"
+import { ChartSkeleton, ErrorBlock } from "./_components/estados"
 import type {
   ClienteTop, ReporteTiempos, ReporteEstimaciones, ReporteEsperas,
-  EsperaAgrupacion,
+  EsperaAgrupacion, OrdenesSeriePunto, ProduccionPunto,
 } from "@/lib/api/types"
 
 // ─── Helpers de fecha ───────────────────────────────────────────────────────
@@ -30,47 +28,6 @@ function isoHaceMeses(n: number): string {
   const d = new Date()
   d.setMonth(d.getMonth() - n)
   return d.toISOString().slice(0, 10)
-}
-
-const AGRUPACIONES = [
-  { value: "maquina", label: "Máquina" },
-  { value: "cliente", label: "Cliente" },
-  { value: "operador", label: "Operador" },
-  { value: "mes", label: "Mes" },
-] as const
-type Agrupacion = (typeof AGRUPACIONES)[number]["value"]
-
-/** Placeholder de carga para una tarjeta de gráfico — mismo marco que los charts reales. */
-function ChartSkeleton() {
-  return (
-    <div className="bg-card/80 border border-border rounded-2xl p-6 h-full">
-      <div className="flex items-center gap-3 mb-6">
-        <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-3 w-44" />
-        </div>
-      </div>
-      <Skeleton className="h-[300px] w-full rounded-xl" />
-    </div>
-  )
-}
-
-/** Panel de error con reintento — reemplaza una sección cuando su fetch falla. */
-function ErrorBlock({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <EmptyState
-      icon={<AlertCircle className="w-8 h-8" strokeWidth={1.5} />}
-      title="No se pudieron cargar los datos"
-      description={message}
-      action={
-        <Button variant="outline" size="sm" onClick={onRetry} className="gap-2">
-          <RefreshCw className="w-3.5 h-3.5" />
-          Reintentar
-        </Button>
-      }
-    />
-  )
 }
 
 export default function ReportesPage() {
@@ -223,13 +180,11 @@ export default function ReportesPage() {
     }
   }, [produccion, agrupar, desde, hasta])
 
-  const nf = new Intl.NumberFormat("es-AR")
-
   return (
     <PageContainer>
 
       {/* ── Header ── */}
-      <PageHeader icon={BarChart3} title="Reportes" subtitle="KPIs de producción, tiempos y stock" />
+      <PageHeader title="Reportes" subtitle="KPIs de producción, tiempos y stock" />
 
       {/* ── Toolbar: rango + export ── */}
       <ReportesToolbar
@@ -251,59 +206,26 @@ export default function ReportesPage() {
         kpi && <KpiCards data={kpi} />
       )}
 
-      {/* ── Selector de agrupación + chart de producción ── */}
-      <div className="space-y-3">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-card/60 p-1">
-          {AGRUPACIONES.map((a) => (
-            <button
-              key={a.value}
-              onClick={() => setAgrupar(a.value)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                agrupar === a.value
-                  ? "bg-gold/10 text-gold border border-gold/30"
-                  : "text-muted-foreground hover:text-foreground border border-transparent"
-              }`}
-            >
-              {a.label}
-            </button>
-          ))}
+      {/* ── Producción (con su selector) · serie temporal + tiempos entre etapas ── */}
+      <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <ProduccionCard
+          data={produccion}
+          agrupar={agrupar}
+          onAgrupar={setAgrupar}
+          cargando={cargando}
+          error={errorRango}
+          onRetry={cargarRango}
+        />
+        <div className="grid grid-cols-1 gap-5 xl:grid-rows-2">
+          <OrdenesTiempoCard data={serie} cargando={cargandoSerie} error={errorSerie} onRetry={cargarSerie} />
+          <TiemposEtapasCard
+            etapas={tiempos.etapas ?? []}
+            disponible={!!tiempos.disponible}
+            cargando={cargando}
+            error={errorRango}
+            onRetry={cargarRango}
+          />
         </div>
-        {cargando ? (
-          <ChartSkeleton />
-        ) : errorRango ? (
-          <ErrorBlock message={errorRango} onRetry={cargarRango} />
-        ) : (
-          <ProduccionBarChart
-            data={produccion}
-            metrica="cantidad"
-            titulo="Producción"
-            subtitulo={`Unidades por ${AGRUPACIONES.find((a) => a.value === agrupar)?.label.toLowerCase()}`}
-          />
-        )}
-      </div>
-
-      {/* ── Serie temporal + tiempos entre etapas ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        {cargandoSerie ? (
-          <ChartSkeleton />
-        ) : errorSerie ? (
-          <ErrorBlock message={errorSerie} onRetry={cargarSerie} />
-        ) : serie.length === 0 ? (
-          <EmptyState
-            icon={<TrendingUp className="w-8 h-8" strokeWidth={1.5} />}
-            title="Sin datos de órdenes"
-            description="Todavía no hay órdenes registradas en los últimos 12 meses."
-          />
-        ) : (
-          <OrdenesLineChart data={serie} />
-        )}
-        {cargando ? (
-          <ChartSkeleton />
-        ) : errorRango ? (
-          <ErrorBlock message={errorRango} onRetry={cargarRango} />
-        ) : (
-          <TiemposEtapaChart etapas={tiempos.etapas ?? []} disponible={!!tiempos.disponible} />
-        )}
       </div>
 
       {/* ── Cumplimiento de plazos: cuándo termina cada orden (RF-13 · RF-14) ── */}
@@ -315,81 +237,14 @@ export default function ReportesPage() {
         <EstimacionesTabla datos={estimaciones} />
       )}
 
-      {/* ── Cuellos de botella (RF-15) ── */}
-      <EsperasTabla
-        datos={esperas}
-        agrupar={agruparEsperas}
-        onAgrupar={setAgruparEsperas}
-      />
-
-      {/* ── Top clientes ── */}
-      <div className="bg-card/80 border border-border rounded-2xl p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="rounded-xl bg-chart-1/10 border border-chart-1/20 p-2.5">
-            <Users className="w-5 h-5 text-chart-1" strokeWidth={1.5} />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-foreground">Top clientes</h3>
-            <p className="text-sm text-muted-foreground">Por cantidad de órdenes de trabajo</p>
-          </div>
-        </div>
-        {cargandoTop ? (
-          <div className="space-y-1">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 px-2 py-2">
-                <Skeleton className="h-3 w-5 shrink-0" />
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-3.5 w-28" />
-                    <Skeleton className="h-3 w-20" />
-                  </div>
-                  <Skeleton className="h-2 w-full rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : errorTop ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-            <AlertCircle className="w-6 h-6 text-destructive" strokeWidth={1.5} />
-            <p className="text-xs text-muted-foreground max-w-sm">{errorTop}</p>
-            <Button variant="outline" size="sm" onClick={cargarTopClientes} className="gap-2">
-              <RefreshCw className="w-3.5 h-3.5" />
-              Reintentar
-            </Button>
-          </div>
-        ) : (topClientes ?? []).length === 0 ? (
-          <div className="py-10 text-center text-sm text-muted-foreground">
-            Sin órdenes registradas
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {(topClientes ?? []).map((c, i) => {
-              const max = (topClientes ?? [])[0]?.ots || 1
-              const pct = Math.round((c.ots / max) * 100)
-              return (
-                <div key={c.cliente_id} className="flex items-center gap-3 px-2 py-2">
-                  <span className="text-xs font-bold tabular-nums text-muted-foreground w-5 shrink-0">
-                    {i + 1}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm text-secondary-foreground truncate">{c.marca}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums shrink-0 ml-3">
-                        {nf.format(c.ots)} OTs · {nf.format(c.cantidad)} u.
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-muted overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-chart-1/80"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
+      {/* ── Cuellos de botella (RF-15) · Top clientes ── */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <EsperasTabla
+          datos={esperas}
+          agrupar={agruparEsperas}
+          onAgrupar={setAgruparEsperas}
+        />
+        <TopClientesCard data={topClientes ?? []} cargando={cargandoTop} error={errorTop} onRetry={cargarTopClientes} />
       </div>
 
     </PageContainer>

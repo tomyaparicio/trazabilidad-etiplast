@@ -20,9 +20,9 @@ const ETAPAS = [
 ] as const
 
 const RESULTADOS: { value: ResultadoQc; label: string; className: string }[] = [
-  { value: "aprobado",  label: "Aprobado",  className: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" },
-  { value: "observado", label: "Observado", className: "bg-amber-500/10 text-amber-400 border-amber-500/30" },
-  { value: "rechazado", label: "Rechazado", className: "bg-red-500/10 text-red-400 border-red-500/30" },
+  { value: "aprobado",  label: "Aprobado",  className: "bg-ok-soft text-ok ring-2 ring-ok" },
+  { value: "observado", label: "Observado", className: "bg-warn-soft text-warn ring-2 ring-warn" },
+  { value: "rechazado", label: "Rechazado", className: "bg-bad-soft text-bad ring-2 ring-bad" },
 ]
 
 type ChecklistItem = {
@@ -133,9 +133,9 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !saving) onClose() }}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Nuevo control de calidad</DialogTitle>
+          <DialogTitle className="font-display text-[1.375rem] font-bold">Nuevo control de calidad</DialogTitle>
           <DialogDescription>
             Seleccioná la etapa y completá el checklist de la plantilla activa.
           </DialogDescription>
@@ -144,7 +144,7 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Etapa */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Etapa</label>
+            <label className="text-sm font-semibold text-foreground-2">Etapa</label>
             <Select
               autoFocus
               value={etapa}
@@ -162,39 +162,37 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
           {etapa && (
             plantilla ? (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className="text-sm font-semibold text-foreground-2">
                   {plantilla.nombre} · {checklist.length} ítem{checklist.length === 1 ? "" : "s"}
                 </p>
                 <div className="space-y-2">
                   {checklist.map((item, idx) => (
-                    <div key={idx} className="rounded-lg border border-border p-3 space-y-2">
+                    <div key={idx} className="rounded-2xl bg-subtle p-4 space-y-3">
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-medium">{item.item_descripcion}</p>
+                        <p className="text-base font-semibold text-foreground">{item.item_descripcion}</p>
                         <button
                           type="button"
                           onClick={() => toggleCumple(idx)}
-                          className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
-                            item.cumple
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                              : "bg-red-500/10 text-red-400 border-red-500/30"
+                          className={`shrink-0 flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${
+                            item.cumple ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"
                           }`}
                         >
-                          {item.cumple ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                          {item.cumple ? <Check className="size-4" /> : <X className="size-4" />}
                           {item.cumple ? "Cumple" : "No cumple"}
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid gap-2 sm:grid-cols-2">
                         <Input
                           placeholder="Valor (opcional)"
                           value={item.valor}
                           onChange={(e) => setCampo(idx, "valor", e.target.value)}
-                          className="h-8 text-xs"
+                          className="h-11 text-[0.9375rem]"
                         />
                         <Input
                           placeholder="Observación (opcional)"
                           value={item.observacion}
                           onChange={(e) => setCampo(idx, "observacion", e.target.value)}
-                          className="h-8 text-xs"
+                          className="h-11 text-[0.9375rem]"
                         />
                       </div>
                     </div>
@@ -203,7 +201,7 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
               </div>
             ) : (
               !loadingPlantillas && (
-                <p className="text-sm text-muted-foreground border border-dashed border-border rounded-lg p-3">
+                <p className="rounded-2xl bg-subtle p-4 text-base text-foreground-2">
                   No hay plantilla activa para esta etapa. Podés registrar el control igual,
                   sin checklist.
                 </p>
@@ -214,10 +212,10 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
           {/* Resultado */}
           {etapa && (
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
+              <label className="text-sm font-semibold text-foreground-2">
                 Resultado
                 {!resultadoManual && checklist.length > 0 && (
-                  <span className="ml-1.5 text-muted-foreground/60">(sugerido: {sugerido})</span>
+                  <span className="ml-1.5 text-muted-foreground">(sugerido: {sugerido})</span>
                 )}
               </label>
               <div className="flex gap-2">
@@ -226,10 +224,10 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
                     key={r.value}
                     type="button"
                     onClick={() => { setResultado(r.value); setResultadoManual(true) }}
-                    className={`flex-1 px-3 py-2 rounded-md text-sm font-medium border transition-colors ${
+                    className={`min-h-12 flex-1 rounded-full px-3 text-[0.9375rem] font-semibold transition-colors ${
                       resultado === r.value
                         ? r.className
-                        : "bg-background text-muted-foreground border-border hover:bg-accent/30"
+                        : "bg-subtle text-foreground-2 hover:text-foreground"
                     }`}
                   >
                     {r.label}
@@ -242,23 +240,23 @@ export function QcRegistroDialog({ ordenId, onClose, onSaved }: Props) {
           {/* Observaciones generales */}
           {etapa && (
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Observaciones generales</label>
+              <label className="text-sm font-semibold text-foreground-2">Observaciones generales</label>
               <textarea
                 rows={2}
                 placeholder="Observaciones (opcional)"
                 value={observaciones}
                 onChange={(e) => setObservaciones(e.target.value)}
-                className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                className="w-full resize-none rounded-2xl border border-input bg-input px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-lila/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila/20"
               />
             </div>
           )}
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-[0.9375rem] font-semibold text-bad">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
             <Button type="submit" disabled={saving || !etapa}>
-              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {saving && <Loader2 className="size-4 animate-spin" />}
               Guardar control
             </Button>
           </DialogFooter>

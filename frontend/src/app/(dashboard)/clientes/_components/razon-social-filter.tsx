@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Building2, ChevronDown, Search, X } from "lucide-react"
+import { ChevronDown, Search, X } from "lucide-react"
 import { SIN_RAZON_SOCIAL } from "../_hooks/use-clientes"
 
 /** Tope de opciones renderizadas: con ~400 razones sociales, la lista completa
@@ -24,8 +24,8 @@ type Props = {
  * no es un filtro, es un castigo. El catálogo ya viene cargado, así que el
  * filtrado es local (sin ida y vuelta al backend por tecla).
  *
- * El panel va en un portal con posición fija porque el banner (PageHeader) es
- * `overflow-hidden` y, dentro del flujo normal, lo recorta contra su borde.
+ * El panel va en un portal con posición fija para no quedar recortado por
+ * ningún contenedor con `overflow`.
  */
 export function RazonSocialFilter({ value, onChange, opciones }: Props) {
   const [caja, setCaja] = useState<Caja | null>(null)
@@ -92,39 +92,38 @@ export function RazonSocialFilter({ value, onChange, opciones }: Props) {
       role="option"
       aria-selected={value === v}
       onClick={() => { onChange(v); cerrar() }}
-      className={`flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm transition-colors hover:bg-muted ${
-        value === v ? "bg-muted font-semibold text-foreground" : "text-foreground/85"
+      className={`flex w-full items-center justify-between gap-2 min-h-12 px-4 py-3 text-left text-base transition-colors hover:bg-subtle ${
+        value === v ? "bg-subtle font-semibold text-foreground" : "text-foreground"
       } ${extra}`}
     >
       <span className="truncate">{texto}</span>
-      {value === v && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold" />}
+      {value === v && <span aria-hidden className="size-2 shrink-0 rounded-full bg-nav-dot" />}
     </button>
   )
 
   return (
     <div ref={ref} className="relative lg:w-72">
-      <Building2 aria-hidden className="pointer-events-none absolute left-4 top-1/2 z-10 size-5 -translate-y-1/2 text-white/60" />
       <button
         type="button"
         onClick={() => (open ? cerrar() : abrir())}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label="Filtrar por razón social"
-        className="flex h-14 w-full items-center rounded-xl border border-white/25 bg-white/10 pl-12 pr-10 text-left text-[15px] text-white transition-colors hover:bg-white/15 focus-visible:border-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
+        className="flex h-[3.125rem] w-full items-center rounded-full bg-card pl-5 pr-11 text-left text-[0.9375rem] font-semibold text-foreground shadow-card transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border dark:border-border"
       >
-        <span className={`truncate ${value ? "font-semibold" : "text-white/75"}`}>{etiqueta}</span>
+        <span className={`truncate ${value ? "" : "font-semibold"}`}>{etiqueta}</span>
       </button>
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Quitar filtro de razón social"
-          className="absolute right-2.5 top-1/2 z-10 -translate-y-1/2 rounded-lg p-1.5 text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+          className="absolute right-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
         >
           <X className="size-4" />
         </button>
       ) : (
-        <ChevronDown aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-white/60" />
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       )}
 
       {caja && createPortal(
@@ -133,7 +132,7 @@ export function RazonSocialFilter({ value, onChange, opciones }: Props) {
           role="listbox"
           aria-label="Razones sociales"
           style={{ top: caja.top, left: caja.left, width: caja.width }}
-          className="fixed z-[60] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
+          className="fixed z-[60] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
         >
           <div className="relative border-b border-border">
             <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -142,7 +141,7 @@ export function RazonSocialFilter({ value, onChange, opciones }: Props) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar razón social…"
-              className="h-12 w-full bg-transparent pl-10 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              className="h-12 w-full bg-transparent pl-10 pr-3 text-base text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
 
@@ -151,10 +150,10 @@ export function RazonSocialFilter({ value, onChange, opciones }: Props) {
             {item(SIN_RAZON_SOCIAL, "Sin razón social", "border-b border-border")}
             {coincidencias.slice(0, MAX_VISIBLES).map((rs) => item(rs, rs))}
             {coincidencias.length === 0 && (
-              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Ninguna coincide con “{query.trim()}”</p>
+              <p className="px-4 py-6 text-center text-base text-muted-foreground">Ninguna coincide con “{query.trim()}”</p>
             )}
             {coincidencias.length > MAX_VISIBLES && (
-              <p className="border-t border-border px-4 py-2.5 text-center text-xs text-muted-foreground">
+              <p className="border-t border-border px-4 py-2.5 text-center text-sm text-muted-foreground">
                 {coincidencias.length - MAX_VISIBLES} más — afiná la búsqueda
               </p>
             )}

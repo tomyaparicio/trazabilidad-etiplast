@@ -34,9 +34,9 @@ function CustomTooltip({
 }) {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-popover border border-border text-sm px-4 py-3 rounded-xl shadow-2xl">
+      <div className="bg-popover border border-border text-[0.9375rem] px-4 py-3 rounded-2xl shadow-xl">
         <p className="font-semibold text-foreground">{etiquetaMes(label ?? "")}</p>
-        <p className="text-gold mt-0.5">
+        <p className="text-lila font-semibold mt-0.5">
           {new Intl.NumberFormat("es-AR").format(payload[0]?.value)} órdenes
         </p>
       </div>
@@ -47,14 +47,14 @@ function CustomTooltip({
 
 export function OrdenesLineChart({ data }: OrdenesLineChartProps) {
   return (
-    <div className="bg-card border border-border rounded-[20px] p-6 h-full shadow-[0_20px_50px_-30px_rgba(6,8,40,0.35)]">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="rounded-xl bg-chart-1/10 border border-chart-1/20 p-2.5">
-          <TrendingUp className="w-5 h-5 text-chart-1" strokeWidth={1.5} />
+    <div className="bg-card rounded-3xl p-6 shadow-card dark:border dark:border-border h-full">
+      <div className="flex items-center gap-3.5 mb-6">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-subtle">
+          <TrendingUp className="size-5 text-lila" strokeWidth={1.5} />
         </div>
         <div>
-          <h3 className="text-base font-semibold text-foreground">Órdenes en el tiempo</h3>
-          <p className="text-sm text-muted-foreground">OTs creadas por mes</p>
+          <h3 className="font-display text-[1.3125rem] leading-tight font-bold text-foreground">Órdenes en el tiempo</h3>
+          <p className="text-[0.9375rem] text-foreground-2">OTs creadas por mes</p>
         </div>
       </div>
       <ResponsiveContainer width="100%" height={300}>
@@ -63,7 +63,7 @@ export function OrdenesLineChart({ data }: OrdenesLineChartProps) {
           <XAxis
             dataKey="mes"
             tickFormatter={etiquetaMes}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+            tick={{ fontSize: 14, fill: "var(--muted-foreground)" }}
             axisLine={false}
             tickLine={false}
             interval="preserveStartEnd"
@@ -71,7 +71,7 @@ export function OrdenesLineChart({ data }: OrdenesLineChartProps) {
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+            tick={{ fontSize: 14, fill: "var(--muted-foreground)" }}
             axisLine={false}
             tickLine={false}
             width={32}

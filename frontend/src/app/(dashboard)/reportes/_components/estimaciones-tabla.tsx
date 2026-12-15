@@ -10,12 +10,20 @@
  *
  * Las órdenes vienen ya ordenadas por atraso del backend: lo que hay que mirar
  * primero queda arriba.
+ *
+ * Maqueta: UNA tarjeta con los tres promedios por etapa arriba y la lista de
+ * órdenes abajo. Desde `lg` la lista es una grilla de columnas; en celular
+ * cada orden pasa a una tarjetita con sus datos rotulados.
  */
 
-import { AlertTriangle, CalendarClock } from "lucide-react"
+import { AlertTriangle, CalendarClock, Layers, Printer, Scissors, type LucideIcon } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { fechaCorta } from "@/lib/fechas"
 import type { ReporteEstimaciones } from "@/lib/api/types"
+import { Avatar, TARJETA, TarjetaCabecera } from "./estados"
+
+type OrdenEstimada = ReporteEstimaciones["ordenes"][number]
 
 const ETIQUETA_ETAPA: Record<string, string> = {
   extrusion: "Extrusión",
@@ -23,59 +31,70 @@ const ETIQUETA_ETAPA: Record<string, string> = {
   troquelado: "Troquelado",
 }
 
+/** Ícono de cada etapa (lucide); compartido con la tabla de esperas. */
+export const ICONO_ETAPA: Record<string, LucideIcon> = {
+  extrusion: Layers,
+  impresion: Printer,
+  troquelado: Scissors,
+}
+
 function etiquetaEtapa(clave: string): string {
   return ETIQUETA_ETAPA[clave] ?? clave
 }
 
+/** Etapa con su ícono, en la píldora de la maqueta (`.donde`). */
+function EtapaPildora({ clave }: { clave: string }) {
+  const Icono = ICONO_ETAPA[clave]
+  return (
+    <span className="inline-flex h-[2.125rem] items-center gap-2 rounded-full bg-subtle px-3 text-[0.9375rem] font-semibold whitespace-nowrap text-foreground">
+      {Icono && <Icono className="size-4 text-lila" strokeWidth={1.75} />}
+      {etiquetaEtapa(clave)}
+    </span>
+  )
+}
+
 /** El atraso, con el color del semáforo y el texto que lo explica. */
 function Atraso({ dias }: { dias: number | null }) {
-  if (dias == null) {
-    return (
-      <span className="text-[15px] font-semibold text-muted-foreground">
-        Sin plazo pactado
-      </span>
-    )
-  }
-  if (dias === 0) {
-    return (
-      <span className="text-[15px] font-bold text-emerald-700 dark:text-emerald-400">
-        En término
-      </span>
-    )
-  }
+  if (dias == null) return <Badge variant="neutral">Sin plazo pactado</Badge>
+  if (dias === 0) return <Badge variant="ok">En término</Badge>
   return (
-    <span className="inline-flex items-center gap-1.5 text-[15px] font-bold text-amber-700 dark:text-amber-400">
-      <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+    <Badge variant="bad">
+      <AlertTriangle strokeWidth={2.5} />
       {dias} {dias === 1 ? "día tarde" : "días tarde"}
-    </span>
+    </Badge>
+  )
+}
+
+const COLS =
+  "lg:grid-cols-[minmax(0,6.25rem)_minmax(0,1.5fr)_9.375rem_minmax(0,1fr)_7.375rem_7rem_9.5rem]"
+
+/** Celda: en celular lleva su rótulo arriba; desde `lg` el rótulo vive en el encabezado. */
+function Celda({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <span className="mb-1 block text-sm font-semibold text-muted-foreground lg:hidden">{rotulo}</span>
+      {children}
+    </div>
   )
 }
 
 export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
   const etapas = Object.keys(datos.promedios_etapa)
+  const hayTabla = datos.disponible && datos.ordenes.length > 0
 
   return (
-    <div className="rounded-2xl border border-border bg-card/80 p-6">
-      <div className="mb-5 flex items-center gap-3">
-        <div className="rounded-xl border border-chart-2/20 bg-chart-2/10 p-2.5">
-          <CalendarClock className="h-5 w-5 text-chart-2" strokeWidth={1.5} />
-        </div>
-        <div>
-          <h2 className="text-[17px] font-bold text-foreground">
-            Cuándo termina cada orden
-          </h2>
-          <p className="text-[14px] font-semibold text-muted-foreground">
-            Estimado con los tiempos reales de las órdenes ya cerradas
-          </p>
-        </div>
-      </div>
+    <section className={TARJETA}>
+      <TarjetaCabecera
+        titulo="Cuándo termina cada orden"
+        subtitulo="Fecha estimada y estado del plazo de cada orden abierta, con los tiempos reales de las órdenes ya cerradas"
+      />
 
       {!datos.disponible ? (
         /* Sin órdenes cerradas no hay promedios, y sin promedios no hay
            estimación posible. Se dice por qué, no sólo que no hay datos: así
            el que mira sabe que esto se llena solo cuando la planta cierre
            órdenes con el QR. */
-        <p className="rounded-xl border border-border bg-muted/30 px-5 py-4 text-[15px] font-semibold text-muted-foreground">
+        <p className="mt-5 rounded-2xl bg-subtle px-5 py-4 text-base font-semibold text-foreground-2">
           Todavía no hay órdenes cerradas en el rango, así que no hay tiempos
           reales de los que sacar un promedio. La estimación aparece sola en
           cuanto se cierre la primera.
@@ -85,89 +104,96 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
           {/* Los promedios que alimentan la estimación, con su muestra. Van
               arriba y a la vista: una estimación cuyo origen no se puede ver
               es un número que nadie va a querer firmar frente al cliente. */}
-          <div className="mb-5 flex flex-wrap gap-3">
-            {etapas.map((e) => (
-              <div
-                key={e}
-                className="rounded-xl border border-border bg-muted/30 px-4 py-2.5"
-              >
-                <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                  {etiquetaEtapa(e)}
-                </p>
-                <p className="text-[18px] font-bold tabular-nums text-foreground">
-                  {datos.promedios_etapa[e]}{" "}
-                  <span className="text-[14px] font-semibold text-muted-foreground">
-                    {datos.promedios_etapa[e] === 1 ? "día" : "días"} ·{" "}
-                    {datos.muestras_etapa[e] ?? 0}{" "}
-                    {(datos.muestras_etapa[e] ?? 0) === 1 ? "medición" : "mediciones"}
+          <div className="mb-2 mt-[1.125rem] grid grid-cols-1 gap-3 md:grid-cols-3">
+            {etapas.map((e) => {
+              const Icono = ICONO_ETAPA[e] ?? CalendarClock
+              const n = datos.muestras_etapa[e] ?? 0
+              return (
+                <div key={e} className="flex items-center gap-3.5 rounded-[1.25rem] bg-subtle px-4 py-3.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-lila">
+                    <Icono className="size-5" strokeWidth={1.75} />
                   </span>
-                </p>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <small className="block text-sm text-muted-foreground">{etiquetaEtapa(e)}</small>
+                    <b className="block text-xl font-bold leading-tight tabular-nums text-foreground">
+                      {datos.promedios_etapa[e]} {datos.promedios_etapa[e] === 1 ? "día" : "días"}
+                    </b>
+                    <small className="block text-sm tabular-nums text-muted-foreground">
+                      {n} {n === 1 ? "medición" : "mediciones"}
+                    </small>
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
-          {datos.ordenes.length === 0 ? (
-            <p className="rounded-xl border border-border bg-muted/30 px-5 py-4 text-[15px] font-semibold text-muted-foreground">
+          {datos.ordenes.length === 0 && (
+            <p className="mt-3 rounded-2xl bg-subtle px-5 py-4 text-base font-semibold text-foreground-2">
               No hay órdenes abiertas con escaneos en el rango.
             </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b-2 border-border">
-                    {["Orden", "Cliente", "Dónde está", "Falta", "Comprometida", "Estimada", "Atraso"].map((h) => (
-                      <th
-                        key={h}
-                        className="whitespace-nowrap px-3 py-3 text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {datos.ordenes.map((o) => (
-                    <tr key={o.id} className="border-b border-border/60">
-                      <td className="whitespace-nowrap px-3 py-3 text-[16px] font-bold text-foreground">
-                        {o.numero}
-                      </td>
-                      <td className="px-3 py-3 text-[15px] font-semibold text-foreground">
-                        {o.cliente_nombre ?? "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-[15px] font-semibold text-foreground">
-                        {etiquetaEtapa(o.etapa_actual)}
-                      </td>
-                      <td className="px-3 py-3 text-[15px] font-semibold text-muted-foreground">
-                        {o.etapas_faltantes.length === 0
-                          ? "Nada: espera el cierre"
-                          : o.etapas_faltantes.map(etiquetaEtapa).join(" · ")}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-[15px] font-semibold text-foreground">
-                        {o.fecha_comprometida ? fechaCorta(o.fecha_comprometida) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-[16px] font-bold text-foreground">
-                        {o.fecha_estimada ? (
-                          fechaCorta(o.fecha_estimada)
-                        ) : (
-                          /* Falta el promedio de alguna etapa que esta orden
-                             todavía tiene por delante. Decir «sin datos» es lo
-                             honesto; poner una fecha igual sería inventarla. */
-                          <span className="text-[15px] font-semibold text-muted-foreground">
-                            Sin datos
-                          </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <Atraso dias={o.atraso_proyectado_dias} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           )}
         </>
       )}
-    </div>
+
+      {hayTabla && (
+        <div className="mt-2">
+          <div className={`hidden h-10 items-center gap-3.5 border-b border-border px-1 text-sm font-semibold text-muted-foreground lg:grid ${COLS}`}>
+            <span>Orden</span>
+            <span>Cliente</span>
+            <span>Dónde está</span>
+            <span>Falta</span>
+            <span>Comprometida</span>
+            <span>Estimada</span>
+            <span>Plazo</span>
+          </div>
+          <ul>
+            {datos.ordenes.map((o) => (
+              <li
+                key={o.id}
+                className={`grid grid-cols-2 items-center gap-x-3.5 gap-y-3 border-b border-border px-1 py-4 last:border-0 lg:min-h-[4.375rem] lg:py-2.5 ${COLS}`}
+              >
+                <div className="col-span-2 flex items-center justify-between gap-3 lg:col-span-1 lg:block">
+                  <span className="ot-code">{o.numero}</span>
+                </div>
+                <div className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1">
+                  <Avatar nombre={o.cliente_nombre ?? "—"} className="size-[2.375rem] text-[0.8125rem]" />
+                  <b className="min-w-0 truncate text-base font-semibold text-foreground">{o.cliente_nombre ?? "—"}</b>
+                </div>
+                <Celda rotulo="Dónde está">
+                  <EtapaPildora clave={o.etapa_actual} />
+                </Celda>
+                <Celda rotulo="Falta">
+                  <span className="text-[0.9375rem] text-foreground-2">
+                    {o.etapas_faltantes.length === 0
+                      ? "Nada: espera el cierre"
+                      : o.etapas_faltantes.map(etiquetaEtapa).join(" · ")}
+                  </span>
+                </Celda>
+                <Celda rotulo="Comprometida">
+                  <span className="whitespace-nowrap text-[0.9375rem] text-foreground-2">
+                    {o.fecha_comprometida ? fechaCorta(o.fecha_comprometida) : "—"}
+                  </span>
+                </Celda>
+                <Celda rotulo="Estimada">
+                  {o.fecha_estimada ? (
+                    <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-foreground">
+                      {fechaCorta(o.fecha_estimada)}
+                    </span>
+                  ) : (
+                    /* Falta el promedio de alguna etapa que esta orden todavía
+                       tiene por delante. Decir «sin datos» es lo honesto; poner
+                       una fecha igual sería inventarla. */
+                    <span className="text-[0.9375rem] text-muted-foreground">Sin datos</span>
+                  )}
+                </Celda>
+                <div className="col-span-2 lg:col-span-1">
+                  <Atraso dias={o.atraso_proyectado_dias} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   )
 }

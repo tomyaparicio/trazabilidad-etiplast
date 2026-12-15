@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { HandCoins, Plus, RefreshCw, Search, TriangleAlert, Wallet } from "lucide-react"
+import { Plus, RefreshCw, Search, TriangleAlert, Wallet } from "lucide-react"
 import { api } from "@/lib/api"
 import type {
   Cobranza, EstadoCheque, MedioCobranza,
@@ -26,6 +26,7 @@ import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import { Pagination } from "@/components/ui/pagination"
 import { Selector } from "@/components/ui/selector"
+import { ClienteAvatar } from "../../facturas/_components/cliente-avatar"
 import { ClienteBuscador } from "./cliente-buscador"
 import { CobranzaFormDialog } from "./cobranza-form-dialog"
 import {
@@ -37,8 +38,8 @@ import {
 } from "./cobranza-presentacion"
 
 const PER_PAGE = 20
-const CAMPO = "h-12 text-[17px] font-semibold placeholder:text-foreground/70 md:text-[17px]"
-const ETIQUETA = "mb-2 block text-[13px] font-bold uppercase tracking-wider text-muted-foreground"
+const CAMPO = "text-base font-semibold"
+const ETIQUETA = "mb-2 block text-[0.9375rem] font-semibold text-foreground-2"
 
 /**
  * ¿Este cambio de estado MUEVE PLATA?
@@ -232,32 +233,29 @@ export function CobranzasView() {
     // abajo de `lg` esta tabla no se dibuja, se dibujan fichas.)
     {
       key: "numero", header: "N° · recibido",
-      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-muted" />,
+      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-subtle" />,
       cell: (c) => (
         <div>
-          <span className="block font-mono text-[14px] font-bold text-foreground">{c.numero}</span>
-          <span className="block text-[13px] text-muted-foreground">{fmtFecha(c.fecha)}</span>
+          <span className="ot-code block">{c.numero}</span>
+          <span className="block text-sm text-foreground-2">{fmtFecha(c.fecha)}</span>
         </div>
       ),
     },
     {
-      key: "cliente", header: "Cliente", cellClassName: "max-w-[168px]",
-      skeleton: <div className="h-4 w-32 animate-pulse rounded-full bg-muted" />,
+      key: "cliente", header: "Cliente", cellClassName: "max-w-[200px]",
+      skeleton: <div className="h-4 w-32 animate-pulse rounded-full bg-subtle" />,
       cell: (c) => (
-        <span className="block truncate text-[15px] font-bold text-foreground">
-          {c.cliente_nombre ?? "—"}
+        <span className="flex items-center gap-3">
+          <ClienteAvatar nombre={c.cliente_nombre} className="hidden xl:grid" />
+          <span className="block truncate font-bold text-foreground">{c.cliente_nombre ?? "—"}</span>
         </span>
       ),
     },
     {
-      // El tope de antes (140 px) cortaba el banco aunque la tabla tuviera
-      // lugar de sobra. Éste es el techo a partir del cual el dato ENVUELVE
-      // —nunca se corta, ver `DatosCheque`—, y está medido: 200 px deja los
-      // bancos de nombre corto en un renglón sin robarle ancho a la columna
-      // de Cliente, que sí recorta. Un techo de 280 le dejaba a Cliente 122 px
-      // de los 152 que tenía, o sea cambiaba un corte en silencio por otro.
-      key: "medio", header: "Medio", cellClassName: "max-w-[200px]",
-      skeleton: <div className="h-4 w-24 animate-pulse rounded-full bg-muted" />,
+      // Techo a partir del cual el dato ENVUELVE —nunca se corta, ver
+      // `DatosCheque`—: 240 px deja los bancos de nombre corto en un renglón.
+      key: "medio", header: "Medio", cellClassName: "max-w-[240px]",
+      skeleton: <div className="h-4 w-24 animate-pulse rounded-full bg-subtle" />,
       cell: (c) => (
         <div className="min-w-0">
           <MedioEtiqueta medio={c.medio} />
@@ -267,17 +265,17 @@ export function CobranzasView() {
     },
     {
       key: "acredita", header: "Acredita",
-      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-muted" />,
+      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-subtle" />,
       cell: (c) =>
         c.medio === "cheque" ? (
-          <span className="text-[15px] font-bold text-foreground">{fmtFecha(c.cheque_fecha_pago)}</span>
+          <span className="font-semibold text-foreground">{fmtFecha(c.cheque_fecha_pago)}</span>
         ) : (
-          <span className="text-[15px] font-medium text-muted-foreground">En el acto</span>
+          <span className="text-foreground-2">En el acto</span>
         ),
     },
     {
       key: "estado", header: "Estado",
-      skeleton: <div className="h-7 w-24 animate-pulse rounded-full bg-muted" />,
+      skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-subtle" />,
       cell: (c) => (
         <EstadoCelda
           cobranza={c}
@@ -293,16 +291,16 @@ export function CobranzasView() {
       // («$» arriba y el número abajo), y el dato que hay que leer de un golpe
       // dejaba de leerse de un golpe.
       cellClassName: "text-right whitespace-nowrap",
-      skeleton: <div className="ml-auto h-4 w-24 animate-pulse rounded-full bg-muted" />,
+      skeleton: <div className="ml-auto h-4 w-24 animate-pulse rounded-full bg-subtle" />,
       cell: (c) => (
-        <span className={`ed-figure block text-right text-[19px] ${claseImporte(c)}`}>
+        <span className={`block text-right text-xl font-bold tabular-nums ${claseImporte(c)}`}>
           {money(c.importe)}
         </span>
       ),
     },
     {
-      key: "acciones", header: "", cellClassName: "w-[88px]",
-      skeleton: <div className="ml-auto h-9 w-20 animate-pulse rounded-lg bg-muted" />,
+      key: "acciones", header: "", cellClassName: "w-[7.5rem]",
+      skeleton: <div className="ml-auto h-11 w-24 animate-pulse rounded-full bg-subtle" />,
       cell: (c) => (
         <AccionesFila
           cobranza={c}
@@ -318,16 +316,11 @@ export function CobranzasView() {
   return (
     <PageContainer>
       <PageHeader
-        icon={HandCoins}
-        eyebrow="Comercial"
         title="Cobranzas"
         subtitle="Lo que entró de verdad, y lo que todavía es una promesa con fecha."
         actions={
           can("cobranzas:crear") ? (
-            <Button
-              onClick={() => { setEditar(null); setFormOpen(true) }}
-              className="h-12 gap-2 rounded-xl bg-gold px-5 text-[15px] font-bold text-gold-foreground hover:bg-gold hover:brightness-95"
-            >
+            <Button size="lg" onClick={() => { setEditar(null); setFormOpen(true) }}>
               <Plus className="size-5" /> Nueva cobranza
             </Button>
           ) : undefined
@@ -336,20 +329,18 @@ export function CobranzasView() {
 
       <CobranzasResumen estado={resumen} onReintentar={fetchResumen} />
 
-      {/* Filtros fuera de la banda azul del hero: el <Selector> propio se pinta
-          con los tokens del tema (texto `foreground`), y sobre el azul de marca
-          en tema claro quedaría navy sobre navy. Acá va sobre `bg-card`. */}
-      <section className="ed-island overflow-visible px-5 py-5 sm:px-6">
+      {/* Filtros en una tarjeta propia, sobre `bg-card`. */}
+      <section className="rounded-3xl bg-card p-[1.125rem_1.25rem] shadow-card dark:border dark:border-border">
         <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <label className={ETIQUETA} htmlFor="filtro-buscar">Buscar</label>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="filtro-buscar" type="search" autoComplete="off" value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="N° de cobranza o de cheque…"
-                className={`${CAMPO} pl-11`}
+                className={`${CAMPO} pl-12`}
               />
             </div>
           </div>
@@ -366,23 +357,19 @@ export function CobranzasView() {
           <div>
             <span className={ETIQUETA}>Medio</span>
             <Selector
-              variante="linea"
               opciones={[{ valor: "", label: "Todos los medios" }, ...MEDIOS]}
               valor={medio}
               onCambio={(v) => setMedio(v as MedioCobranza | "")}
               etiqueta="Filtrar por medio de pago"
-              className="pt-1"
             />
           </div>
           <div>
             <span className={ETIQUETA}>Estado del cheque</span>
             <Selector
-              variante="linea"
               opciones={[{ valor: "", label: "Todos los estados" }, ...ESTADOS_CHEQUE]}
               valor={chequeEstado}
               onCambio={(v) => setChequeEstado(v as EstadoCheque | "")}
               etiqueta="Filtrar por estado del cheque"
-              className="pt-1"
             />
           </div>
           <div>
@@ -399,19 +386,19 @@ export function CobranzasView() {
             Los dos números van juntos a propósito — cargado NO es entrado. */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <p className="text-[14px] font-medium text-muted-foreground">
+            <p className="text-base text-foreground-2">
               Cargado{" "}
-              <span className="text-[16px] font-bold tabular-nums text-foreground">{money(montoTotal)}</span>
+              <span className="text-lg font-bold tabular-nums text-foreground">{money(montoTotal)}</span>
             </p>
-            <p className="text-[14px] font-medium text-muted-foreground">
+            <p className="text-base text-foreground-2">
               Ya entró{" "}
-              <span className="text-[16px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+              <span className="text-lg font-bold tabular-nums text-ok">
                 {money(montoEntrado)}
               </span>
             </p>
           </div>
           {hayFiltros && (
-            <Button variant="outline" onClick={limpiarFiltros} className="h-11 text-[15px] font-bold">
+            <Button variant="secondary" onClick={limpiarFiltros}>
               Limpiar filtros
             </Button>
           )}
@@ -419,15 +406,15 @@ export function CobranzasView() {
       </section>
 
       {error ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-16 text-center">
-          <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-destructive">
-            <TriangleAlert className="size-6" strokeWidth={1.5} />
+        <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-16 text-center shadow-card">
+          <div className="grid size-16 place-items-center rounded-full bg-bad-soft text-bad">
+            <TriangleAlert className="size-7" strokeWidth={1.75} />
           </div>
-          <p className="text-[16px] font-bold text-foreground">No se pudieron cargar las cobranzas</p>
-          <p className="max-w-sm text-[14px] text-muted-foreground">
+          <p className="text-lg font-semibold text-foreground">No se pudieron cargar las cobranzas</p>
+          <p className="max-w-sm text-base text-foreground-2">
             Puede que el módulo todavía no esté publicado en el servidor. Probá de nuevo en un rato.
           </p>
-          <Button onClick={recargar} variant="outline" className="mt-1 h-11 gap-2 text-[15px] font-bold">
+          <Button onClick={recargar} variant="outline" className="mt-1">
             <RefreshCw className="size-4" /> Reintentar
           </Button>
         </div>
@@ -441,7 +428,7 @@ export function CobranzasView() {
             data={cobranzas}
             loading={loading}
             keyExtractor={(c) => c.id}
-            emptyIcon={<Wallet className="size-8 text-muted-foreground" strokeWidth={1.5} />}
+            emptyIcon={<Wallet className="size-7" strokeWidth={1.75} />}
             emptyTitle="Todavía no hay cobranzas"
             emptyDescription="Cargá la primera y el panel de arriba empieza a mostrar la plata que entra."
           >
@@ -453,15 +440,15 @@ export function CobranzasView() {
             {loading ? (
               <ul className="flex flex-col gap-3" aria-busy="true" aria-label="Cargando las cobranzas">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <li key={i} className="rounded-2xl border border-border bg-card px-4 py-4">
-                    <div className="h-4 w-40 animate-pulse rounded-full bg-muted" />
-                    <div className="mt-4 h-8 w-36 animate-pulse rounded-lg bg-muted" />
-                    <div className="mt-4 h-3.5 w-48 animate-pulse rounded-full bg-muted" />
+                  <li key={i} className="rounded-3xl bg-card px-5 py-5 shadow-card dark:border dark:border-border">
+                    <div className="h-4 w-40 animate-pulse rounded-full bg-subtle" />
+                    <div className="mt-4 h-8 w-36 animate-pulse rounded-lg bg-subtle" />
+                    <div className="mt-4 h-3.5 w-48 animate-pulse rounded-full bg-subtle" />
                   </li>
                 ))}
               </ul>
             ) : cobranzas.length === 0 ? (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-border bg-card px-5 py-4 text-[15px] font-semibold text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-3xl bg-card px-5 py-5 text-base text-foreground-2 shadow-card dark:border dark:border-border">
                 <Wallet aria-hidden="true" className="size-5 shrink-0" />
                 <span className="font-bold text-foreground">Todavía no hay cobranzas.</span>
                 Cargá la primera y el panel de arriba empieza a mostrar la plata que entra.

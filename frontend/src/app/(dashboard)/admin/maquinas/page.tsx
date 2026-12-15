@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import { PageContainer } from "@/components/ui/page-container"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
@@ -14,7 +15,7 @@ import {
 import { PageHeader } from "@/components/ui/page-header"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Cog, Plus, Pencil, Trash2, Loader2, AlertTriangle } from "lucide-react"
+import { Cog, Plus, Pencil, Trash2, Loader2, AlertTriangle, Droplet, Layers, Scissors, type LucideIcon } from "lucide-react"
 import { ParametrosProduccion } from "./_components/parametros-produccion"
 
 type TipoMaquina = "impresion" | "extrusion" | "troquelado"
@@ -55,12 +56,21 @@ const HOJAS: { value: Exclude<FichaTipo, null>; label: string; ayuda: string }[]
     ayuda: "Arranca por material comprado (OPP, papel). Suma barniz y laminación, y el troquel va en alto × largo." },
 ]
 
+const ICONO_TIPO: Record<string, LucideIcon> = {
+  impresion: Droplet,
+  extrusion: Layers,
+  troquelado: Scissors,
+}
+
+/** Etiqueta de campo de los diálogos: 14px+ y en negrita para lectura cómoda. */
+const LABEL_CLASS = "mb-1.5 block text-sm font-bold text-foreground"
+
 function labelTipo(t: string) {
   return TIPOS.find((x) => x.value === t)?.label ?? t
 }
 
-// ─── Crear / Editar dialog ────────────────────────────────────────────────────
-function MaquinaFormDialog({
+// ─── Crear / Editar: panel lateral ────────────────────────────────────────────
+function MaquinaFormPanel({
   maquina,
   onClose,
   onSaved,
@@ -86,6 +96,13 @@ function MaquinaFormDialog({
   )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const panelRef = useRef<HTMLElement>(null)
+
+  // En celular el panel queda debajo de la lista: se lo trae a la vista.
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 1024px)").matches) return
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -137,23 +154,20 @@ function MaquinaFormDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !loading) onClose() }}>
-      <DialogContent showCloseButton={!loading} className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Editar máquina" : "Nueva máquina"}</DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? "Las máquinas de tipo Impresión aparecen al asignar productos de clientes."
-              : "Las de tipo Impresión se usan en la pestaña Productos del cliente."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <section ref={panelRef} aria-label={isEdit ? "Editar máquina" : "Nueva máquina"} className="rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card lg:sticky lg:top-6">
+      <h2 className="font-display text-[1.375rem] font-bold text-foreground">{isEdit ? "Editar máquina" : "Nueva máquina"}</h2>
+      <p className="mt-1 text-base text-foreground-2">
+        {isEdit
+          ? "Las máquinas de tipo Impresión aparecen al asignar productos de clientes."
+          : "Las de tipo Impresión se usan en la pestaña Productos del cliente."}
+      </p>
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">Nombre</label>
+            <label className={LABEL_CLASS}>Nombre</label>
             <Input autoFocus placeholder="Ej. Flexo 6 colores" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </div>
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">Tipo</label>
+            <label className={LABEL_CLASS}>Tipo</label>
             <Select aria-label="Tipo de máquina" value={tipo} onChange={(e) => setTipo(e.target.value as TipoMaquina)}>
               {TIPOS.map((t) => (
                 <option key={t.value} value={t.value}>{t.label}</option>
@@ -165,21 +179,37 @@ function MaquinaFormDialog({
               y la de los colores es un detalle adentro de esa estructura. */}
           {tipo === "impresion" && (
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
+              <span id="hoja-label" className={LABEL_CLASS}>
                 Hoja de la orden de trabajo
-              </label>
-              <Select
-                aria-label="Hoja de la orden de trabajo"
-                value={hoja}
-                onChange={(e) => setHoja(e.target.value as Exclude<FichaTipo, null>)}
-              >
-                {HOJAS.map((h) => (
-                  <option key={h.value} value={h.value}>{h.label}</option>
-                ))}
-              </Select>
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                {HOJAS.find((h) => h.value === hoja)?.ayuda}
-              </p>
+              </span>
+              <div role="radiogroup" aria-labelledby="hoja-label" className="space-y-2">
+                {HOJAS.map((h) => {
+                  const activa = hoja === h.value
+                  return (
+                    <label
+                      key={h.value}
+                      className={`relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring ${
+                        activa ? "border-lila bg-subtle" : "border-transparent bg-subtle/60 hover:bg-subtle"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hoja-ot"
+                        checked={activa}
+                        onChange={() => setHoja(h.value)}
+                        className="sr-only"
+                      />
+                      <span aria-hidden className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${activa ? "border-lila" : "border-muted-foreground/60"}`}>
+                        {activa && <span className="size-2.5 rounded-full bg-lila" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-base font-bold text-foreground">{h.label}</span>
+                        <span className="mt-0.5 block text-sm leading-snug text-foreground-2">{h.ayuda}</span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
             </div>
           )}
           {/* La hoja de papel. Sólo tiene sentido en una impresora: la orden de
@@ -188,7 +218,7 @@ function MaquinaFormDialog({
               la ficha impresa lo lee. Vacío = la ficha usa su valor por defecto. */}
           {tipo === "impresion" && (
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
+              <label className={LABEL_CLASS}>
                 Colores de la hoja
               </label>
               <Input
@@ -196,29 +226,28 @@ function MaquinaFormDialog({
                 value={colores}
                 onChange={(e) => setColores(e.target.value)}
               />
-              <p className="mt-1.5 text-xs text-muted-foreground">
+              <p className="mt-1.5 text-sm text-foreground-2">
                 Cuántos espacios de color trae la orden de trabajo impresa de esta
                 máquina. Si se deja vacío, la ficha usa 6.
               </p>
             </div>
           )}
           {isEdit && (
-            <label className="flex items-center gap-2 cursor-pointer text-sm">
-              <input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} className="rounded border-border" />
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base font-bold text-foreground">
+              <input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} className="size-5 accent-primary" />
               Activa
             </label>
           )}
-          {error && <p className="text-sm text-red-400">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>Cancelar</Button>
+          {error && <p role="alert" className="text-sm font-semibold text-bad">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+            <Button type="button" variant="outline" onClick={onClose} disabled={loading}>Cancelar</Button>
             <Button type="submit" disabled={loading || !nombre.trim()}>
-              {loading && <Loader2 className="size-4 animate-spin" />}
+              {loading && <Loader2 className="animate-spin" />}
               {isEdit ? "Guardar" : "Crear"}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+    </section>
   )
 }
 
@@ -300,7 +329,7 @@ function EliminarMaquinaDialog({
         </DialogHeader>
 
         {cargando ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 py-6 text-base text-foreground-2">
             <Loader2 className="size-4 animate-spin" /> Cargando…
           </div>
         ) : (
@@ -308,13 +337,13 @@ function EliminarMaquinaDialog({
             {/* Lo que NO se puede reasignar, y por qué. Va primero: es lo que
                 de verdad se pierde si alguien insiste en borrar. */}
             {hayPases && (
-              <div className="flex gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
-                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-400" strokeWidth={2.2} />
+              <div className="flex gap-3 rounded-2xl bg-warn-soft p-4">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={2.2} />
                 <div className="text-sm">
                   <p className="font-bold text-foreground">
                     Esta máquina NO se puede eliminar.
                   </p>
-                  <p className="mt-1 text-muted-foreground">
+                  <p className="mt-1 text-foreground-2">
                     Tiene <span className="font-bold text-foreground">{uso?.pases} pase(s) de producción</span>:
                     órdenes que ya pasaron por ella. Borrarla los borraría, y ése es el
                     registro de por dónde pasó cada pedido. Se va a <span className="font-bold text-foreground">dar de baja</span>:
@@ -326,7 +355,7 @@ function EliminarMaquinaDialog({
 
             {hayProductos ? (
               <div className="flex flex-col gap-2">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-foreground-2">
                   <span className="font-bold text-foreground">{uso?.productos} producto(s)</span> se
                   imprimen en {maquina.nombre}. No quedan sin impresora: decí a cuál pasan.
                 </p>
@@ -340,25 +369,25 @@ function EliminarMaquinaDialog({
                   </Select>
                 </label>
                 {uso?.destinos.length === 0 && (
-                  <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">
+                  <p className="text-sm font-semibold text-warn">
                     No hay otra máquina activa del mismo tipo para pasarlos. Creá una primero.
                   </p>
                 )}
               </div>
             ) : (
               !hayPases && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-foreground-2">
                   No la usa ningún producto ni tiene pases de producción. Se elimina y listo.
                 </p>
               )
             )}
 
-            {error && <p className="text-sm font-semibold text-red-500">{error}</p>}
+            {error && <p role="alert" className="text-sm font-semibold text-bad">{error}</p>}
           </div>
         )}
 
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={guardando}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={guardando}>
             Cancelar
           </Button>
           <Button
@@ -367,7 +396,7 @@ function EliminarMaquinaDialog({
             onClick={confirmar}
             disabled={cargando || guardando || sinDestino}
           >
-            {guardando && <Loader2 className="size-4 animate-spin" />}
+            {guardando && <Loader2 className="animate-spin" />}
             {etiqueta}
           </Button>
         </DialogFooter>
@@ -404,7 +433,17 @@ export default function AdminMaquinasPage() {
     {
       key: "nombre",
       header: "Nombre",
-      cell: (r) => <span className="text-sm font-medium text-foreground">{r.nombre}</span>,
+      cell: (r) => {
+        const Icono = ICONO_TIPO[r.tipo] ?? Cog
+        return (
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lila-soft text-lila">
+              <Icono className="size-5" />
+            </span>
+            <span className="text-base font-semibold text-foreground">{r.nombre}</span>
+          </div>
+        )
+      },
     },
     {
       key: "tipo",
@@ -414,10 +453,10 @@ export default function AdminMaquinasPage() {
          según esto y, sin verlo en la lista, hay que abrir cada máquina de a
          una para saber cuál quedó con cuál. */
       cell: (r) => (
-        <span className="text-sm text-muted-foreground">
+        <span className="text-base font-bold text-foreground">
           {labelTipo(r.tipo)}
           {r.tipo === "impresion" && (
-            <span className="block text-xs text-muted-foreground/70">
+            <span className="block text-sm font-medium text-foreground-2">
               Hoja {r.ficha_tipo === "autoadhesiva" ? "autoadhesiva" : "de film"}
               {r.ficha_colores != null && ` · ${r.ficha_colores} colores`}
             </span>
@@ -428,11 +467,7 @@ export default function AdminMaquinasPage() {
     {
       key: "activa",
       header: "Estado",
-      cell: (r) => (
-        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${r.activa ? "border-emerald-500/30 text-emerald-400 bg-emerald-500/10" : "border-border text-muted-foreground bg-muted/30"}`}>
-          {r.activa ? "Activa" : "Inactiva"}
-        </span>
-      ),
+      cell: (r) => <Badge variant={r.activa ? "ok" : "neutral"}>{r.activa ? "Activa" : "Inactiva"}</Badge>,
     },
     {
       key: "acciones",
@@ -440,24 +475,24 @@ export default function AdminMaquinasPage() {
       headerClassName: "text-right",
       cellClassName: "text-right",
       cell: (r) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-2">
           <Button
             size="icon-sm"
-            variant="ghost"
+            variant="outline"
+            className="shadow-none"
             aria-label="Editar máquina"
-            className="text-muted-foreground hover:text-foreground"
             onClick={() => setFormMaquina(r)}
           >
-            <Pencil className="w-3.5 h-3.5" />
+            <Pencil />
           </Button>
           <Button
             size="icon-sm"
-            variant="ghost"
+            variant="outline"
+            className="text-bad shadow-none"
             aria-label="Eliminar máquina"
-            className="text-muted-foreground hover:text-red-400"
             onClick={() => setDeleteMaquina(r)}
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 />
           </Button>
         </div>
       ),
@@ -467,74 +502,86 @@ export default function AdminMaquinasPage() {
   return (
     <PageContainer>
       <PageHeader
-        icon={Cog}
-        iconClassName="text-violet-400"
         title="Máquinas"
         subtitle={`${maquinas.length} registro${maquinas.length === 1 ? "" : "s"}${filtroTipo ? ` · ${labelTipo(filtroTipo)}` : ""}`}
         actions={
-          <Button onClick={() => setFormMaquina(null)} className="h-11 gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold hover:brightness-95">
-            <Plus className="w-4 h-4" />
+          <Button onClick={() => setFormMaquina(null)}>
+            <Plus />
             Nueva máquina
           </Button>
         }
       />
 
-      <ParametrosProduccion />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_min(28.75rem,36%)]">
+        {/* ── Columna principal: parámetros, filtro y lista ── */}
+        <div className="flex min-w-0 flex-col gap-5">
+          <ParametrosProduccion />
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant={filtroTipo === "" ? "default" : "outline"}
-          size="sm"
-          className={filtroTipo === "" ? "bg-brand" : ""}
-          onClick={() => setFiltroTipo("")}
-        >
-          Todas
-        </Button>
-        {TIPOS.map((t) => (
-          <Button
-            key={t.value}
-            type="button"
-            variant={filtroTipo === t.value ? "default" : "outline"}
-            size="sm"
-            className={filtroTipo === t.value ? "bg-brand" : ""}
-            onClick={() => setFiltroTipo(t.value)}
-          >
-            {t.label}
-          </Button>
-        ))}
+          <div className="max-w-full self-start overflow-x-auto">
+            <div role="tablist" aria-label="Filtrar por tipo" className="inline-flex gap-1 rounded-full bg-card p-[0.3125rem] shadow-card">
+              {[{ value: "" as const, label: "Todas" }, ...TIPOS].map((t) => {
+                const activo = filtroTipo === t.value
+                return (
+                  <button
+                    key={t.value || "todas"}
+                    type="button"
+                    role="tab"
+                    aria-selected={activo}
+                    onClick={() => setFiltroTipo(t.value)}
+                    className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      activo ? "bg-nav-on text-nav-on-foreground" : "text-foreground-2 hover:text-foreground"
+                    }`}
+                  >
+                    {activo && <span aria-hidden className="size-2 rounded-full bg-nav-dot" />}
+                    {t.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {error ? (
+            <EmptyState
+              icon={<AlertTriangle className="w-8 h-8" strokeWidth={1.5} />}
+              title="No se pudieron cargar las máquinas"
+              description={error}
+              action={<Button variant="outline" size="sm" onClick={fetchMaquinas}>Reintentar</Button>}
+            />
+          ) : (
+            <DataTable
+              columns={columns}
+              data={maquinas}
+              loading={loading}
+              keyExtractor={(r) => r.id}
+              emptyIcon={<Cog className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
+              emptyTitle="Sin máquinas"
+              emptyDescription={
+                filtroTipo
+                  ? `No hay máquinas de tipo ${labelTipo(filtroTipo)}. Creá una con "Nueva máquina".`
+                  : 'No hay máquinas cargadas. Creá una con "Nueva máquina".'
+              }
+            />
+          )}
+        </div>
+
+        {/* ── Columna lateral: el formulario (en celular queda debajo de la lista) ── */}
+        {formMaquina !== undefined ? (
+          <MaquinaFormPanel
+            key={formMaquina?.id ?? "nueva"}
+            maquina={formMaquina}
+            onClose={() => setFormMaquina(undefined)}
+            onSaved={fetchMaquinas}
+          />
+        ) : (
+          <section className="rounded-3xl bg-card p-[1.375rem_1.5rem] shadow-card">
+            <h2 className="font-display text-[1.375rem] font-bold text-foreground">Editar máquina</h2>
+            <p className="mt-1 text-base text-foreground-2">
+              Tocá el lápiz de una máquina para editarla, o creá una con «Nueva máquina».
+            </p>
+          </section>
+        )}
       </div>
 
-      {error ? (
-        <EmptyState
-          icon={<AlertTriangle className="w-8 h-8" strokeWidth={1.5} />}
-          title="No se pudieron cargar las máquinas"
-          description={error}
-          action={<Button variant="outline" size="sm" onClick={fetchMaquinas}>Reintentar</Button>}
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={maquinas}
-          loading={loading}
-          keyExtractor={(r) => r.id}
-          emptyIcon={<Cog className="w-8 h-8 text-muted-foreground" strokeWidth={1.5} />}
-          emptyTitle="Sin máquinas"
-          emptyDescription={
-            filtroTipo
-              ? `No hay máquinas de tipo ${labelTipo(filtroTipo)}. Creá una con "Nueva máquina".`
-              : 'No hay máquinas cargadas. Creá una con "Nueva máquina".'
-          }
-        />
-      )}
-
-      {formMaquina !== undefined && (
-        <MaquinaFormDialog
-          maquina={formMaquina}
-          onClose={() => setFormMaquina(undefined)}
-          onSaved={fetchMaquinas}
-        />
-      )}
       {deleteMaquina && (
         <EliminarMaquinaDialog
           maquina={deleteMaquina}

@@ -81,20 +81,18 @@ export function ConfirmDialog({
         showCloseButton={false}
         // Nunca más alto que la pantalla: con contenido largo (opciones, avisos)
         // se desplaza el medio y los botones quedan siempre a la vista.
-        className="flex max-h-[calc(100dvh-2rem)] max-w-md flex-col rounded-2xl"
+        className="flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col rounded-3xl"
         onEscapeKeyDown={(e) => { if (busy) e.preventDefault() }}
         onOpenAutoFocus={onOpenAutoFocus}
       >
-        <DialogHeader className="shrink-0">
+        <DialogHeader className="shrink-0 pr-0">
           <div className="flex items-start gap-3">
             <div
-              className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border ${
-                variant === "destructive"
-                  ? "border-destructive/20 bg-destructive/10 text-destructive"
-                  : "border-gold/25 bg-gold/10 text-gold"
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
+                variant === "destructive" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"
               }`}
             >
-              <TriangleAlert className="size-[18px]" strokeWidth={2} />
+              <TriangleAlert className="size-[1.375rem]" strokeWidth={2} />
             </div>
             <div className="min-w-0">
               <DialogTitle>{title}</DialogTitle>
@@ -109,7 +107,8 @@ export function ConfirmDialog({
         )}
         <DialogFooter className="mt-2 shrink-0">
           <Button
-            variant="outline"
+            variant="secondary"
+            className="w-full sm:w-auto"
             onClick={() => onOpenChange(false)}
             disabled={busy}
           >
@@ -117,10 +116,11 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={variant === "destructive" ? "destructive" : "default"}
+            className="w-full sm:w-auto"
             onClick={handleConfirm}
             disabled={busy || confirmDisabled}
           >
-            {busy && <Loader2 className="size-4 animate-spin" />}
+            {busy && <Loader2 className="size-5 animate-spin" />}
             {confirmLabel}
           </Button>
         </DialogFooter>
