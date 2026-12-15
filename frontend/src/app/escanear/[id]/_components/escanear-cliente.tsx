@@ -24,14 +24,14 @@
  */
 import { api } from "@/lib/api/client"
 import { MarcaAgua } from "@/components/marca-agua"
-import { VolverPasoDialog, destinosVolver } from "@/components/volver-paso-dialog"
+import { VolverPasoDialog, destinosVolver, type PasoElegible } from "@/components/volver-paso-dialog"
 import {
   ETAPAS_CON_MAQUINA,
-  type EtapaEscaneable, type EtapaProduccion, type Maquina, type OrdenTrabajo, type VolverEtapaResponse,
+  type EtapaEscaneable, type EtapaProduccion, type Maquina, type OrdenTrabajo,
 } from "@/lib/api/types"
 import { fechaCorta } from "@/lib/fechas"
 import { refrescarTablero } from "@/lib/use-tablero"
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Loader2, PackageCheck, ScanLine, Undo2, Wrench } from "lucide-react"
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, ListChecks, Loader2, PackageCheck, ScanLine, Wrench } from "lucide-react"
 import { LogoMark } from "@/components/logo-mark"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -189,14 +189,14 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
   }, [etapa, ordenId, recargar])
 
   /** Ya se volvió atrás en el servidor: de vuelta a la lista de pasos, con la orden nueva. */
-  const alVolver = useCallback((r: VolverEtapaResponse) => {
+  const alVolver = useCallback((paso: PasoElegible) => {
     setListo(null)
     setEtapa(null)
     setReproceso(false)
     setError(null)
-    setCorregido(r.etapa_actual
-      ? `Listo: la orden volvió a ${etiqueta(r.etapa_actual)}.`
-      : "Listo: la orden quedó sin arrancar.")
+    setCorregido(paso === "sin_arrancar"
+      ? "Listo: la orden quedó sin arrancar."
+      : `Listo: la orden quedó en ${etiqueta(paso)}.`)
     recargar()
   }, [recargar])
 
@@ -259,8 +259,8 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
       onClick={() => setCorrigiendo(true)}
       className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[1.25rem] px-4 text-[1.125rem] font-semibold text-foreground-2 ring-[1.5px] ring-inset ring-border transition active:scale-[0.98]"
     >
-      <Undo2 className="size-[1.375rem] shrink-0" strokeWidth={2.2} />
-      Me equivoqué de paso: volver atrás
+      <ListChecks className="size-[1.375rem] shrink-0" strokeWidth={2.2} />
+      Me equivoqué de paso: elegir el correcto
     </button>
   )
   const dialogoVolver = (
@@ -642,7 +642,7 @@ function Marco({ orden, children }: { orden: OrdenTrabajo; children: React.React
         </div>
 
         {/* Qué trabajo es. Primero el producto: es lo que mira el operario. */}
-        <header className="relative isolate flex flex-col gap-1.5 overflow-hidden rounded-[1.75rem] bg-hero px-[1.375rem] py-5 text-white">
+        <header className="relative isolate flex flex-col gap-1.5 overflow-clip rounded-[1.75rem] bg-hero px-[1.375rem] py-5 text-white">
           <MarcaAgua />
           <div className="flex items-center justify-between gap-2.5">
             <p className="font-display text-[1.625rem] font-bold leading-tight tracking-[-0.015em]">Orden {orden.numero}</p>

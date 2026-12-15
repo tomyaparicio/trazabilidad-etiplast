@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react"
 import { MarcaAgua } from "@/components/marca-agua"
 import { usePermisos } from "@/components/permisos-provider"
-import { VolverPasoDialog, destinosVolver } from "@/components/volver-paso-dialog"
+import { toast } from "sonner"
+import {
+  VolverPasoDialog, destinosAdelante, destinosVolver, type PasoElegible,
+} from "@/components/volver-paso-dialog"
 import { api } from "@/lib/api"
 import { desdeHace, fechaCorta } from "@/lib/fechas"
 import {
@@ -14,8 +17,8 @@ import { PageContainer } from "@/components/ui/page-container"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Check, ChevronDown, ChevronLeft, ClipboardCheck, ClipboardList, Clock, Droplet, FileText, Layers,
-  Loader2, Pencil, Plus, Receipt, RotateCcw, Scissors, Undo2, Users, X, type LucideIcon,
+  Check, ChevronDown, ChevronLeft, ClipboardCheck, ClipboardList, Clock, Droplet, FileText, Layers, ListChecks,
+  Loader2, Pencil, Plus, Receipt, RotateCcw, Scissors, Users, X, type LucideIcon,
 } from "lucide-react"
 import { QcRegistroDialog } from "./qc-registro-dialog"
 import { OrdenPlazoPanel } from "./orden-plazo-panel"
@@ -37,8 +40,8 @@ function Field({ label, value }: { label: string; value?: string | number | null
   if (value == null || value === "") return null
   return (
     <div className="min-w-0">
-      <small className="block text-sm text-muted-foreground">{label}</small>
-      <b className="mt-0.5 block break-words text-[1.0625rem] font-bold leading-snug text-foreground">{value}</b>
+      <small className="block text-base font-medium text-foreground-2">{label}</small>
+      <b className="mt-1 block break-words text-xl font-bold leading-snug text-foreground">{value}</b>
     </div>
   )
 }
@@ -65,10 +68,10 @@ function Tarjeta({
   return (
     <section className={`rounded-3xl bg-card p-5 shadow-card sm:px-7 sm:py-[1.625rem] dark:border dark:border-border ${className}`}>
       <div className="mb-4 flex items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle text-lila">
-          <Icon className="size-5" strokeWidth={1.75} />
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle text-lila">
+          <Icon className="size-[1.375rem]" strokeWidth={1.75} />
         </span>
-        <h3 className="min-w-0 flex-1 font-display text-[1.3125rem] font-bold text-foreground">{title}</h3>
+        <h3 className="min-w-0 flex-1 font-display text-2xl font-bold text-foreground">{title}</h3>
         {action}
       </div>
       {children}
@@ -82,7 +85,7 @@ function Section({
 }: { icon: LucideIcon; title: string; children: React.ReactNode; uno?: boolean; className?: string }) {
   return (
     <Tarjeta icon={icon} title={title} className={className}>
-      <div className={`grid gap-x-[1.125rem] gap-y-4 ${uno ? "grid-cols-1" : "grid-cols-2"}`}>{children}</div>
+      <div className={`grid gap-x-5 gap-y-5 ${uno ? "grid-cols-1" : "grid-cols-2"}`}>{children}</div>
     </Tarjeta>
   )
 }
@@ -139,11 +142,16 @@ function recorrido(orden: OrdenTrabajo, claveActual: ClavePaso | null): { hechos
   return { hechos: sig, ahora: Math.min(sig, 3) }
 }
 
-function Hero({ orden, ubicacion, onVolver }: {
+function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPaso }: {
   orden: OrdenTrabajo
   ubicacion: { clave: ClavePaso; lugar: string; desde: string | null; operario: string | null; enMaquina: boolean } | null
-  /** Abre «Volver a un paso anterior». Sin esto (no hay nada que deshacer o no tiene permiso) no se ofrece. */
-  onVolver?: () => void
+  /** Los pasos donde se puede dejar la orden: los de antes y los que vienen. */
+  elegibles: PasoElegible[]
+  /** Se apretó «Cambiar proceso»: los pasos se pueden tocar. */
+  cambiando: boolean
+  onCambiando: (si: boolean) => void
+  /** Abre la confirmación con ese paso. Sin esto (sin permiso) no hay botón. */
+  onElegirPaso?: (paso: PasoElegible) => void
 }) {
   const { hechos, ahora } = recorrido(orden, ubicacion?.clave ?? null)
   const estadoDe = (i: number): EstadoPaso => (i < hechos ? "hecho" : i === ahora ? "ahora" : "falta")
@@ -156,6 +164,9 @@ function Hero({ orden, ubicacion, onVolver }: {
   // Lo que cada mosaico dice debajo del nombre: cuándo y quién, o «Todavía no».
   const detalle = (i: number, st: EstadoPaso): string => {
     if (st === "falta") return "Todavía no"
+    return detalleHecho(i, st) || "Sin cargar"
+  }
+  const detalleHecho = (i: number, st: EstadoPaso): string => {
     switch (PASOS_ORDENADOS[i]) {
       case "orden_trabajo":
         return unir(diaMes(orden.fecha), nombreCorto(orden.creador_nombre ?? orden.responsable_nombre))
@@ -175,7 +186,7 @@ function Hero({ orden, ubicacion, onVolver }: {
   }
 
   return (
-    <section className="bg-hero relative isolate flex flex-col gap-1.5 overflow-hidden rounded-3xl px-5 py-6 text-white sm:px-7 sm:py-[1.625rem]">
+    <section className="bg-hero relative isolate flex flex-col gap-1.5 overflow-clip rounded-3xl px-5 py-6 text-white sm:px-7 sm:py-[1.625rem]">
       <MarcaAgua />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="min-w-0 text-xl font-bold">{nombreProducto ?? "Sin producto específico"}</span>
@@ -201,22 +212,48 @@ function Hero({ orden, ubicacion, onVolver }: {
         {orden.lote && <> · lote <span className="font-mono">{orden.lote}</span></>}
       </p>
 
-      <ol className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-5">
+      {/* «Cambiar proceso»: un solo botón. Los pasos se tocan SÓLO después de
+          apretarlo, así nadie cambia una orden por tocar un mosaico sin querer. */}
+      {onElegirPaso && elegibles.length > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+          <p className="min-h-11 content-center text-base font-semibold" aria-live="polite">
+            {cambiando && "Tocá el paso donde tiene que quedar la orden."}
+          </p>
+          <button
+            type="button"
+            onClick={() => onCambiando(!cambiando)}
+            aria-pressed={cambiando}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+              cambiando ? "bg-white text-[#1D206B] hover:bg-white/90" : "bg-white/15 hover:bg-white/25"
+            }`}
+          >
+            {cambiando
+              ? <><X className="size-5" strokeWidth={2.4} /> Cancelar</>
+              : <><ListChecks className="size-5" strokeWidth={2.2} /> Cambiar proceso</>}
+          </button>
+        </div>
+      ) : <div className="mt-2" />}
+
+      <ol className="mt-2 grid grid-cols-2 gap-2.5 md:grid-cols-5">
         {PASOS_ORDENADOS.map((clave, i) => {
           const st = estadoDe(i)
           const Icono = ICONO_PASO[clave]
-          return (
-            <li
-              key={clave}
-              aria-current={st === "ahora" ? "step" : undefined}
-              className={`flex flex-col gap-2.5 rounded-[1.125rem] p-3.5 ${
-                st === "ahora" ? "bg-white text-[#1D206B]" : st === "falta" ? "bg-white/10 opacity-70" : "bg-white/10"
-              }`}
-            >
-              <span className={`grid size-9 place-items-center rounded-full ${
-                st === "ahora" ? "bg-[#1D206B] text-white" : st === "hecho" ? "bg-white text-[#1D206B]" : "bg-white/15"
-              }`}>
-                {st === "hecho" ? <Check className="size-[1.125rem]" strokeWidth={2.6} /> : <Icono className="size-[1.125rem]" strokeWidth={2.2} />}
+          // Con «Cambiar proceso» apretado, cualquier paso que no sea el actual
+          // se toca para dejar la orden ahí. «Orden de trabajo» es dejarla sin
+          // arrancar.
+          const destino: PasoElegible = clave === "orden_trabajo" ? "sin_arrancar" : clave
+          const tocable = cambiando && !!onElegirPaso && st !== "ahora" && elegibles.includes(destino)
+          const clases = `flex h-full w-full flex-col gap-2.5 rounded-[1.125rem] p-3.5 text-left ${
+            st === "ahora" ? "bg-white text-[#1D206B]" : st === "falta" ? "bg-white/10 opacity-70" : "bg-white/10"
+          }`
+          const contenido = (
+            <>
+              <span className="flex items-start justify-between gap-2">
+                <span className={`grid size-9 place-items-center rounded-full ${
+                  st === "ahora" ? "bg-[#1D206B] text-white" : st === "hecho" ? "bg-white text-[#1D206B]" : "bg-white/15"
+                }`}>
+                  {st === "hecho" ? <Check className="size-[1.125rem]" strokeWidth={2.6} /> : <Icono className="size-[1.125rem]" strokeWidth={2.2} />}
+                </span>
               </span>
               <span>
                 <b className="block text-[0.9375rem] font-bold leading-tight">{TITULO_PASO[clave]}</b>
@@ -224,21 +261,26 @@ function Hero({ orden, ubicacion, onVolver }: {
                   {detalle(i, st)}
                 </small>
               </span>
+            </>
+          )
+          return (
+            <li key={clave} aria-current={st === "ahora" ? "step" : undefined}>
+              {tocable ? (
+                <button
+                  type="button"
+                  onClick={() => onElegirPaso(destino)}
+                  title={`Dejar la orden en ${TITULO_PASO[clave]}`}
+                  className={`${clases} cursor-pointer opacity-100 outline-2 -outline-offset-2 outline-dashed outline-white/70 transition-colors hover:bg-white/25 hover:outline-solid hover:outline-white focus-visible:outline-solid focus-visible:outline-white`}
+                >
+                  {contenido}
+                </button>
+              ) : (
+                <div className={clases}>{contenido}</div>
+              )}
             </li>
           )
         })}
       </ol>
-
-      {/* Marcha atrás de los escaneos: para cuando alguien tocó un paso de más. */}
-      {onVolver && (
-        <button
-          type="button"
-          onClick={onVolver}
-          className="mt-3 inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-white/15 px-4 text-base font-semibold text-white transition-colors hover:bg-white/25"
-        >
-          <Undo2 className="size-[1.125rem]" strokeWidth={2.2} /> Volver a un paso anterior
-        </button>
-      )}
     </section>
   )
 }
@@ -415,9 +457,13 @@ interface Props {
  */
 export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
   const { can } = usePermisos()
-  const [volviendo, setVolviendo] = useState(false)
-  // Lo mismo que exige el escaneo: quien puede marcar un paso puede deshacerlo.
-  const puedeVolver = can("ordenes:editar") && destinosVolver(orden).length > 0
+  // El paso que se tocó para dejar la orden ahí (null: diálogo cerrado).
+  const [eligiendo, setEligiendo] = useState<PasoElegible | null>(null)
+  // «Cambiar proceso» apretado: los mosaicos de los pasos se pueden tocar.
+  const [cambiando, setCambiando] = useState(false)
+  // Lo mismo que exige el escaneo: quien puede marcar un paso puede corregirlo.
+  const puedeElegir = can("ordenes:editar")
+  const elegibles: PasoElegible[] = [...destinosVolver(orden), ...destinosAdelante(orden)]
 
   const coloresActivos = orden.impresion_colores?.filter(Boolean) ?? []
 
@@ -456,8 +502,10 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
     // después de volver a un paso) el tablero también cambió.
   }, [orden])
 
-    const hayImpresion = !!(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0)
+  const hayImpresion = !!(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0)
   const hayTroquelado = !!(orden.troquelado_cierre != null || orden.troquelado_ancho != null || orden.troquelado_alto != null || orden.troquelado_envase || orden.troquelado_maquina || orden.operador_troquelado || orden.troquelado_observaciones)
+  const etapasConDatos = 1 + (hayImpresion ? 1 : 0) + (hayTroquelado ? 1 : 0)
+  const hayTotales = orden.total_final != null || !!orden.observaciones
 
   return (
     <PageContainer>
@@ -496,11 +544,26 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
 
           {/* ── Columna principal ── */}
           <div className="flex min-w-0 flex-col gap-5">
-            <Hero orden={orden} ubicacion={ubicacion} onVolver={puedeVolver ? () => setVolviendo(true) : undefined} />
+            <Hero
+              orden={orden}
+              ubicacion={ubicacion}
+              elegibles={elegibles}
+              cambiando={cambiando}
+              onCambiando={setCambiando}
+              onElegirPaso={puedeElegir ? setEligiendo : undefined}
+            />
 
-            <div className="grid gap-5 md:grid-cols-2">
+            {/* Las tres etapas: de a tres cuando entran; si no, Extrusión (la
+                más larga) a la izquierda y las otras dos apiladas a la derecha.
+                Así no queda media pantalla vacía al lado de una sola tarjeta. */}
+            <div className="@container">
+            <div className={`grid gap-5 md:grid-cols-2 ${etapasConDatos === 3 ? "@6xl:grid-cols-3" : ""}`}>
               {/* Extrusión */}
-              <Section icon={Layers} title="Extrusión" className={hayImpresion ? "" : "md:col-span-2"}>
+              <Section
+                icon={Layers}
+                title="Extrusión"
+                className={etapasConDatos === 1 ? "md:col-span-2" : etapasConDatos === 3 ? "md:row-span-2 @6xl:row-span-1" : ""}
+              >
                 <Field label="Color" value={orden.extrusion_color} />
                 <Field label="Micronaje" value={orden.extrusion_espesor != null ? `${orden.extrusion_espesor} µ` : "60 µ"} />
                 <Field label="Ancho" value={orden.extrusion_ancho != null ? `${orden.extrusion_ancho} mm` : null} />
@@ -559,22 +622,27 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
                   <FullRow label="Observaciones" value={orden.troquelado_observaciones} />
                 </Section>
               )}
+            </div>
+            </div>
 
+            {(orden.control_calidad || orden.total_final != null || orden.observaciones) && (
+            <div className="grid gap-5 md:grid-cols-2">
               {/* Control de Calidad (observaciones de la orden) */}
               {orden.control_calidad && (
-                <Section icon={ClipboardCheck} title="Observaciones de calidad">
+                <Section icon={ClipboardCheck} title="Observaciones de calidad" className={hayTotales ? "" : "md:col-span-2"}>
                   <FullRow label="Observaciones" value={orden.control_calidad} />
                 </Section>
               )}
 
               {/* Totales */}
-              {(orden.total_final != null || orden.observaciones) && (
-                <Section icon={Receipt} title="Totales">
+              {hayTotales && (
+                <Section icon={Receipt} title="Totales" className={orden.control_calidad ? "" : "md:col-span-2"}>
                   <Field label="Total final" value={orden.total_final?.toLocaleString("es-AR", { style: "currency", currency: "ARS" })} />
                   <FullRow label="Observaciones" value={orden.observaciones} />
                 </Section>
               )}
             </div>
+            )}
 
             {/* Control de calidad — registros QC */}
             <QcControlesSection ordenId={orden.id} />
@@ -630,9 +698,16 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
 
         <VolverPasoDialog
           orden={orden}
-          open={volviendo}
-          onOpenChange={setVolviendo}
-          onHecho={() => onCambio?.()}
+          inicial={eligiendo ?? undefined}
+          conAdelante
+          open={eligiendo !== null}
+          onOpenChange={(abierto) => { if (!abierto) setEligiendo(null) }}
+          onHecho={(_paso, advertencia) => {
+            setCambiando(false)
+            // Cerrar sin ningún pase de planta se permite, pero se avisa.
+            if (advertencia) toast.warning(advertencia)
+            onCambio?.()
+          }}
         />
     </PageContainer>
   )
