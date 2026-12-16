@@ -52,7 +52,7 @@ async function request<T>(
   path: string,
   options?: Omit<RequestInit, "body"> & {
     method?: string; body?: object; params?: Record<string, string | number | undefined>
-    /** Un archivo (foto) que viaja en bytes, con su tipo, en vez de JSON. */
+    /** Un archivo (foto o PDF) que viaja en bytes, con su tipo, en vez de JSON. */
     archivo?: Blob
   }
 ): Promise<T> {
@@ -302,14 +302,14 @@ export const api = {
       put<ClienteProducto>(`/api/clientes/${clienteId}/productos/${productoId}`, data),
     delete: (clienteId: number, productoId: number) =>
       del<void>(`/api/clientes/${clienteId}/productos/${productoId}`),
-    /** Fotos de la etiqueta de una presentación (guardadas en Cloudflare R2). */
+    /** Fotos y PDF de la etiqueta de una presentación (guardados en Cloudflare R2). */
     fotos: {
       list: (clienteId: number, productoId: number) =>
         get<FotoEtiqueta[]>(`/api/clientes/${clienteId}/productos/${productoId}/fotos`),
-      /** `foto` va en bytes (JPG ya achicado en el navegador), no en JSON. */
-      subir: (clienteId: number, productoId: number, foto: Blob) =>
+      /** `archivo` va en bytes (foto ya achicada a JPG, o el PDF tal cual), no en JSON. */
+      subir: (clienteId: number, productoId: number, archivo: Blob) =>
         request<FotoEtiqueta>(`/api/clientes/${clienteId}/productos/${productoId}/fotos`, {
-          method: "POST", archivo: foto,
+          method: "POST", archivo,
         }),
       delete: (clienteId: number, productoId: number, fotoId: number) =>
         del<void>(`/api/clientes/${clienteId}/productos/${productoId}/fotos/${fotoId}`),
