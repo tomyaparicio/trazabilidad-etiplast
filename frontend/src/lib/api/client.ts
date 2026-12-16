@@ -6,7 +6,7 @@
  */
 
 import type {
-  Cliente, ClienteProducto, ClientesListParams, ClientesListResponse,
+  Cliente, ClienteProducto, ClientesListParams, ClientesListResponse, FotoEtiqueta,
   DashboardStats, DashboardFinanzas, Filtros,
   RazonSocial,
   UserAdmin, CreateUserRequest, UpdateUserRequest,
@@ -50,19 +50,25 @@ export class ApiError extends Error {
 
 async function request<T>(
   path: string,
-  options?: Omit<RequestInit, "body"> & { method?: string; body?: object; params?: Record<string, string | number | undefined> }
+  options?: Omit<RequestInit, "body"> & {
+    method?: string; body?: object; params?: Record<string, string | number | undefined>
+    /** Un archivo (foto) que viaja en bytes, con su tipo, en vez de JSON. */
+    archivo?: Blob
+  }
 ): Promise<T> {
-  const { method = "GET", body, params, ...rest } = options || {}
+  const { method = "GET", body, params, archivo, ...rest } = options || {}
   const url = params ? buildPath(path, params) : buildPath(path)
   const res = await fetch(url, {
     ...rest,
     method,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": archivo ? archivo.type : "application/json",
       ...(rest.headers as Record<string, string>),
     },
-    ...(body !== undefined && { body: JSON.stringify(body) }),
+    ...(archivo
+      ? { body: archivo }
+      : body !== undefined && { body: JSON.stringify(body) }),
   })
   if (!res.ok) {
     if (res.status === 401) {
@@ -296,6 +302,18 @@ export const api = {
       put<ClienteProducto>(`/api/clientes/${clienteId}/productos/${productoId}`, data),
     delete: (clienteId: number, productoId: number) =>
       del<void>(`/api/clientes/${clienteId}/productos/${productoId}`),
+    /** Fotos de la etiqueta de una presentación (guardadas en Cloudflare R2). */
+    fotos: {
+      list: (clienteId: number, productoId: number) =>
+        get<FotoEtiqueta[]>(`/api/clientes/${clienteId}/productos/${productoId}/fotos`),
+      /** `foto` va en bytes (JPG ya achicado en el navegador), no en JSON. */
+      subir: (clienteId: number, productoId: number, foto: Blob) =>
+        request<FotoEtiqueta>(`/api/clientes/${clienteId}/productos/${productoId}/fotos`, {
+          method: "POST", archivo: foto,
+        }),
+      delete: (clienteId: number, productoId: number, fotoId: number) =>
+        del<void>(`/api/clientes/${clienteId}/productos/${productoId}/fotos/${fotoId}`),
+    },
   },
   /** Órdenes de Trabajo */
   ordenes: {

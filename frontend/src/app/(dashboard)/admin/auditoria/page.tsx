@@ -30,6 +30,7 @@ const ETIQUETAS: Record<string, string> = {
   movimiento_stock: "Movimientos de stock",
   cliente:          "Clientes",
   cliente_producto: "Presentaciones",
+  cliente_producto_foto: "Fotos de etiquetas",
   razon_social:     "Razones sociales",
   usuario:          "Usuarios",
   rol:              "Roles",

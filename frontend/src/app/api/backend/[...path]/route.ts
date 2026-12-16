@@ -48,15 +48,20 @@ async function proxy(
     return NextResponse.json({ detail: "No autorizado" }, { status: 401 })
   }
 
+  // Una foto (subida de la etiqueta) viaja en bytes, tal cual: leerla como texto
+  // la rompería. Todo lo demás sigue siendo JSON, como siempre.
+  const tipoPedido = request.headers.get("content-type") || ""
+  const esImagen = tipoPedido.startsWith("image/")
+
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
+    "Content-Type": esImagen ? tipoPedido : "application/json",
   }
 
-  let body: string | undefined
+  let body: string | ArrayBuffer | undefined
   if (["POST", "PUT"].includes(method)) {
     try {
-      body = await request.text()
+      body = esImagen ? await request.arrayBuffer() : await request.text()
     } catch {
       /* ignore */
     }

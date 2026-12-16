@@ -60,6 +60,19 @@ export type UpdateUserRequest = {
   is_active?: boolean
 }
 
+// ─── Fotos de la etiqueta de cada presentación ─────────────────────────────
+
+/** Una foto de la etiqueta de una presentación (`cliente_productos`). El archivo
+ *  vive en Cloudflare R2; `url` es un link firmado que vence en una hora. */
+export type FotoEtiqueta = {
+  id: number
+  cliente_producto_id: number
+  content_type: "image/jpeg" | "image/png" | "image/webp"
+  tamano_bytes: number
+  created_at: string | null
+  url: string
+}
+
 // ─── Roles y permisos (RBAC) ─────────────────────────────────────────────────
 
 /** Catálogo de lo POSIBLE: vistas del sidebar + módulos con sus acciones. */

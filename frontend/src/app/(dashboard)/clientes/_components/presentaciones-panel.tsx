@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, type CambioSelect } from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { FotosEtiqueta } from "./fotos-etiqueta"
 import {
   Pencil, Check, Loader2, AlertCircle, Plus, Trash2, MapPin, Printer,
-  ChevronRight, ChevronLeft,
+  ChevronRight, ChevronLeft, ClipboardList,
 } from "lucide-react"
 
 // Presentaciones del cliente: lista a la izquierda + detalle a la derecha
@@ -211,7 +212,7 @@ const tiene = (v: string | number | null | undefined) =>
 function Medida({ label, valor }: { label: string; valor: number | null }) {
   return (
     <div className="min-w-0 rounded-[1.125rem] bg-subtle p-3 sm:rounded-[1.375rem] sm:px-5 sm:py-[1.125rem]">
-      <p className="text-sm font-semibold leading-tight text-foreground-2 sm:text-[0.9375rem]">{label}</p>
+      <p className="text-sm font-semibold leading-tight text-foreground-2 sm:text-[0.9375rem] xl:text-[1.0625rem]">{label}</p>
       <p className="mt-1 text-[1.75rem] font-bold leading-none tabular-nums text-foreground sm:mt-2 sm:text-[2.375rem]">
         {valor != null ? valor : vacio}
       </p>
@@ -219,11 +220,15 @@ function Medida({ label, valor }: { label: string; valor: number | null }) {
   )
 }
 
-function Fila({ label, children }: { label: string; children: React.ReactNode }) {
+// Casillero de la ficha técnica: nombre arriba, dato grande abajo. Las líneas
+// entre casilleros salen del `gap-px` sobre fondo de borde, como una planilla.
+function Dato({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border py-[0.9375rem] last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
-      <span className="text-[0.9375rem] text-foreground-2">{label}</span>
-      <span className="min-w-0 break-words text-right text-[1.0625rem] font-semibold text-foreground">{children}</span>
+    <div className="min-w-0 bg-card px-4 py-3.5 sm:px-5 sm:py-4">
+      <dt className="text-[0.9375rem] font-semibold leading-tight text-foreground-2 xl:text-[1.0625rem]">{label}</dt>
+      <dd className="mt-1.5 break-words text-[1.375rem] font-bold leading-tight text-foreground xl:text-[1.625rem]">
+        {children}
+      </dd>
     </div>
   )
 }
@@ -266,27 +271,50 @@ function DetallePresentacion({ producto, idx, total, onEdit, onDelete, deleting,
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3.5">
-        <Medida label="Alto" valor={producto.alto} />
-        <Medida label="Cilindro ø" valor={producto.cilindro} />
-        <Medida label="Cierre (int)" valor={producto.cierre} />
-      </div>
+      {/* Ficha técnica: la foto (dice de un vistazo qué etiqueta es) y, en
+          pantalla ancha, a su lado las medidas y los datos (estirados al alto de la
+          foto). En celular, todo apilado. */}
+      <div className="mt-6 grid gap-2.5 sm:gap-3.5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)]">
+        <FotosEtiqueta
+          key={producto.id}
+          clienteId={producto.cliente_id}
+          productoId={producto.id}
+          nombre={producto.nombre || "esta presentación"}
+          disabled={disabled}
+        />
+        <div className="flex min-w-0 flex-col gap-2.5 sm:gap-3.5">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+            <Medida label="Alto" valor={producto.alto} />
+            <Medida label="Cilindro ø" valor={producto.cilindro} />
+            <Medida label="Cierre (int)" valor={producto.cierre} />
+          </div>
 
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 sm:gap-x-[1.875rem]">
-        <Fila label="Envase">{tiene(producto.envase) ? producto.envase : vacio}</Fila>
-        <Fila label="Código del envase">
-          {tiene(producto.envase_codificado)
-            ? <span className="font-mono text-lila">{producto.envase_codificado}</span>
-            : vacio}
-        </Fila>
-        <Fila label="Volumen">{volumen ?? vacio}</Fila>
-        <Fila label="Lámina">{tiene(producto.lamina) ? producto.lamina : vacio}</Fila>
-        <Fila label="Muestra">{tiene(producto.muestra) ? producto.muestra : vacio}</Fila>
-        <Fila label="Impresora">
-          {tiene(producto.maquina_impresora_nombre)
-            ? <span className="inline-flex items-center gap-2"><Printer className="h-4 w-4 text-foreground-2" aria-hidden="true" />{producto.maquina_impresora_nombre}</span>
-            : vacio}
-        </Fila>
+          <section
+            aria-labelledby={`ficha-${producto.id}`}
+            className="flex flex-col rounded-[1.125rem] bg-subtle p-3 sm:rounded-[1.375rem] sm:p-4 xl:flex-1"
+          >
+            <h4 id={`ficha-${producto.id}`}
+              className="flex min-h-11 items-center gap-2 pl-1 font-display text-[1.125rem] font-bold text-foreground xl:text-[1.25rem]">
+              <ClipboardList className="h-5 w-5 text-foreground-2" aria-hidden="true" />Ficha técnica
+            </h4>
+            <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-[1rem] bg-border sm:grid-cols-3 xl:flex-1 xl:auto-rows-fr">
+              <Dato label="Envase">{tiene(producto.envase) ? producto.envase : vacio}</Dato>
+              <Dato label="Código del envase">
+                {tiene(producto.envase_codificado)
+                  ? <span className="font-mono text-lila">{producto.envase_codificado}</span>
+                  : vacio}
+              </Dato>
+              <Dato label="Volumen">{volumen ?? vacio}</Dato>
+              <Dato label="Lámina">{tiene(producto.lamina) ? producto.lamina : vacio}</Dato>
+              <Dato label="Muestra">{tiene(producto.muestra) ? producto.muestra : vacio}</Dato>
+              <Dato label="Impresora">
+                {tiene(producto.maquina_impresora_nombre)
+                  ? <span className="inline-flex items-center gap-2"><Printer className="h-5 w-5 shrink-0 text-foreground-2" aria-hidden="true" />{producto.maquina_impresora_nombre}</span>
+                  : vacio}
+              </Dato>
+            </dl>
+          </section>
+        </div>
       </div>
     </div>
   )
@@ -500,7 +528,7 @@ export function PresentacionesPanel({ clienteId, productos, onProductosChange }:
                 {codigoDe(productos, aEliminar)}
                 {aEliminar.nombre ? ` · ${aEliminar.nombre}` : ""}
               </span>{" "}
-              de este cliente. Se pierden sus medidas (lámina, alto, cilindro, cierre) y
+              de este cliente. Se pierden sus medidas (lámina, alto, cilindro, cierre), las fotos de su etiqueta y
               <span className="font-semibold text-foreground"> no se puede deshacer</span>.
             </>
           }
