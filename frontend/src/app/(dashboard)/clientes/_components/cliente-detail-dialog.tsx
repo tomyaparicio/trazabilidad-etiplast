@@ -12,11 +12,11 @@ import { Input } from "@/components/ui/input"
 import {
   Pencil, Check, Loader2, AlertCircle, CheckCircle2, Trash2,
   Building2, MapPin, Phone, FileText, Hash, Truck, TriangleAlert,
-  MessageCircle, Navigation, ChevronLeft, Tag, Users,
+  MessageCircle, Navigation, ChevronLeft, Tag,
 } from "lucide-react"
 import { PresentacionesPanel } from "./presentaciones-panel"
 
-// Ficha de cliente: hero + presentaciones (lista + detalle) + datos.
+// Ficha de cliente: hero (con los datos del cliente) + presentaciones (lista + detalle).
 // En modo edición se muestran las pestañas con los campos.
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
 const TABS = [
@@ -169,7 +169,8 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
       ? `https://www.google.com/maps/search/${encodeURIComponent(heroAddr.join(", "))}`
       : null
 
-  // Datos del cliente (grilla técnica bajo las presentaciones).
+  // Datos del cliente, en el banner (3×3 en pantalla ancha). Las coordenadas no
+  // se muestran: las usa el botón «Mapa» y se cargan en Editar → Ubicación.
   const datos: { label: string; value: string | null }[] = cliente ? [
     { label: "Localidad",       value: cliente.localidad },
     { label: "Provincia",       value: cliente.provincia },
@@ -180,7 +181,6 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
     { label: "Transporte",      value: cliente.transporte },
     { label: "Dom. transporte", value: cliente.transporte_domicilio },
     { label: "Loc. transporte", value: cliente.transporte_localidad },
-    { label: "Coordenadas",     value: cliente.latitud != null && cliente.longitud != null ? `${cliente.latitud}, ${cliente.longitud}` : null },
   ] : []
 
   const fieldProps = { editing, editData, onChange: set }
@@ -465,75 +465,92 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
           <MarcaAgua />
           <p className="text-[0.9375rem] font-semibold text-white/[0.82]">Ficha de cliente</p>
 
-          <div className="flex items-center gap-4 sm:gap-[1.375rem]">
-            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white font-display text-[1.875rem] font-bold text-[#1D206B] sm:h-[5.75rem] sm:w-[5.75rem] sm:text-[2.625rem]">
-              {String(d?.marca || "?")[0]?.toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <h1 className="break-words font-display text-[2.125rem] font-bold leading-[1.05] text-white sm:text-[3.25rem]">
-                {String(d?.marca || "—")}
-              </h1>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
-                <p className="font-mono text-lg text-white/90">Cliente #{cliente?.id_cliente}</p>
-                {cliente?.rubro && (
-                  <span className="inline-flex h-8 items-center gap-[0.4375rem] rounded-full bg-white/[0.16] px-3.5 text-[0.9375rem] font-semibold">
-                    <Tag className="h-4 w-4" aria-hidden="true" />{cliente.rubro}
-                  </span>
-                )}
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-center xl:gap-8">
+            <div className="flex min-w-0 flex-col gap-4 sm:gap-[1.125rem]">
+              <div className="flex items-center gap-4 sm:gap-[1.375rem]">
+                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white font-display text-[1.875rem] font-bold text-[#1D206B] sm:h-[5.75rem] sm:w-[5.75rem] sm:text-[2.625rem]">
+                  {String(d?.marca || "?")[0]?.toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="break-words font-display text-[2.125rem] font-bold leading-[1.05] text-white sm:text-[3.25rem]">
+                    {String(d?.marca || "—")}
+                  </h1>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                    <p className="font-mono text-lg text-white/90">Cliente #{cliente?.id_cliente}</p>
+                    {cliente?.rubro && (
+                      <span className="inline-flex h-8 items-center gap-[0.4375rem] rounded-full bg-white/[0.16] px-3.5 text-[0.9375rem] font-semibold">
+                        <Tag className="h-4 w-4" aria-hidden="true" />{cliente.rubro}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          {!editing && (
-            <>
-              {(cliente?.razon_social || cliente?.transporte) && (
-                <div className="flex flex-wrap gap-x-7 gap-y-2 text-lg font-medium">
+              {!editing && (
+                <>
                   {cliente?.razon_social && (
-                    <span className="inline-flex min-w-0 items-center gap-2.5">
+                    <p className="inline-flex min-w-0 items-center gap-2.5 text-lg font-medium">
                       <Building2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                       <span className="break-words">{cliente.razon_social}</span>
-                    </span>
+                    </p>
                   )}
-                  {cliente?.transporte && (
-                    <span className="inline-flex min-w-0 items-center gap-2.5">
-                      <Truck className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span className="break-words">Transp. {cliente.transporte}</span>
-                    </span>
-                  )}
-                </div>
-              )}
 
-              <div className="flex flex-wrap gap-2.5">
-                {heroWaUrl ? (
-                  <a href={heroWaUrl} target="_blank" rel="noopener noreferrer" className={heroBtn}>
-                    <MessageCircle className={heroIcon} /> WhatsApp
-                  </a>
-                ) : (
-                  <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar" className={heroBtn}>
-                    <MessageCircle className={heroIcon} /> WhatsApp
-                  </button>
+                  <div className="flex flex-wrap gap-2.5">
+                    {heroWaUrl ? (
+                      <a href={heroWaUrl} target="_blank" rel="noopener noreferrer" className={heroBtn}>
+                        <MessageCircle className={heroIcon} /> WhatsApp
+                      </a>
+                    ) : (
+                      <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar" className={heroBtn}>
+                        <MessageCircle className={heroIcon} /> WhatsApp
+                      </button>
+                    )}
+                    {heroTelUrl ? (
+                      <a href={heroTelUrl} className={heroBtn}>
+                        <Phone className={heroIcon} /> Llamar
+                      </a>
+                    ) : (
+                      <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar" className={heroBtn}>
+                        <Phone className={heroIcon} /> Llamar
+                      </button>
+                    )}
+                    {heroMapsUrl ? (
+                      <a href={heroMapsUrl} target="_blank" rel="noopener noreferrer" className={heroBtn}>
+                        <Navigation className={heroIcon} /> Mapa
+                      </a>
+                    ) : (
+                      <button type="button" onClick={() => { startEditing(); setTab("ubicacion") }} title="Sin coordenadas — clic para agregar" className={heroBtn}>
+                        <Navigation className={heroIcon} /> Mapa
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* ── Datos del cliente (en el banner, para verlos sin bajar) ── */}
+            {!editing && (
+              <section aria-labelledby="datos-titulo" className="min-w-0 rounded-[1.25rem] bg-white/[0.09] p-4 sm:p-5">
+                <h2 id="datos-titulo" className="text-[0.9375rem] font-semibold text-white/[0.82]">Datos del cliente</h2>
+                <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 sm:gap-x-6">
+                  {datos.map((f) => (
+                    <div key={f.label} className="min-w-0">
+                      <dt className="text-sm font-semibold text-white/70">{f.label}</dt>
+                      <dd className="mt-0.5 break-words text-[1.0625rem] font-bold text-white">
+                        {f.value || <span className="font-normal text-white/50">—</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {cliente?.observaciones && (
+                  <div className="mt-4 border-t border-white/15 pt-3">
+                    <p className="text-sm font-semibold text-white/70">Observaciones</p>
+                    <p className="mt-0.5 text-base font-medium leading-relaxed text-white">{cliente.observaciones}</p>
+                  </div>
                 )}
-                {heroTelUrl ? (
-                  <a href={heroTelUrl} className={heroBtn}>
-                    <Phone className={heroIcon} /> Llamar
-                  </a>
-                ) : (
-                  <button type="button" onClick={() => { startEditing(); setTab("contacto") }} title="Sin teléfono cargado — clic para agregar" className={heroBtn}>
-                    <Phone className={heroIcon} /> Llamar
-                  </button>
-                )}
-                {heroMapsUrl ? (
-                  <a href={heroMapsUrl} target="_blank" rel="noopener noreferrer" className={heroBtn}>
-                    <Navigation className={heroIcon} /> Mapa
-                  </a>
-                ) : (
-                  <button type="button" onClick={() => { startEditing(); setTab("ubicacion") }} title="Sin coordenadas — clic para agregar" className={heroBtn}>
-                    <Navigation className={heroIcon} /> Mapa
-                  </button>
-                )}
-              </div>
-            </>
-          )}
+              </section>
+            )}
+          </div>
         </div>
 
         {editing ? (
@@ -569,32 +586,6 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
             {cliente && (
               <PresentacionesPanel clienteId={cliente.id} productos={productos} onProductosChange={setProductos} />
             )}
-
-            {/* ── Datos del cliente ── */}
-            <section aria-labelledby="datos-titulo" className="rounded-3xl bg-card p-6 shadow-card">
-              <div className="mb-5 flex items-center gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-subtle text-foreground-2">
-                  <Users className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-                </span>
-                <h2 id="datos-titulo" className="font-display text-2xl font-bold text-foreground">Datos del cliente</h2>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 xl:grid-cols-5">
-                {datos.map((f) => (
-                  <div key={f.label} className="min-w-0">
-                    <dt className="text-sm text-muted-foreground">{f.label}</dt>
-                    <dd className="mt-1 break-words text-[1.0625rem] font-semibold text-foreground">
-                      {f.value || <span className="font-normal text-muted-foreground">—</span>}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {cliente?.observaciones && (
-                <div className="mt-5 rounded-[1.25rem] bg-subtle px-5 py-[1.125rem]">
-                  <p className="text-sm font-semibold text-muted-foreground">Observaciones</p>
-                  <p className="mt-1 text-base leading-relaxed text-foreground">{cliente.observaciones}</p>
-                </div>
-              )}
-            </section>
           </>
         )}
       </div>
