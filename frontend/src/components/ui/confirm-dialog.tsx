@@ -116,7 +116,11 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={variant === "destructive" ? "destructive" : "default"}
-            className="w-full sm:w-auto"
+            // Es la acción final del aviso: rojo lleno y letra fuerte para que se lea
+            // bien (el rojo suave del botón destructivo se perdía sobre el fondo oscuro).
+            className={`w-full sm:w-auto ${
+              variant === "destructive" ? "bg-bad font-bold text-card hover:bg-bad/90" : ""
+            }`}
             onClick={handleConfirm}
             disabled={busy || confirmDisabled}
           >
