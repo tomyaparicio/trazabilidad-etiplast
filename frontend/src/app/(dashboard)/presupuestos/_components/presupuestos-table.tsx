@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "@/lib/api"
+import { useAlAbrir } from "@/lib/al-abrir"
 import type { EstadoPresupuesto, Presupuesto } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
@@ -125,6 +126,9 @@ export function PresupuestosTable() {
   const [formOpen, setFormOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<PresupuestoRow | null>(null)
   const [error, setError] = useState("")
+
+  // «Nuevo presupuesto» desde la búsqueda de la barra: llega acá y se abre solo.
+  useAlAbrir("presupuesto-nuevo", () => { setEditTarget(null); setFormOpen(true) })
 
   useEffect(() => {
     debounceRef.current = setTimeout(() => setSearchDebounced(search), 300)

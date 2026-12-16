@@ -2,7 +2,7 @@
 
 import { LogoMark } from "@/components/logo-mark"
 import Link from "next/link"
-import { ChevronDown, LayoutGrid, LogOut, Menu, Search, UserRound } from "lucide-react"
+import { ChevronDown, LayoutGrid, LogOut, Menu, UserRound } from "lucide-react"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -10,6 +10,8 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle"
 import { NotificationCenter } from "@/components/notification-center"
 import { NavSheet } from "@/components/nav/nav-sheet"
+import { BusquedaBarra } from "@/components/busqueda-barra"
+import { AccesorioSeguro } from "@/components/accesorio-seguro"
 import { useIsActive, useNavVisible, useSignOut, type NavLeaf } from "@/components/nav/nav-items"
 
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -63,7 +65,6 @@ export function TopNav({ userName, userEmail, menuOpen, onMenuOpenChange }: TopN
 
   const displayName = userName || userEmail?.split("@")[0] || "Usuario"
   const initial = (userName || userEmail)?.[0]?.toUpperCase() || "U"
-  const openPalette = () => window.dispatchEvent(new CustomEvent("eti:open-command-palette"))
 
   const masActive = [...mas, ...admin].some((l) => isActive(l.href))
   const hasMas = mas.length > 0 || admin.length > 0
@@ -71,7 +72,8 @@ export function TopNav({ userName, userEmail, menuOpen, onMenuOpenChange }: TopN
   return (
     <header className="relative z-20 shrink-0 bg-background px-4 pt-3 sm:px-8 lg:px-12 min-[87.5rem]:px-[4.375rem]">
       {/* Celular: cuatro botones redondos de 44px al lado del logo, sin espacio de sobra entre bloques. */}
-      <div className="mx-auto flex h-16 w-full max-w-[1840px] items-center gap-0 sm:gap-3.5">
+      {/* relative: debajo de xl la búsqueda se abre encima de esta fila. */}
+      <div className="relative mx-auto flex h-16 w-full max-w-[1840px] items-center gap-0 sm:gap-3.5">
         {/* Marca */}
         <Link href="/" aria-label="Etiplast — inicio" className={`flex shrink-0 items-center gap-2.5 rounded-full ${ring}`}>
           <LogoMark className="size-10 text-brand dark:text-white" />
@@ -118,9 +120,8 @@ export function TopNav({ userName, userEmail, menuOpen, onMenuOpenChange }: TopN
 
         {/* Botones redondos */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
-          <button type="button" onClick={openPalette} aria-label="Buscar" title="Buscar" className={`${roundBtn} inline-flex`}>
-            <Search className="size-5" strokeWidth={1.8} />
-          </button>
+          {/* Aislada: si la búsqueda se rompe, desaparece sola y la barra sigue. */}
+          <AccesorioSeguro nombre="búsqueda de la barra"><BusquedaBarra botonClassName={roundBtn} /></AccesorioSeguro>
 
           <NotificationCenter />
 

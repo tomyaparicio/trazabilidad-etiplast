@@ -5,7 +5,6 @@ import { Toaster } from "sonner"
 import { TopNav } from "@/components/top-nav"
 import { VoiceAgent } from "@/components/voice-agent"
 import { AiAssistant } from "@/components/ai-assistant"
-import { CommandPalette } from "@/components/command-palette"
 import { AccesorioSeguro } from "@/components/accesorio-seguro"
 import { useTheme } from "@/components/theme-provider"
 import { PermisosProvider } from "@/components/permisos-provider"
@@ -24,7 +23,6 @@ export function DashboardShell({ userEmail, userName, userRole, children }: Dash
   // por voz ("Hola Eti") o Ctrl+Espacio. Volver a un useState si se re-muestra.
   const aiDockOpen = false
   const themeCtx = useTheme()
-  const isAdmin = userRole === "admin"
 
   return (
     <PermisosProvider userRole={userRole}>
@@ -46,9 +44,7 @@ export function DashboardShell({ userEmail, userName, userRole, children }: Dash
            Ctrl+Espacio); el estado del dock queda por si se vuelve a mostrar. ── */}
       {/* Cada accesorio, aislado: si uno se rompe, se apaga solo y el ERP sigue. */}
       <AccesorioSeguro nombre="agente de voz"><VoiceAgent dockOpen={aiDockOpen} /></AccesorioSeguro>
-      <AccesorioSeguro nombre="asistente"><AiAssistant dockOpen={aiDockOpen} /></AccesorioSeguro>
-      <AccesorioSeguro nombre="paleta de comandos"><CommandPalette isAdmin={isAdmin} /></AccesorioSeguro>
-      <Toaster
+      <AccesorioSeguro nombre="asistente"><AiAssistant dockOpen={aiDockOpen} /></AccesorioSeguro>      <Toaster
         richColors
         position="top-right"
         theme={themeCtx?.theme ?? "light"}

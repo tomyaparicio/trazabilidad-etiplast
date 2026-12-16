@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Aísla un accesorio (paleta ⌘K, asistente, agente de voz) del resto del ERP.
+ * Aísla un accesorio (búsqueda de la barra, asistente, agente de voz) del resto del ERP.
  *
  * Los accesorios se montan en TODAS las pantallas, arriba del contenido. Sin
  * esto, una excepción de cualquiera de ellos —o de una librería suya— sube
@@ -16,7 +16,7 @@
 import { Component, type ReactNode } from "react"
 
 interface Props {
-  /** Nombre para el log. Ej: "paleta de comandos". */
+  /** Nombre para el log. Ej: "asistente". */
   nombre: string
   children: ReactNode
 }

@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "@/lib/api"
+import { useAlAbrir } from "@/lib/al-abrir"
 import type { OrderPrefill } from "@/lib/voice/types"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -140,6 +141,9 @@ export function EscanearOrdenButton() {
     setOpen(o)
     if (!o) reset()
   }
+
+  // «Escanear orden» desde la búsqueda de la barra: llega acá y se abre solo.
+  useAlAbrir("escanear-orden", () => setOpen(true))
 
   // ── Búsqueda manual de clientes (debounced) ────────────────────────────────
   useEffect(() => {
