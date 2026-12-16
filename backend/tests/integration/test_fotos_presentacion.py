@@ -16,6 +16,7 @@ MARCA = "PYTEST FOTOS ETIQUETA SA"
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 200
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 200
+PDF = b"%PDF-1.7\n%etiqueta\n" + b"\x00" * 200
 
 
 class AlmacenEnMemoria:
@@ -121,13 +122,41 @@ def test_el_tipo_sale_de_los_bytes_aunque_el_navegador_diga_otra_cosa(api, almac
     assert r.json()["content_type"] == "image/png"
 
 
+def test_subir_un_pdf_lo_guarda_en_r2_como_pdf(api, almacen, presentacion):
+    cid, pid = presentacion
+    r = _subir(api, cid, pid, PDF, "application/pdf")
+    assert r.status_code == 201, r.text
+    archivo = r.json()
+    assert archivo["content_type"] == "application/pdf"
+    assert archivo["tamano_bytes"] == len(PDF)
+    [(clave, (datos, tipo))] = almacen.objetos.items()
+    assert clave.endswith(".pdf")
+    assert datos == PDF and tipo == "application/pdf"
+
+
+def test_un_pdf_se_reconoce_aunque_el_navegador_diga_otra_cosa(api, almacen, presentacion):
+    cid, pid = presentacion
+    r = _subir(api, cid, pid, PDF, "image/jpeg")
+    assert r.status_code == 201, r.text
+    assert r.json()["content_type"] == "application/pdf"
+
+
+def test_fotos_y_pdf_conviven_en_la_misma_presentacion(api, almacen, presentacion):
+    cid, pid = presentacion
+    _subir(api, cid, pid)
+    _subir(api, cid, pid, PDF, "application/pdf")
+    tipos = [f["content_type"] for f in api.get(_url(cid, pid)).json()]
+    assert tipos == ["image/jpeg", "application/pdf"]
+
+
 # ─── Validaciones ────────────────────────────────────────────────────────────
 
-def test_un_archivo_que_no_es_foto_se_rechaza_y_no_llega_a_r2(api, almacen, presentacion, db_session):
+def test_un_archivo_que_no_es_foto_ni_pdf_se_rechaza_y_no_llega_a_r2(api, almacen, presentacion, db_session):
     cid, pid = presentacion
-    r = _subir(api, cid, pid, b"%PDF-1.7 esto es un pdf", "image/jpeg")
+    docx = b"PK\x03\x04" + b"\x00" * 200   # un Word (zip) con nombre .pdf
+    r = _subir(api, cid, pid, docx, "application/pdf")
     assert r.status_code == 415
-    assert "JPG, PNG o WEBP" in r.json()["detail"]
+    assert "JPG, PNG, WEBP o PDF" in r.json()["detail"]
     assert almacen.objetos == {}
     assert db_session.query(ClienteProductoFoto).filter_by(cliente_producto_id=pid).count() == 0
 
@@ -251,3 +280,21 @@ def test_subir_y_borrar_quedan_en_la_auditoria(api, almacen, presentacion, db_se
     assert [f.accion for f in filas] == ["crear", "eliminar"]
     assert all(f.entidad_id == foto["id"] for f in filas)
     assert "Agua x 500" in filas[0].descripcion
+    assert "una foto" in filas[0].descripcion
+
+
+def test_la_auditoria_dice_pdf_cuando_es_un_pdf(api, almacen, presentacion, db_session):
+    cid, pid = presentacion
+    corte = (db_session.query(AuditLog.id).order_by(AuditLog.id.desc()).first() or (0,))[0]
+
+    archivo = _subir(api, cid, pid, PDF, "application/pdf").json()
+    api.delete(_url(cid, pid, archivo["id"]))
+
+    db_session.expire_all()
+    filas = db_session.query(AuditLog).filter(
+        AuditLog.id > corte, AuditLog.entidad == "cliente_producto_foto"
+    ).order_by(AuditLog.id).all()
+    assert [f.accion for f in filas] == ["crear", "eliminar"]
+    assert filas[0].descripcion.startswith("Subió un PDF")
+    assert filas[1].descripcion.startswith("Borró un PDF")
+    assert filas[0].datos["content_type"] == "application/pdf"

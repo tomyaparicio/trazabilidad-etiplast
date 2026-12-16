@@ -1,7 +1,8 @@
 """
 Almacén de fotos de etiquetas — Etiplast ERP
 =============================================
-Las fotos de cada presentación (`cliente_productos`) viven en Cloudflare R2, que
+Las fotos de cada presentación (`cliente_productos`), y los PDF de la etiqueta
+(el arte que manda el cliente o el diseñador), viven en Cloudflare R2, que
 habla el mismo idioma que S3. La base guarda sólo la CLAVE del objeto; los bytes
 nunca pasan por Postgres.
 
@@ -34,16 +35,24 @@ MAX_BYTES = 4 * 1024 * 1024
 # rato; al volver a abrirla se firma una nueva.
 URL_VENCE_SEGUNDOS = 60 * 60
 
-_EXTENSION = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+_EXTENSION = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "application/pdf": "pdf",
+}
 
 _VARIABLES = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET")
 
 
 def detectar_tipo(datos: bytes) -> Optional[str]:
-    """El tipo de imagen según sus primeros bytes, o None si no es JPG/PNG/WEBP.
+    """El tipo del archivo según sus primeros bytes, o None si no es
+    JPG/PNG/WEBP/PDF.
 
-    No se confía en el nombre ni en el Content-Type: un PDF o un SVG (que puede
-    traer scripts) renombrado a .jpg pasaría. Los primeros bytes no mienten.
+    No se confía en el nombre ni en el Content-Type: un SVG (que puede traer
+    scripts) o un Word renombrado a .jpg o .pdf pasaría. Los primeros bytes no
+    mienten. El PDF se abre desde el dominio de R2, nunca desde el del ERP: lo
+    que traiga adentro no puede tocar la sesión.
     """
     if datos.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
@@ -51,7 +60,14 @@ def detectar_tipo(datos: bytes) -> Optional[str]:
         return "image/png"
     if len(datos) >= 12 and datos[:4] == b"RIFF" and datos[8:12] == b"WEBP":
         return "image/webp"
+    if datos.startswith(b"%PDF-"):
+        return "application/pdf"
     return None
+
+
+def nombre_del_tipo(tipo: str) -> str:
+    """«un PDF» o «una foto», para los textos de la auditoría."""
+    return "un PDF" if tipo == "application/pdf" else "una foto"
 
 
 def clave_nueva(cliente_producto_id: int, tipo: str) -> str:

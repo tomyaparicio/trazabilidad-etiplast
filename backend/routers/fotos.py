@@ -1,14 +1,14 @@
 """
 Router de fotos de etiquetas — Etiplast ERP
 ============================================
-Fotos de la etiqueta de cada presentación (`cliente_productos`), guardadas en
-Cloudflare R2. Ver `services/fotos.py` para el porqué del diseño.
+Fotos y PDF de la etiqueta de cada presentación (`cliente_productos`),
+guardados en Cloudflare R2. Ver `services/fotos.py` para el porqué del diseño.
 
     GET    /api/clientes/{cliente_id}/productos/{producto_id}/fotos
-    POST   /api/clientes/{cliente_id}/productos/{producto_id}/fotos        (bytes de la imagen)
+    POST   /api/clientes/{cliente_id}/productos/{producto_id}/fotos        (bytes de la foto o el PDF)
     DELETE /api/clientes/{cliente_id}/productos/{producto_id}/fotos/{foto_id}
 
-La subida llega como el cuerpo crudo del pedido (`Content-Type: image/...`), no
+La subida llega como el cuerpo crudo del pedido (`image/...` o `application/pdf`), no
 como formulario multipart: es UN archivo y el proxy de Next lo reenvía tal cual.
 """
 import logging
@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["fotos"])
 
 _SIN_CONFIGURAR = "Las fotos todavía no están configuradas en el servidor. Avisale al administrador."
-_DEMASIADO_GRANDE = "La foto pesa más de 4 MB. Sacala de nuevo o elegí una más chica."
+_DEMASIADO_GRANDE = "El archivo pesa más de 4 MB. Elegí una foto más chica o un PDF más liviano."
 
 
 async def leer_imagen(request: Request) -> bytes:
@@ -94,7 +94,7 @@ def listar_fotos(
 @router.post(
     "/clientes/{cliente_id}/productos/{producto_id}/fotos",
     status_code=201,
-    summary="Subir una foto de la etiqueta (cuerpo = bytes JPG, PNG o WEBP)",
+    summary="Subir una foto o un PDF de la etiqueta (cuerpo = bytes JPG, PNG, WEBP o PDF)",
 )
 def subir_foto(
     cliente_id: int,
@@ -107,10 +107,13 @@ def subir_foto(
     producto = _presentacion(db, cliente_id, producto_id)
     almacen = _requerir(almacen)
     if not datos:
-        raise HTTPException(status_code=400, detail="No llegó ninguna foto.")
+        raise HTTPException(status_code=400, detail="No llegó ningún archivo.")
     tipo = fotos.detectar_tipo(datos)
     if tipo is None:
-        raise HTTPException(status_code=415, detail="El archivo no es una foto. Tiene que ser JPG, PNG o WEBP.")
+        raise HTTPException(
+            status_code=415,
+            detail="El archivo no es una foto ni un PDF. Tiene que ser JPG, PNG, WEBP o PDF.",
+        )
 
     # Primero R2, después la base: así nunca queda una fila apuntando a nada.
     clave = fotos.clave_nueva(producto.id, tipo)
@@ -118,7 +121,7 @@ def subir_foto(
         almacen.subir(clave, datos, tipo)
     except Exception:  # noqa: BLE001 — cualquier falla de R2 es «no se pudo guardar»
         log.exception("Falló la subida a R2 de %s", clave)
-        raise HTTPException(status_code=502, detail="No se pudo guardar la foto. Probá de nuevo.")
+        raise HTTPException(status_code=502, detail="No se pudo guardar el archivo. Probá de nuevo.")
 
     foto = ClienteProductoFoto(
         cliente_producto_id=producto.id, clave=clave, content_type=tipo, tamano_bytes=len(datos),
@@ -128,7 +131,7 @@ def subir_foto(
         db.flush()
         auditoria.registrar(
             db, user, "crear", "cliente_producto_foto", foto.id,
-            f"Subió una foto de {_nombre_producto(producto)} de {_nombre_cliente(producto.cliente)}",
+            f"Subió {fotos.nombre_del_tipo(tipo)} de {_nombre_producto(producto)} de {_nombre_cliente(producto.cliente)}",
             datos={"cliente_id": cliente_id, "cliente_producto_id": producto.id,
                    "content_type": tipo, "tamano_bytes": len(datos)},
         )
@@ -144,7 +147,7 @@ def subir_foto(
 @router.delete(
     "/clientes/{cliente_id}/productos/{producto_id}/fotos/{foto_id}",
     status_code=204,
-    summary="Borrar una foto de la etiqueta",
+    summary="Borrar una foto o un PDF de la etiqueta",
 )
 def borrar_foto(
     cliente_id: int,
@@ -165,7 +168,7 @@ def borrar_foto(
     clave = foto.clave
     auditoria.registrar(
         db, user, "eliminar", "cliente_producto_foto", foto.id,
-        f"Borró una foto de {_nombre_producto(producto)} de {_nombre_cliente(producto.cliente)}",
+        f"Borró {fotos.nombre_del_tipo(foto.content_type)} de {_nombre_producto(producto)} de {_nombre_cliente(producto.cliente)}",
         datos={"cliente_id": cliente_id, "cliente_producto_id": producto.id},
     )
     db.delete(foto)

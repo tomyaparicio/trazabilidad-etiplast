@@ -12,6 +12,7 @@ from services import fotos
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 WEBP = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 32
+PDF = b"%PDF-1.7\n" + b"\x00" * 32
 
 ENV_R2 = {
     "R2_ACCOUNT_ID": "cuentadeprueba",
@@ -36,20 +37,22 @@ def env_r2(monkeypatch):
     (JPEG, "image/jpeg"),
     (PNG, "image/png"),
     (WEBP, "image/webp"),
+    (PDF, "application/pdf"),
 ])
-def test_detecta_las_fotos_por_sus_primeros_bytes(datos, tipo):
+def test_detecta_fotos_y_pdf_por_sus_primeros_bytes(datos, tipo):
     assert fotos.detectar_tipo(datos) == tipo
 
 
 @pytest.mark.parametrize("datos", [
     b"",
     b"GIF89a" + b"\x00" * 32,          # GIF: no es foto de etiqueta
-    b"%PDF-1.7\n" + b"\x00" * 32,       # PDF renombrado a .jpg
+    b"PK\x03\x04" + b"\x00" * 32,       # Word/Excel/ZIP: no es foto ni PDF
+    b"x%PDF-1.7\n",                     # «%PDF» tiene que ir al principio
     b"<svg xmlns='http://www.w3.org/2000/svg'/>",  # SVG puede traer scripts
     b"RIFF\x24\x00\x00\x00WAVEfmt ",    # RIFF que no es WEBP (audio)
     b"\xff\xd8",                        # JPEG cortado
 ])
-def test_rechaza_lo_que_no_es_foto(datos):
+def test_rechaza_lo_que_no_es_foto_ni_pdf(datos):
     assert fotos.detectar_tipo(datos) is None
 
 
@@ -68,6 +71,20 @@ def test_dos_fotos_de_la_misma_presentacion_no_se_pisan():
 def test_png_y_webp_llevan_su_extension():
     assert fotos.clave_nueva(1, "image/png").endswith(".png")
     assert fotos.clave_nueva(1, "image/webp").endswith(".webp")
+
+
+def test_el_pdf_lleva_extension_pdf():
+    assert fotos.clave_nueva(1, "application/pdf").endswith(".pdf")
+
+
+@pytest.mark.parametrize("tipo, texto", [
+    ("application/pdf", "un PDF"),
+    ("image/jpeg", "una foto"),
+    ("image/png", "una foto"),
+    ("image/webp", "una foto"),
+])
+def test_nombre_del_tipo_para_la_auditoria(tipo, texto):
+    assert fotos.nombre_del_tipo(tipo) == texto
 
 
 # ─── get_almacen: sin configurar no rompe el arranque ────────────────────────
