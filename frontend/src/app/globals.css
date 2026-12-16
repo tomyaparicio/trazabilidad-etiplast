@@ -356,6 +356,16 @@
   .eti-marca { height: clamp(11rem, var(--marca-alto, 120%), 26rem); }
 }
 
+/* Login: el isotipo gigante de fondo aparece suave al entrar (una sola vez;
+   se apaga con «reducir movimiento»). */
+@keyframes login-aparece {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-aparece { animation: login-aparece 0.9s ease-out both; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    Dashboard premium — cards, hero, banner, pills y micro-visualizaciones.
    Estilos centralizados acá (fuente única) para que el dashboard use clases
