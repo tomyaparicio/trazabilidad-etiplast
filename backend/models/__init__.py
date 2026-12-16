@@ -8,7 +8,9 @@ el paquete, que es lo que necesitan las relaciones por nombre.
 from core.database import Base
 
 from .catalogos import Rubro, Envase, Provincia, Maquina, Parametro
-from .clientes import RazonSocial, Cliente, ClienteUbicacion, ClienteContacto, ClienteProducto
+from .clientes import (
+    RazonSocial, Cliente, ClienteUbicacion, ClienteContacto, ClienteProducto, ClienteProductoFoto,
+)
 from .seguridad import User, Role, AuditLog, Notificacion
 from .produccion import (
     ETAPAS_PRODUCCION, ESTADOS_PASE, ETAPAS_CON_MAQUINA,
@@ -36,6 +38,7 @@ __all__ = [
     "ClienteUbicacion",
     "ClienteContacto",
     "ClienteProducto",
+    "ClienteProductoFoto",
     "User",
     "Role",
     "AuditLog",

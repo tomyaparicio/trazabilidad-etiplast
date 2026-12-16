@@ -14,7 +14,7 @@ from core.bloqueos import con_bloqueos
 from core.database import get_db
 from core.security import require_permiso, verify_token
 from models import (
-    Cliente, ClienteContacto, ClienteProducto,
+    Cliente, ClienteContacto, ClienteProducto, ClienteProductoFoto,
     ClienteUbicacion, Provincia, RazonSocial, Rubro,
 )
 # Las reglas de nombres de empresa viven en el router de razones sociales y valen
@@ -23,7 +23,8 @@ from models import (
 # importa este módulo.
 from routers.razones_sociales import _con_el_mismo_nombre, _esperar_otras_altas_de_nombre
 from schemas import ClienteCreateSchema, ClienteUpdateSchema
-from services import auditoria
+from services import auditoria, fotos
+from services.fotos import Almacen
 from services.numeracion import esperar_otros_cambios_de_numero, siguiente_numero_cliente
 from services.razones_sociales import desvincular_marcas
 
@@ -67,6 +68,12 @@ def _nombre_cliente(c) -> str:
 def _nombre_producto(p) -> str:
     """Cómo se nombra una presentación en la auditoría."""
     return p.nombre or p.envase or f"presentación #{p.id}"
+
+
+def _claves_fotos(db: Session, condicion) -> list[str]:
+    """Las claves de R2 de las fotos que cumplen `condicion`, para borrarlas
+    del bucket después de que la base las borre en cascada."""
+    return [c for (c,) in db.query(ClienteProductoFoto.clave).filter(condicion).all()]
 
 
 def _resolver_id_cliente(db: Session, id_cliente, rs_id):
@@ -861,6 +868,7 @@ def eliminar_producto_cliente(
     producto_id: int,
     user: dict = Depends(require_permiso("clientes:editar")),
     db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     producto = db.query(ClienteProducto).filter(
         ClienteProducto.id == producto_id,
@@ -868,6 +876,10 @@ def eliminar_producto_cliente(
     ).first()
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+    # Las filas de fotos se van solas (FK ON DELETE CASCADE); los archivos de R2
+    # no, así que se anotan antes para borrarlos después del commit.
+    claves_fotos = _claves_fotos(db, ClienteProductoFoto.cliente_producto_id == producto.id)
 
     # Se registra ANTES del delete: después el objeto ya no tiene datos que contar.
     auditoria.registrar(
@@ -879,6 +891,7 @@ def eliminar_producto_cliente(
     )
     db.delete(producto)
     db.commit()
+    fotos.borrar_sin_fallar(almacen, claves_fotos)
 
 
 @router.delete("/clientes/{cliente_id}", status_code=204, summary="Eliminar cliente (solo admin)")
@@ -886,13 +899,21 @@ def eliminar_cliente(
     cliente_id: int,
     user: dict = Depends(require_permiso("clientes:borrar")),
     db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     cliente = db.query(Cliente).filter(Cliente.id == cliente_id).first()
     if not cliente:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    claves_fotos = _claves_fotos(
+        db,
+        ClienteProductoFoto.cliente_producto_id.in_(
+            db.query(ClienteProducto.id).filter(ClienteProducto.cliente_id == cliente.id)
+        ),
+    )
     auditoria.registrar(
         db, user, "eliminar", "cliente", cliente.id,
         f"Eliminó cliente {cliente.marca or cliente.razon_social or f'#{cliente.id}'}",
     )
     db.delete(cliente)
     db.commit()
+    fotos.borrar_sin_fallar(almacen, claves_fotos)

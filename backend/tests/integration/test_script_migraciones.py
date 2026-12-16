@@ -11,7 +11,11 @@ import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
-TEST_DB = "postgresql://test:test@localhost:5459/etiplast_test"
+# La misma base que el resto de la suite: con TEST_DATABASE_URL apuntando a una
+# base descartable, este test no migra la compartida.
+TEST_DB = os.getenv(
+    "TEST_DATABASE_URL", "postgresql://test:test@localhost:5459/etiplast_test",
+).replace("postgresql+psycopg2://", "postgresql://")
 
 
 def test_migrate_corre_sin_errores_desde_la_raiz_del_backend(_pg):

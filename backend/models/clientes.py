@@ -287,3 +287,39 @@ class ClienteProducto(Base):
             "maquina_impresora_id":  self.maquina_impresora_id,
             "maquina_impresora_nombre": self.maquina_impresora.nombre if self.maquina_impresora else None,
         }
+
+
+class ClienteProductoFoto(Base):
+    """
+    Foto de la etiqueta de una presentación (1:N con ClienteProducto).
+
+    Los bytes viven en Cloudflare R2 (ver `services/fotos.py`); acá sólo la clave
+    del objeto. Sin relación ORM desde ClienteProducto a propósito: al borrar la
+    presentación, la FK `ON DELETE CASCADE` borra estas filas en la base, y el
+    router borra los archivos de R2 después del commit.
+    """
+    __tablename__ = "cliente_producto_fotos"
+
+    id                  = Column(Integer, primary_key=True, autoincrement=True)
+    cliente_producto_id = Column(
+        Integer,
+        ForeignKey("cliente_productos.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    clave        = Column(String(300), nullable=False, unique=True)   # clave del objeto en R2
+    content_type = Column(String(50), nullable=False)
+    tamano_bytes = Column(Integer, nullable=False)
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+
+    def __repr__(self):
+        return f"<ClienteProductoFoto id={self.id} cliente_producto_id={self.cliente_producto_id}>"
+
+    def to_dict(self) -> dict:
+        # La clave de R2 no sale: el front recibe una URL firmada aparte.
+        return {
+            "id":                  self.id,
+            "cliente_producto_id": self.cliente_producto_id,
+            "content_type":        self.content_type,
+            "tamano_bytes":        self.tamano_bytes,
+            "created_at":          self.created_at.isoformat() if self.created_at else None,
+        }
