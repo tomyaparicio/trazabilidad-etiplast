@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
+import { EnlaceHoja } from "@/components/enlace-hoja"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pencil, Printer, Send, PackageCheck, AlertTriangle } from "lucide-react"
@@ -124,12 +125,10 @@ export function RemitoDetalle({ remito, onEdit, onChanged }: Props) {
 
       {/* ── Acciones ── */}
       <div className="flex flex-wrap gap-2.5">
-        <Button
-          variant="outline"
-          className="flex-1"
-          onClick={() => window.open(`/print/remitos/${remito.id}`, "_blank")}
-        >
-          <Printer /> Imprimir
+        <Button asChild variant="outline" className="flex-1">
+          <EnlaceHoja tipo="remitos" id={remito.id}>
+            <Printer /> Imprimir
+          </EnlaceHoja>
         </Button>
         {remito.estado === "pendiente" && (
           <Button variant="soft" className="flex-1" onClick={onEdit}>

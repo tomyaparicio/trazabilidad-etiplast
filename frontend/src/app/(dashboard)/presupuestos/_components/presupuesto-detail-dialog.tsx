@@ -8,6 +8,7 @@ import type { EstadoPresupuesto, OrdenTrabajo } from "@/lib/api/types"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
+import { EnlaceHoja } from "@/components/enlace-hoja"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -119,11 +120,10 @@ export function PresupuestoDetailDialog({ presupuesto, onClose, onEdit, onUpdate
             {estadoPresupuestoBadge(p.estado)}
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <Button
-              variant="outline"
-              onClick={() => window.open(`/print/presupuestos/${p.id}`, "_blank")}
-            >
-              <Printer /> Imprimir
+            <Button asChild variant="outline">
+              <EnlaceHoja tipo="presupuestos" id={p.id}>
+                <Printer /> Imprimir
+              </EnlaceHoja>
             </Button>
             {!convertido && (
               <Button onClick={() => onEdit(p)}>

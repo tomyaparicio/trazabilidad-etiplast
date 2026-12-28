@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import type { OrdenTrabajo, EstadoOrden, ClavePaso } from "@/lib/api/types"
+import { EnlaceHoja } from "@/components/enlace-hoja"
 import { Button } from "@/components/ui/button"
 import { usePermisos } from "@/components/permisos-provider"
 import { Input } from "@/components/ui/input"
@@ -287,12 +288,12 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
         <div
           className="flex items-center justify-end gap-1.5 transition-opacity [@media(hover:hover)]:md:opacity-0 [@media(hover:hover)]:md:group-focus-within:opacity-100 [@media(hover:hover)]:md:group-hover:opacity-100"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
-          <Button
-            variant="secondary" size="icon-sm" className="size-11" title="Ver PDF" aria-label="Ver PDF de la orden"
-            onClick={() => window.open(`/print/ordenes/${orden.id}`, "_blank")}
-          >
-            <FileText className="size-4" />
+          <Button asChild variant="secondary" size="icon-sm" className="size-11">
+            <EnlaceHoja tipo="ordenes" id={orden.id} title="Ver PDF" aria-label="Ver PDF de la orden">
+              <FileText className="size-4" />
+            </EnlaceHoja>
           </Button>
           <Button
             variant="secondary" size="icon-sm" className="size-11" title="Editar" aria-label="Editar orden"

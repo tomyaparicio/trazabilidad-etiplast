@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { EnlaceHoja } from "@/components/enlace-hoja"
 import { MarcaAgua } from "@/components/marca-agua"
 import { usePermisos } from "@/components/permisos-provider"
 import { toast } from "sonner"
@@ -526,12 +527,10 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
               {estadoBadge(orden.estado)}
             </div>
             <div className="flex flex-wrap gap-2.5">
-              <Button
-                variant="outline"
-                onClick={() => window.open(`/print/ordenes/${orden.id}`, "_blank")}
-                className="gap-2"
-              >
-                <FileText className="size-5" /> Ver PDF
+              <Button asChild variant="outline" className="gap-2">
+                <EnlaceHoja tipo="ordenes" id={orden.id}>
+                  <FileText className="size-5" /> Ver PDF
+                </EnlaceHoja>
               </Button>
               <Button onClick={onEdit} className="gap-2">
                 <Pencil className="size-5" /> Editar

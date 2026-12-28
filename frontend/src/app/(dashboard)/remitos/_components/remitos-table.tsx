@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import type { Remito, EstadoRemito } from "@/lib/api/types"
+import { EnlaceHoja } from "@/components/enlace-hoja"
 import { Button } from "@/components/ui/button"
 import { usePermisos } from "@/components/permisos-provider"
 import { Input } from "@/components/ui/input"
@@ -204,15 +205,17 @@ export function RemitosTable() {
         <div
           className="flex items-center justify-end gap-2"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
-          <button
-            onClick={() => window.open(`/print/remitos/${r.id}`, "_blank")}
+          <EnlaceHoja
+            tipo="remitos"
+            id={r.id}
             className={ICONO_BTN}
             title="Imprimir"
             aria-label={`Imprimir remito ${r.numero}`}
           >
             <Printer className="size-5" />
-          </button>
+          </EnlaceHoja>
           {r.estado === "pendiente" && (
             <>
               <button
