@@ -234,27 +234,30 @@ def test_no_se_borra_una_foto_desde_otra_presentacion(api, almacen, presentacion
     assert len(almacen.objetos) == 1
 
 
-def test_borrar_la_presentacion_borra_sus_fotos_de_r2(api, almacen, presentacion, db_session):
+def test_borrar_la_presentacion_guarda_sus_fotos(api, almacen, presentacion, db_session):
+    """El borrado es lógico: si se recupera la presentación, vuelve con sus fotos."""
     cid, pid = presentacion
     _subir(api, cid, pid)
     _subir(api, cid, pid, PNG, "image/png")
 
     assert api.delete(f"/api/clientes/{cid}/productos/{pid}").status_code == 204
-    assert almacen.objetos == {}
-    assert db_session.query(ClienteProductoFoto).filter_by(cliente_producto_id=pid).count() == 0
+    assert api.get(_url(cid, pid)).status_code == 404
+    assert len(almacen.objetos) == 2
+    assert db_session.query(ClienteProductoFoto).filter_by(cliente_producto_id=pid).count() == 2
 
 
-def test_borrar_el_cliente_borra_las_fotos_de_todas_sus_presentaciones(api, almacen, presentacion, db_session):
+def test_borrar_el_cliente_guarda_las_fotos_de_sus_presentaciones(api, almacen, presentacion, db_session):
     cid, pid = presentacion
     otra = api.post(f"/api/clientes/{cid}/productos", json={"nombre": "Soda"}).json()["id"]
     _subir(api, cid, pid)
     _subir(api, cid, otra, PNG, "image/png")
 
     assert api.delete(f"/api/clientes/{cid}").status_code == 204
-    assert almacen.objetos == {}
+    assert api.get(_url(cid, otra)).status_code == 404
+    assert len(almacen.objetos) == 2
     assert db_session.query(ClienteProductoFoto).filter(
         ClienteProductoFoto.cliente_producto_id.in_([pid, otra])
-    ).count() == 0
+    ).count() == 2
 
 
 def test_borrar_una_presentacion_sin_r2_configurado_igual_anda(api, presentacion):

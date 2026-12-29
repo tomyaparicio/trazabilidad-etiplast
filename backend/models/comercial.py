@@ -7,13 +7,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from core.database import Base
+from models.borrado import BorradoLogico
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Catálogos
 # ──────────────────────────────────────────────────────────────────────────────
 
-class Presupuesto(Base):
+class Presupuesto(BorradoLogico, Base):
     """Presupuesto / cotización (PRES-0001). Puede convertirse en orden de trabajo."""
     __tablename__ = "presupuestos"
 
@@ -107,7 +108,7 @@ class PresupuestoItem(Base):
 
 
 
-class Factura(Base):
+class Factura(BorradoLogico, Base):
     """
     Factura emitida a un cliente (FC-0001).
 
@@ -169,7 +170,7 @@ class Factura(Base):
 
 
 
-class Remito(Base):
+class Remito(BorradoLogico, Base):
     """Remito de entrega (REM-0001). Documento no fiscal."""
     __tablename__ = "remitos"
 
@@ -282,7 +283,7 @@ ESTADOS_CHEQUE_PENDIENTE = tuple(
 )
 
 
-class Cobranza(Base):
+class Cobranza(BorradoLogico, Base):
     """Plata recibida de un cliente (COB-0001).
 
     La regla que define el módulo: una cobranza en efectivo o transferencia es

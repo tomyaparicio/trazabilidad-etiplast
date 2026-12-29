@@ -7,13 +7,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from core.database import Base
+from models.borrado import BorradoLogico
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Catálogos
 # ──────────────────────────────────────────────────────────────────────────────
 
-class OrdenTrabajo(Base):
+class OrdenTrabajo(BorradoLogico, Base):
     """
     Orden de trabajo que vincula cliente, producto y especificaciones de producción.
     Secciones: Extrusión, Impresión, Troquelado.

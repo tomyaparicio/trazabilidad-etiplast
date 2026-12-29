@@ -6,12 +6,18 @@ sin depender de Postgres.
 """
 from types import SimpleNamespace
 
+from models.borrado import CON_BORRADOS
 from services.numeracion import generar_numero
 
 
 class _FakeQuery:
     def __init__(self, rows):
         self._rows = rows
+
+    def execution_options(self, **opciones):
+        # Numerar sin mirar lo borrado repetiría un número y chocaría con el UNIQUE.
+        assert opciones == CON_BORRADOS
+        return self
 
     def all(self):
         return self._rows

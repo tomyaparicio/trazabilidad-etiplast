@@ -79,6 +79,12 @@ def clave_nueva(cliente_producto_id: int, tipo: str) -> str:
     return f"presentaciones/{cliente_producto_id}/{uuid.uuid4().hex}.{_EXTENSION[tipo]}"
 
 
+def clave_de_marca(cliente_id: int, tipo: str) -> str:
+    """Dónde se guarda la foto de perfil de una marca. Nombre nuevo cada vez: así
+    la anterior queda intacta hasta que la base ya apunta a la nueva."""
+    return f"marcas/{cliente_id}/{uuid.uuid4().hex}.{_EXTENSION[tipo]}"
+
+
 class Almacen(Protocol):
     """Lo que el ERP necesita de un almacén de fotos. En los tests se cambia por
     uno en memoria; en producción es R2."""
@@ -140,7 +146,18 @@ def get_almacen() -> Optional[Almacen]:
     valores = [(os.getenv(v) or "").strip() for v in _VARIABLES]
     if not all(valores):
         return None
-    return _almacen_r2(*valores)
+    try:
+        return _almacen_r2(*valores)
+    except Exception:  # noqa: BLE001 — el listado de clientes también pasa por acá
+        # Una foto que no se ve es un detalle; que no abra Clientes, no.
+        log.exception("No se pudo armar el almacén de fotos; se sigue sin fotos")
+        return None
+
+
+def url_de(almacen: Optional[Almacen], clave: Optional[str]) -> Optional[str]:
+    """La URL firmada de una foto, o None si no hay foto (o no hay R2): la
+    pantalla muestra las iniciales y sigue andando."""
+    return almacen.url_temporal(clave) if almacen and clave else None
 
 
 def borrar_sin_fallar(almacen: Optional[Almacen], claves: Iterable[str]) -> None:

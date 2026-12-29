@@ -15,6 +15,7 @@ from models import (
     RazonSocial, Remito,
 )
 from services import auditoria
+from services.borrado import borrar
 
 # Datos de la empresa que sus marcas heredan (ver Cliente.dato_efectivo).
 CAMPOS_EMPRESA = (
@@ -230,6 +231,6 @@ def borrar_marcas(db: Session, user: Optional[dict], origen: RazonSocial,
         # Sin cliente un presupuesto no sirve, y si estaba convertido quedaba
         # trabado: sin orden y sin poder editarse ni borrarse. Se van con la marca.
         for presupuesto in db.query(Presupuesto).filter(Presupuesto.cliente_id == cliente.id).all():
-            db.delete(presupuesto)
-        db.delete(cliente)
+            borrar(db, presupuesto, user)
+        borrar(db, cliente, user)
     return borradas

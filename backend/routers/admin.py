@@ -612,9 +612,11 @@ def eliminar_maquina(
             raise HTTPException(
                 status_code=400,
                 detail=f"{destino.nombre} es de {destino.tipo} y {m.nombre} es de {m.tipo}")
-        reasignados = _productos_de(db, maquina_id).update(
+        # Mueve también los borrados (por si se recuperan), pero informa los que se ven.
+        _productos_de(db, maquina_id).update(
             {ClienteProducto.maquina_impresora_id: reasignar_a},
             synchronize_session=False)
+        reasignados = productos
 
     # Con historia de producción NO se borra: se da de baja.
     if pases > 0:

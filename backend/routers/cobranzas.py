@@ -26,7 +26,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, case, extract, func, or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
@@ -39,6 +39,7 @@ from models import (
 )
 from schemas import CobranzaCreateSchema, CobranzaUpdateSchema
 from services import auditoria
+from services.borrado import borrar, existe
 from services.numeracion import generar_numero
 
 router = APIRouter(prefix="/api", tags=["cobranzas"])
@@ -54,8 +55,8 @@ def _q(v) -> Decimal:
 def _eager():
     return [
         joinedload(Cobranza.cliente),
-        joinedload(Cobranza.factura),
-        joinedload(Cobranza.orden_trabajo),
+        selectinload(Cobranza.factura),
+        selectinload(Cobranza.orden_trabajo),
         joinedload(Cobranza.creador),
     ]
 
@@ -172,13 +173,13 @@ def _validar_no_vaciables(d: dict) -> None:
 # Validaciones
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _validar_refs(db: Session, cliente_id, factura_id, orden_id) -> None:
+def _validar_refs(db: Session, cliente_id, factura_id, orden_id, actual: Optional[Cobranza] = None) -> None:
     """404 si se referencia algo inexistente (evita FK huérfanas silenciosas)."""
-    if cliente_id is not None and not db.query(Cliente.id).filter(Cliente.id == cliente_id).first():
+    if not existe(db, Cliente, cliente_id, actual and actual.cliente_id):
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
-    if factura_id is not None and not db.query(Factura.id).filter(Factura.id == factura_id).first():
+    if not existe(db, Factura, factura_id, actual and actual.factura_id):
         raise HTTPException(status_code=404, detail="Factura no encontrada")
-    if orden_id is not None and not db.query(OrdenTrabajo.id).filter(OrdenTrabajo.id == orden_id).first():
+    if not existe(db, OrdenTrabajo, orden_id, actual and actual.orden_trabajo_id):
         raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
 
 
@@ -525,6 +526,7 @@ def actualizar_cobranza(
         d.get("cliente_id"),
         d.get("factura_id"),
         d.get("orden_trabajo_id"),
+        cobranza,
     )
 
     for campo in ("cliente_id", "fecha", "observaciones", "factura_id", "orden_trabajo_id"):
@@ -563,5 +565,5 @@ def eliminar_cobranza(
         f"Cobranza {cobranza.numero} eliminada",
         datos=_resumen_auditoria(cobranza),
     )
-    db.delete(cobranza)
+    borrar(db, cobranza, user)
     db.commit()

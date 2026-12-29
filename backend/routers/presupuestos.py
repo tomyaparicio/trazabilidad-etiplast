@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import ValidationError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
@@ -18,6 +18,7 @@ from core.security import require_permiso, verify_token
 from models import Cliente, OrdenTrabajo, Presupuesto, PresupuestoItem
 from schemas import PresupuestoCreateSchema, PresupuestoItemSchema, PresupuestoUpdateSchema
 from services import auditoria, notificaciones
+from services.borrado import borrar, existe
 from services.numeracion import generar_numero
 
 router = APIRouter(prefix="/api", tags=["presupuestos"])
@@ -33,7 +34,7 @@ _DOS_DECIMALES = Decimal("0.01")
 
 def _eager_options():
     return [
-        joinedload(Presupuesto.cliente),
+        selectinload(Presupuesto.cliente),
         joinedload(Presupuesto.creador),
         joinedload(Presupuesto.items),
     ]
@@ -59,10 +60,9 @@ def _validar_estado(estado: Optional[str]):
         )
 
 
-def _validar_cliente(db: Session, cliente_id: Optional[int]):
-    if cliente_id is not None:
-        if not db.query(Cliente).filter(Cliente.id == cliente_id).first():
-            raise HTTPException(status_code=404, detail="Cliente no encontrado")
+def _validar_cliente(db: Session, cliente_id: Optional[int], actual: Optional[int] = None):
+    if not existe(db, Cliente, cliente_id, actual):
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
 
 
 def _subtotal_item(item: PresupuestoItemSchema) -> Decimal:
@@ -295,7 +295,7 @@ def actualizar_presupuesto(
     campos = datos.model_dump(exclude_unset=True)
 
     if "cliente_id" in campos:
-        _validar_cliente(db, datos.cliente_id)
+        _validar_cliente(db, datos.cliente_id, presupuesto.cliente_id)
         presupuesto.cliente_id = datos.cliente_id
     if "prospecto_nombre" in campos:
         presupuesto.prospecto_nombre = datos.prospecto_nombre
@@ -367,7 +367,7 @@ def eliminar_presupuesto(
         db, user, "eliminar", "presupuesto", presupuesto.id,
         f"Presupuesto {numero} eliminado",
     )
-    db.delete(presupuesto)
+    borrar(db, presupuesto, user)
     db.commit()
 
 
@@ -447,7 +447,7 @@ def convertir_presupuesto(
         db.query(OrdenTrabajo)
         .options(
             joinedload(OrdenTrabajo.cliente),
-            joinedload(OrdenTrabajo.cliente_producto),
+            selectinload(OrdenTrabajo.cliente_producto),
             joinedload(OrdenTrabajo.bobinas),
             joinedload(OrdenTrabajo.creador),
             joinedload(OrdenTrabajo.responsable),

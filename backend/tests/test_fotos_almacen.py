@@ -160,3 +160,25 @@ def test_borrar_sin_fallar_intenta_todas_aunque_falle_una():
 
 def test_borrar_sin_fallar_sin_almacen_no_hace_nada():
     fotos.borrar_sin_fallar(None, ["a.jpg"])  # no explota
+
+
+# ─── Una falla del almacén no puede tumbar las pantallas que muestran fotos ───
+
+def test_si_el_almacen_no_se_puede_armar_se_sigue_sin_fotos(env_r2, monkeypatch):
+    def _explota(*_a, **_k):
+        raise RuntimeError("falta boto3, o la cuenta está mal escrita")
+
+    monkeypatch.setattr(fotos, "AlmacenR2", _explota)
+    assert fotos.get_almacen() is None
+
+
+def test_url_de_una_foto_que_no_esta_o_sin_almacen(env_r2):
+    a = fotos.get_almacen()
+    assert fotos.url_de(a, None) is None
+    assert fotos.url_de(None, "marcas/1/x.jpg") is None
+    assert "marcas/1/x.jpg" in fotos.url_de(a, "marcas/1/x.jpg")
+
+
+def test_clave_de_marca_es_unica_y_va_en_su_carpeta():
+    a, b = fotos.clave_de_marca(7, "image/webp"), fotos.clave_de_marca(7, "image/webp")
+    assert a != b and a.startswith("marcas/7/") and a.endswith(".webp")

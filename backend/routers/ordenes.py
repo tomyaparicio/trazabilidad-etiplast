@@ -10,7 +10,7 @@ from datetime import date, datetime, timezone
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
@@ -25,6 +25,7 @@ from schemas import (
     RehacerOrdenSchema,
 )
 from services import auditoria, parametros
+from services.borrado import borrar
 from services.extrusion import calcular_metros_extrusion
 from services.numeracion import generar_numero
 
@@ -43,7 +44,7 @@ ESTADOS_ORDEN = ("borrador", "pendiente", "en_proceso", "completada", "cancelada
 def _eager_options():
     return [
         joinedload(OrdenTrabajo.cliente),
-        joinedload(OrdenTrabajo.cliente_producto),
+        selectinload(OrdenTrabajo.cliente_producto),
         joinedload(OrdenTrabajo.bobinas),
         joinedload(OrdenTrabajo.creador),
         joinedload(OrdenTrabajo.responsable),
@@ -607,7 +608,7 @@ def eliminar_orden(
         db, user, "eliminar", "orden_trabajo", orden.id,
         f"Eliminó orden {orden.numero}",
     )
-    db.delete(orden)
+    borrar(db, orden, user)
     db.commit()
 
 

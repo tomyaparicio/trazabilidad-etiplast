@@ -14,7 +14,7 @@ from core.bloqueos import con_bloqueos
 from core.database import get_db
 from core.security import require_permiso, verify_token
 from models import (
-    Cliente, ClienteContacto, ClienteProducto, ClienteProductoFoto,
+    Cliente, ClienteContacto, ClienteProducto,
     ClienteUbicacion, Provincia, RazonSocial, Rubro,
 )
 # Las reglas de nombres de empresa viven en el router de razones sociales y valen
@@ -24,6 +24,7 @@ from models import (
 from routers.razones_sociales import _con_el_mismo_nombre, _esperar_otras_altas_de_nombre
 from schemas import ClienteCreateSchema, ClienteUpdateSchema
 from services import auditoria, fotos
+from services.borrado import borrar
 from services.fotos import Almacen
 from services.numeracion import esperar_otros_cambios_de_numero, siguiente_numero_cliente
 from services.razones_sociales import desvincular_marcas
@@ -65,15 +66,15 @@ def _nombre_cliente(c) -> str:
     return c.marca or c.razon_social or f"#{c.id}"
 
 
+def _con_foto(c, almacen: Optional[Almacen]) -> dict:
+    """La marca con la URL firmada de su foto de perfil (None si no tiene). Va acá
+    y no en `to_dict()`: esa URL abre el archivo y no puede terminar en un registro."""
+    return {**c.to_dict(), "foto_url": fotos.url_de(almacen, c.foto_clave)}
+
+
 def _nombre_producto(p) -> str:
     """Cómo se nombra una presentación en la auditoría."""
     return p.nombre or p.envase or f"presentación #{p.id}"
-
-
-def _claves_fotos(db: Session, condicion) -> list[str]:
-    """Las claves de R2 de las fotos que cumplen `condicion`, para borrarlas
-    del bucket después de que la base las borre en cascada."""
-    return [c for (c,) in db.query(ClienteProductoFoto.clave).filter(condicion).all()]
 
 
 def _resolver_id_cliente(db: Session, id_cliente, rs_id):
@@ -262,6 +263,7 @@ def _to_float(value) -> Optional[float]:
 def listar_clientes(
     _user: dict = Depends(verify_token),
     db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
     page: int = Query(1, ge=1, description="Número de página"),
     per_page: int = Query(20, ge=1, le=100, description="Registros por página"),
     search: Optional[str] = Query(None, description="Búsqueda por marca, razón social, localidad o producto"),
@@ -374,7 +376,7 @@ def listar_clientes(
     )
 
     return {
-        "data":        [c.to_dict() for c in clientes],
+        "data":        [_con_foto(c, almacen) for c in clientes],
         "total":       total,
         "page":        page,
         "per_page":    per_page,
@@ -521,6 +523,7 @@ def obtener_cliente(
     cliente_id: int,
     _user: dict = Depends(verify_token),
     db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     cliente = (
         db.query(Cliente)
@@ -530,7 +533,7 @@ def obtener_cliente(
     )
     if not cliente:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
-    return cliente.to_dict()
+    return _con_foto(cliente, almacen)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -544,6 +547,7 @@ def crear_cliente(
     payload: ClienteCreateSchema,
     user: dict = Depends(require_permiso("clientes:crear")),
     db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     # Validación vía Pydantic; se opera sobre un dict para no cambiar la lógica.
     # exclude_none: las claves ausentes/None se omiten, igual que antes con Body dict.
@@ -637,7 +641,7 @@ def crear_cliente(
         .filter(Cliente.id == cliente.id)
         .first()
     )
-    return cliente.to_dict()
+    return _con_foto(cliente, almacen)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -652,6 +656,7 @@ def actualizar_cliente(
     payload: ClienteUpdateSchema,
     user: dict = Depends(require_permiso("clientes:editar")),
     db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     # exclude_unset: solo los campos realmente enviados → se preserva la semántica
     # de actualización parcial (`if campo in datos`).
@@ -778,7 +783,7 @@ def actualizar_cliente(
         .filter(Cliente.id == cliente_id)
         .first()
     )
-    return cliente.to_dict()
+    return _con_foto(cliente, almacen)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -868,7 +873,6 @@ def eliminar_producto_cliente(
     producto_id: int,
     user: dict = Depends(require_permiso("clientes:editar")),
     db: Session = Depends(get_db),
-    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     producto = db.query(ClienteProducto).filter(
         ClienteProducto.id == producto_id,
@@ -877,11 +881,6 @@ def eliminar_producto_cliente(
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
 
-    # Las filas de fotos se van solas (FK ON DELETE CASCADE); los archivos de R2
-    # no, así que se anotan antes para borrarlos después del commit.
-    claves_fotos = _claves_fotos(db, ClienteProductoFoto.cliente_producto_id == producto.id)
-
-    # Se registra ANTES del delete: después el objeto ya no tiene datos que contar.
     auditoria.registrar(
         db, user, "eliminar", "cliente_producto", producto.id,
         f"Eliminó {_nombre_producto(producto)} de {_nombre_cliente(producto.cliente)}",
@@ -889,9 +888,8 @@ def eliminar_producto_cliente(
                "lamina": producto.lamina, "alto": _to_float(producto.alto),
                "cilindro": _to_float(producto.cilindro), "cierre": _to_float(producto.cierre)},
     )
-    db.delete(producto)
+    borrar(db, producto, user)
     db.commit()
-    fotos.borrar_sin_fallar(almacen, claves_fotos)
 
 
 @router.delete("/clientes/{cliente_id}", status_code=204, summary="Eliminar cliente (solo admin)")
@@ -899,21 +897,13 @@ def eliminar_cliente(
     cliente_id: int,
     user: dict = Depends(require_permiso("clientes:borrar")),
     db: Session = Depends(get_db),
-    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
 ):
     cliente = db.query(Cliente).filter(Cliente.id == cliente_id).first()
     if not cliente:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
-    claves_fotos = _claves_fotos(
-        db,
-        ClienteProductoFoto.cliente_producto_id.in_(
-            db.query(ClienteProducto.id).filter(ClienteProducto.cliente_id == cliente.id)
-        ),
-    )
     auditoria.registrar(
         db, user, "eliminar", "cliente", cliente.id,
         f"Eliminó cliente {cliente.marca or cliente.razon_social or f'#{cliente.id}'}",
     )
-    db.delete(cliente)
+    borrar(db, cliente, user)
     db.commit()
-    fotos.borrar_sin_fallar(almacen, claves_fotos)

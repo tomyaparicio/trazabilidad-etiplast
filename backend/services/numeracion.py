@@ -7,6 +7,8 @@ modelo con columna `numero`.
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from models.borrado import CON_BORRADOS
+
 
 def generar_numero(db: Session, modelo, prefijo: str, ancho: int = 4) -> str:
     """
@@ -31,7 +33,8 @@ def generar_numero(db: Session, modelo, prefijo: str, ancho: int = 4) -> str:
     import re
     patron = re.compile(rf"^{re.escape(prefijo)}-(\d+)$")
 
-    rows = db.query(modelo.numero).all()
+    # Los borrados también cuentan: su número no se vuelve a usar.
+    rows = db.query(modelo.numero).execution_options(**CON_BORRADOS).all()
     nums = []
     for (n,) in rows:
         m = patron.match((n or "").strip())

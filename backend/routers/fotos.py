@@ -1,12 +1,14 @@
 """
-Router de fotos de etiquetas — Etiplast ERP
-============================================
-Fotos y PDF de la etiqueta de cada presentación (`cliente_productos`),
-guardados en Cloudflare R2. Ver `services/fotos.py` para el porqué del diseño.
+Router de fotos — Etiplast ERP
+==============================
+Fotos y PDF de la etiqueta de cada presentación (`cliente_productos`) y la foto
+de perfil de cada marca (`clientes`), guardados en Cloudflare R2. Ver
+`services/fotos.py` para el porqué del diseño.
 
     GET    /api/clientes/{cliente_id}/productos/{producto_id}/fotos
     POST   /api/clientes/{cliente_id}/productos/{producto_id}/fotos        (bytes de la foto o el PDF)
     DELETE /api/clientes/{cliente_id}/productos/{producto_id}/fotos/{foto_id}
+    PUT    /api/clientes/{cliente_id}/foto                                 (bytes de la foto de perfil)
 
 La subida llega como el cuerpo crudo del pedido (`image/...` o `application/pdf`), no
 como formulario multipart: es UN archivo y el proxy de Next lo reenvía tal cual.
@@ -19,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.security import require_permiso
-from models import ClienteProducto, ClienteProductoFoto
+from models import Cliente, ClienteProducto, ClienteProductoFoto
 from routers.clientes import _nombre_cliente, _nombre_producto
 from services import auditoria, fotos
 from services.fotos import Almacen
@@ -175,3 +177,52 @@ def borrar_foto(
     db.commit()
     # Después del commit: si R2 falla, la foto ya no se ve y queda anotada en el log.
     fotos.borrar_sin_fallar(almacen, [clave])
+
+
+# ─── Foto de perfil de la marca ──────────────────────────────────────────────
+
+@router.put(
+    "/clientes/{cliente_id}/foto",
+    summary="Poner o cambiar la foto de perfil de una marca (cuerpo = bytes JPG, PNG o WEBP)",
+)
+def subir_foto_marca(
+    cliente_id: int,
+    user: dict = Depends(require_permiso("clientes:editar")),
+    datos: bytes = Depends(leer_imagen),
+    db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
+):
+    cliente = db.query(Cliente).filter(Cliente.id == cliente_id).first()
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    almacen = _requerir(almacen)
+    if not datos:
+        raise HTTPException(status_code=400, detail="No llegó ninguna foto.")
+    tipo = fotos.detectar_tipo(datos)
+    if tipo is None or tipo == "application/pdf":
+        raise HTTPException(status_code=415, detail="El archivo no es una foto. Tiene que ser JPG, PNG o WEBP.")
+
+    # Primero R2, después la base, y la foto anterior se borra recién al final:
+    # si algo falla en el medio, la marca se queda con la que tenía.
+    clave, anterior = fotos.clave_de_marca(cliente.id, tipo), cliente.foto_clave
+    try:
+        almacen.subir(clave, datos, tipo)
+    except Exception:  # noqa: BLE001 — cualquier falla de R2 es «no se pudo guardar»
+        log.exception("Falló la subida a R2 de %s", clave)
+        raise HTTPException(status_code=502, detail="No se pudo guardar la foto. Probá de nuevo.")
+
+    try:
+        cliente.foto_clave = clave
+        auditoria.registrar(
+            db, user, "actualizar", "cliente", cliente.id,
+            f"{'Cambió' if anterior else 'Subió'} la foto de {_nombre_cliente(cliente)}",
+            datos={"campos": ["foto"], "content_type": tipo, "tamano_bytes": len(datos)},
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        fotos.borrar_sin_fallar(almacen, [clave])   # que no quede el archivo suelto
+        raise
+    if anterior:
+        fotos.borrar_sin_fallar(almacen, [anterior])
+    return {"foto_url": fotos.url_de(almacen, clave)}

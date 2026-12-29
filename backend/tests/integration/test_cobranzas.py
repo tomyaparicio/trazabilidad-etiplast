@@ -422,8 +422,8 @@ def test_listado_filtra_por_cliente_medio_estado_y_fechas(api, db_session):
 # ─── Vínculos opcionales ─────────────────────────────────────────────────────
 
 def test_borrar_la_factura_no_borra_la_cobranza(api, db_session):
-    """El FK a facturas es SET NULL: la plata que entró no se va con el
-    comprobante. Importa de verdad porque cuando entre ARCA hay que reescribir
+    """La plata que entró no se va con el comprobante, y sigue diciendo de
+    qué factura era. Importa de verdad porque cuando entre ARCA hay que reescribir
     `facturas`, y la cobranza tiene que sobrevivir a eso."""
     marca = f"{MARCA_PREFIJO} FKFACT SA"
     _limpiar(db_session, marca)
@@ -448,7 +448,7 @@ def test_borrar_la_factura_no_borra_la_cobranza(api, db_session):
         db_session.expire_all()
         cob = db_session.query(Cobranza).filter(Cobranza.id == cob_id).first()
         assert cob is not None, "borrar la factura NO debe borrar la cobranza"
-        assert cob.factura_id is None, "el FK tiene que quedar en NULL"
+        assert cob.factura_id == fid and cob.to_dict()["factura_numero"]
         assert float(cob.importe) == 1000.0
     finally:
         _limpiar(db_session, marca)

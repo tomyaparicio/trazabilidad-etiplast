@@ -12,7 +12,7 @@ Estados: pendiente | despachado | entregado | anulado
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
@@ -24,6 +24,7 @@ from models import (
 from schemas import RemitoCreateSchema, RemitoItemSchema, RemitoUpdateSchema
 from services import auditoria
 from services import notificaciones as notificaciones_service
+from services.borrado import borrar
 from services.numeracion import generar_numero
 from services.stock import registrar_movimiento
 
@@ -40,7 +41,7 @@ def _eager_options():
     return [
         joinedload(Remito.cliente),
         joinedload(Remito.creador),
-        joinedload(Remito.items).joinedload(RemitoItem.orden_trabajo),
+        joinedload(Remito.items).selectinload(RemitoItem.orden_trabajo),
     ]
 
 
@@ -65,10 +66,12 @@ def _domicilio_cliente(cliente: Cliente) -> Optional[str]:
     return ", ".join(partes) if partes else None
 
 
-def _validar_items(db: Session, cliente_id: int, items: List[RemitoItemSchema]):
-    """Valida que las OT referenciadas existan y pertenezcan al cliente."""
+def _validar_items(db: Session, cliente_id: int, items: List[RemitoItemSchema], actuales=()):
+    """Valida que las OT referenciadas existan y pertenezcan al cliente.
+
+    Las que el remito ya tenía (`actuales`) pasan: una pudo borrarse después."""
     for item in items:
-        if item.orden_trabajo_id:
+        if item.orden_trabajo_id and item.orden_trabajo_id not in actuales:
             ot = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == item.orden_trabajo_id).first()
             if not ot:
                 raise HTTPException(
@@ -270,6 +273,7 @@ def actualizar_remito(
             detail=f"El remito {remito.numero} ya fue {remito.estado} y no puede editarse",
         )
 
+    cliente_anterior = remito.cliente_id
     if "cliente_id" in datos and datos["cliente_id"] and datos["cliente_id"] != remito.cliente_id:
         if not db.query(Cliente).filter(Cliente.id == datos["cliente_id"]).first():
             raise HTTPException(status_code=404, detail="Cliente no encontrado")
@@ -285,7 +289,9 @@ def actualizar_remito(
         remito.observaciones = datos["observaciones"]
 
     if payload.items is not None:
-        _validar_items(db, remito.cliente_id, payload.items)
+        # Si cambió el cliente, las órdenes del anterior ya no valen.
+        mismas = {i.orden_trabajo_id for i in remito.items} if remito.cliente_id == cliente_anterior else ()
+        _validar_items(db, remito.cliente_id, payload.items, mismas)
         _sync_items(db, remito, payload.items)
 
     if cambia_estado:
@@ -336,7 +342,7 @@ def eliminar_remito(
         db, user, "eliminar", "remito", remito.id,
         f"Eliminó remito {remito.numero}",
     )
-    db.delete(remito)
+    borrar(db, remito, user)
     db.commit()
 
 

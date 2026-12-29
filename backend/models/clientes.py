@@ -7,13 +7,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from core.database import Base
+from models.borrado import BorradoLogico
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Catálogos
 # ──────────────────────────────────────────────────────────────────────────────
 
-class RazonSocial(Base):
+class RazonSocial(BorradoLogico, Base):
     """Entidad legal (empresa): nombre y CUIT. Puede tener múltiples marcas/clientes."""
     __tablename__ = "razones_sociales"
 
@@ -36,7 +37,11 @@ class RazonSocial(Base):
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
     updated_at   = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    clientes = relationship("Cliente", back_populates="razon_social_obj")
+    # Las colecciones no muestran lo borrado (ver models/borrado.py).
+    clientes = relationship(
+        "Cliente", back_populates="razon_social_obj",
+        primaryjoin="and_(RazonSocial.id == Cliente.razon_social_id, Cliente.borrado_en.is_(None))",
+    )
     provincia_obj = relationship("Provincia", foreign_keys=[provincia_id])
 
     @property
@@ -65,7 +70,7 @@ class RazonSocial(Base):
 
 
 
-class Cliente(Base):
+class Cliente(BorradoLogico, Base):
     """
     Identidad comercial del cliente.
     Sólo contiene datos que identifican al cliente como entidad de negocio.
@@ -80,6 +85,9 @@ class Cliente(Base):
     cuit         = Column(String(20))    # legacy — idem
     razon_social_id = Column(Integer, ForeignKey("razones_sociales.id", ondelete="SET NULL"), nullable=True, index=True)
     rubro_id   = Column(Integer, ForeignKey("rubros.id", ondelete="SET NULL"), nullable=True, index=True)
+    # Foto de perfil: clave del archivo en Cloudflare R2 (ver `services/fotos.py`).
+    # No sale en `to_dict()`: el front recibe una URL firmada (`foto_url`).
+    foto_clave = Column(String(300))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -96,11 +104,13 @@ class Cliente(Base):
     )
     productos = relationship(
         "ClienteProducto", back_populates="cliente",
+        primaryjoin="and_(Cliente.id == ClienteProducto.cliente_id, ClienteProducto.borrado_en.is_(None))",
         cascade="all, delete-orphan",
         order_by="ClienteProducto.id",
     )
     ordenes = relationship(
         "OrdenTrabajo", back_populates="cliente",
+        primaryjoin="and_(Cliente.id == OrdenTrabajo.cliente_id, OrdenTrabajo.borrado_en.is_(None))",
         cascade="all, delete-orphan",
         order_by="OrdenTrabajo.id",
     )
@@ -234,7 +244,7 @@ class ClienteContacto(Base):
     def __repr__(self):
         return f"<ClienteContacto cliente_id={self.cliente_id}>"
 
-class ClienteProducto(Base):
+class ClienteProducto(BorradoLogico, Base):
     """
     Productos / especificaciones de envase por cliente.
     Relación 1:N con Cliente — un cliente puede tener múltiples productos.
@@ -294,9 +304,9 @@ class ClienteProductoFoto(Base):
     Foto de la etiqueta de una presentación (1:N con ClienteProducto).
 
     Los bytes viven en Cloudflare R2 (ver `services/fotos.py`); acá sólo la clave
-    del objeto. Sin relación ORM desde ClienteProducto a propósito: al borrar la
-    presentación, la FK `ON DELETE CASCADE` borra estas filas en la base, y el
-    router borra los archivos de R2 después del commit.
+    del objeto. Sin relación ORM desde ClienteProducto a propósito: las fotos se
+    piden aparte. Al borrar la presentación quedan guardadas con ella, fila y
+    archivo: el borrado es lógico (ver `models/borrado.py`).
     """
     __tablename__ = "cliente_producto_fotos"
 

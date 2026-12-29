@@ -530,6 +530,7 @@ def test_el_detalle_cuenta_el_historial_que_se_perderia(api, marca_con_historial
 
 def test_borrar_marcas_borra_marcas_ordenes_y_remitos(api, db_session, marca_con_historial):
     from models import Cliente, Factura, OrdenTrabajo, Presupuesto, Remito
+    from models.borrado import CON_BORRADOS
     c = marca_con_historial
     r = api.delete(f"/api/razones-sociales/{c['origen']['id']}", params={"marcas": "borrar", "confirmado": _confirmado(c["marcas"], 1, 1, 1, 1)})
     assert r.status_code == 200, r.text
@@ -537,14 +538,16 @@ def test_borrar_marcas_borra_marcas_ordenes_y_remitos(api, db_session, marca_con
 
     db_session.expire_all()
     assert db_session.query(Cliente).filter(Cliente.id.in_(c["marcas"])).count() == 0
-    assert db_session.get(OrdenTrabajo, c["orden"]) is None
-    assert db_session.get(Remito, c["remito"]) is None
     # Un presupuesto sin cliente no sirve y, si estaba convertido, quedaba trabado
     # para siempre (no se podía editar ni borrar): se va con la marca.
-    assert db_session.get(Presupuesto, c["presupuesto"]) is None
-    # La factura no se borra (es plata): queda, pero sin cliente.
-    factura = db_session.get(Factura, c["factura"])
-    assert factura is not None and factura.cliente_id is None
+    for modelo, clave in ((OrdenTrabajo, "orden"), (Remito, "remito"), (Presupuesto, "presupuesto")):
+        assert db_session.query(modelo).filter(modelo.id == c[clave]).count() == 0
+        # Se ocultan, no se pierden: el borrado es lógico.
+        guardado = db_session.query(modelo).execution_options(**CON_BORRADOS).filter(modelo.id == c[clave]).one()
+        assert guardado.borrado_en is not None
+    # La factura no se borra (es plata), y sigue diciendo de quién era.
+    factura = db_session.query(Factura).filter(Factura.id == c["factura"]).one()
+    assert factura.cliente_id in c["marcas"] and factura.cliente.marca
 
 
 def test_borrar_marcas_queda_auditado_con_lo_que_se_perdio(api, db_session, marca_con_historial):

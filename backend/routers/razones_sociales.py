@@ -16,6 +16,7 @@ from core.database import get_db
 from core.security import verify_admin, verify_token
 from models import RazonSocial, Cliente, ClienteUbicacion, Provincia
 from services import auditoria
+from services.borrado import borrar
 from services.numeracion import esperar_otros_cambios_de_numero, siguiente_numero_cliente
 from services.razones_sociales import (
     CAMPOS_EMPRESA, borrar_marcas, desvincular_marcas, historial_de, pasar_marcas,
@@ -681,11 +682,7 @@ def _eliminar_razon_social(rs_id, mover_a, nueva_razon_social, marcas, confirmad
         descripcion += f" y pasó {len(afectadas)} marca{'s' if len(afectadas) != 1 else ''} a {destino.razon_social}"
     auditoria.registrar(db, user, "eliminar", "razon_social", obj.id, descripcion, datos=datos)
 
-    # Las marcas ya se movieron, soltaron o borraron: flush antes del delete para
-    # que el ORM no las vea colgadas de `obj` y les ponga razon_social_id = NULL.
-    db.flush()
-    db.expire(obj, ["clientes"])
-    db.delete(obj)
+    borrar(db, obj, user)
     db.commit()
 
     # Lo que pasó de verdad: la pantalla arma su aviso con esto y no con el conteo

@@ -12,7 +12,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
@@ -20,6 +20,7 @@ from core.security import require_permiso, verify_token
 from models import Cliente, Factura, OrdenTrabajo
 from schemas import FacturaCreateSchema, FacturaUpdateSchema
 from services import auditoria
+from services.borrado import borrar, existe, liberar_numero
 from services.numeracion import generar_numero
 
 router = APIRouter(prefix="/api", tags=["facturas"])
@@ -43,14 +44,15 @@ def _calcular_total(subtotal, iva_porcentaje) -> Decimal:
 
 
 def _eager():
-    return [joinedload(Factura.cliente), joinedload(Factura.orden_trabajo), joinedload(Factura.creador)]
+    return [selectinload(Factura.cliente), selectinload(Factura.orden_trabajo), joinedload(Factura.creador)]
 
 
-def _validar_refs(db: Session, cliente_id: Optional[int], orden_id: Optional[int]) -> None:
+def _validar_refs(db: Session, cliente_id: Optional[int], orden_id: Optional[int],
+                  actual: Optional[Factura] = None) -> None:
     """404 si se referencia un cliente u orden inexistente (evita FK huérfanas silenciosas)."""
-    if cliente_id is not None and not db.query(Cliente.id).filter(Cliente.id == cliente_id).first():
+    if not existe(db, Cliente, cliente_id, actual and actual.cliente_id):
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
-    if orden_id is not None and not db.query(OrdenTrabajo.id).filter(OrdenTrabajo.id == orden_id).first():
+    if not existe(db, OrdenTrabajo, orden_id, actual and actual.orden_trabajo_id):
         raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
 
 
@@ -168,6 +170,7 @@ def crear_factura(
     if numero:
         if db.query(Factura.id).filter(Factura.numero == numero).first():
             raise HTTPException(status_code=409, detail=f"Ya existe una factura con el número {numero}")
+        liberar_numero(db, Factura, numero)
     else:
         numero = generar_numero(db, Factura, "FC")
 
@@ -230,12 +233,14 @@ def actualizar_factura(
     if "tipo" in d and d["tipo"] not in TIPOS_VALIDOS:
         raise HTTPException(status_code=422, detail=f"Tipo inválido: {d['tipo']}")
 
-    _validar_refs(db, d.get("cliente_id"), d.get("orden_trabajo_id"))
+    _validar_refs(db, d.get("cliente_id"), d.get("orden_trabajo_id"), factura)
 
     if "numero" in d and d["numero"]:
         nuevo = d["numero"].strip()
         if nuevo != factura.numero and db.query(Factura.id).filter(Factura.numero == nuevo).first():
             raise HTTPException(status_code=409, detail=f"Ya existe una factura con el número {nuevo}")
+        if nuevo != factura.numero:
+            liberar_numero(db, Factura, nuevo)
         factura.numero = nuevo
 
     for campo in ("tipo", "cliente_id", "orden_trabajo_id", "fecha", "fecha_vencimiento", "observaciones"):
@@ -287,5 +292,5 @@ def eliminar_factura(
                         datos={"numero": numero, "cliente_id": factura.cliente_id,
                                "total": float(factura.total or 0), "estado": factura.estado,
                                "fecha": factura.fecha.isoformat() if factura.fecha else None})
-    db.delete(factura)
+    borrar(db, factura, user)
     db.commit()

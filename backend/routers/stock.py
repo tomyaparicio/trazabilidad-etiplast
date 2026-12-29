@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
@@ -64,7 +64,7 @@ def alertas_stock(
 ):
     items = (
         db.query(StockItem)
-        .options(joinedload(StockItem.cliente))  # evita N+1 (to_dict lee cliente.marca)
+        .options(selectinload(StockItem.cliente))  # evita N+1 (to_dict lee cliente.marca)
         .filter(
             StockItem.activo.is_(True),
             StockItem.stock_actual < StockItem.stock_minimo,
@@ -109,7 +109,7 @@ def listar_stock(
 
     items = (
         query
-        .options(joinedload(StockItem.cliente))  # evita N+1 (to_dict lee cliente.marca)
+        .options(selectinload(StockItem.cliente))  # evita N+1 (to_dict lee cliente.marca)
         .order_by(StockItem.nombre.asc())
         .offset((page - 1) * per_page)
         .limit(per_page)

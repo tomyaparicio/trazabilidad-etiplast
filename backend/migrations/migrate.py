@@ -1670,6 +1670,34 @@ MIGRATIONS_FOTOS_PRESENTACION = [
 ]
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Borrado lógico (ver models/borrado.py). Sólo AGREGA dos columnas vacías a cada
+# tabla de negocio: nada de lo cargado cambia ni queda oculto.
+# ──────────────────────────────────────────────────────────────────────────────
+MIGRATIONS_BORRADO_LOGICO = [
+    (f"Borrado lógico en {tabla}", f"""
+        ALTER TABLE {tabla}
+            ADD COLUMN IF NOT EXISTS borrado_en  TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS borrado_por INTEGER REFERENCES users(id) ON DELETE SET NULL;
+    """)
+    for tabla in (
+        "razones_sociales", "clientes", "cliente_productos", "ordenes_trabajo",
+        "presupuestos", "facturas", "remitos", "cobranzas",
+    )
+]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Foto de perfil de cada marca. Sólo la clave del archivo en Cloudflare R2; vacía
+# en las marcas que no tienen foto (se ven con sus iniciales, como siempre).
+# ──────────────────────────────────────────────────────────────────────────────
+MIGRATIONS_FOTO_MARCA = [
+    ("Foto de perfil de la marca", """
+        ALTER TABLE clientes ADD COLUMN IF NOT EXISTS foto_clave VARCHAR(300);
+    """),
+]
+
+
 def _ensure_tracking_table(conn):
     """Tabla de control de migraciones ya aplicadas (para saltearlas en re-runs)."""
     conn.execute(text("""
@@ -1699,7 +1727,7 @@ def run_migrations():
     except Exception as e:
         print(f"  ✗ create_all falló (se continúa): {e}\n")
 
-    all_migrations = MIGRATIONS_LEGACY + MIGRATIONS_NORMALIZACION + MIGRATIONS_RAZONES_SOCIALES + MIGRATIONS_ORDENES + MIGRATIONS_SPLIT_MARCAS + MIGRATIONS_DEDUP_RAZONES + MIGRATIONS_RESPONSABLE + MIGRATIONS_V2 + MIGRATIONS_ENVASES + MIGRATIONS_RS_NUMERO + MIGRATIONS_FUZZY + MIGRATIONS_MAQUINA_PRODUCTO + MIGRATIONS_EXPANSION_BASE + MIGRATIONS_EXPANSION_MODULOS + MIGRATIONS_EXPANSION_OT + MIGRATIONS_EXPANSION_SEEDS + MIGRATIONS_SEQ_RESYNC + MIGRATIONS_PRODUCTO_UBICACION + MIGRATIONS_FACTURAS + MIGRATIONS_RS_DATOS + MIGRATIONS_OT_MAQUINA_IMPRESION + MIGRATIONS_OT_METROS_EXTRUSION + MIGRATIONS_OT_TROQUELADO_CIERRE + MIGRATIONS_PLAN_SIN_MAQUINA + MIGRATIONS_OT_CIERRE + MIGRATIONS_OT_PLAZOS + MIGRATIONS_OT_VERIFICACION + MIGRATIONS_OT_REHACER + MIGRATIONS_COBRANZAS + MIGRATIONS_MAQUINA_FICHA_COLORES + MIGRATIONS_MAQUINA_FICHA_TIPO + MIGRATIONS_OT_MAQUINA_IMPRESION_ID + MIGRATIONS_PARAMETROS + MIGRATIONS_FOTOS_PRESENTACION
+    all_migrations = MIGRATIONS_LEGACY + MIGRATIONS_NORMALIZACION + MIGRATIONS_RAZONES_SOCIALES + MIGRATIONS_ORDENES + MIGRATIONS_SPLIT_MARCAS + MIGRATIONS_DEDUP_RAZONES + MIGRATIONS_RESPONSABLE + MIGRATIONS_V2 + MIGRATIONS_ENVASES + MIGRATIONS_RS_NUMERO + MIGRATIONS_FUZZY + MIGRATIONS_MAQUINA_PRODUCTO + MIGRATIONS_EXPANSION_BASE + MIGRATIONS_EXPANSION_MODULOS + MIGRATIONS_EXPANSION_OT + MIGRATIONS_EXPANSION_SEEDS + MIGRATIONS_SEQ_RESYNC + MIGRATIONS_PRODUCTO_UBICACION + MIGRATIONS_FACTURAS + MIGRATIONS_RS_DATOS + MIGRATIONS_OT_MAQUINA_IMPRESION + MIGRATIONS_OT_METROS_EXTRUSION + MIGRATIONS_OT_TROQUELADO_CIERRE + MIGRATIONS_PLAN_SIN_MAQUINA + MIGRATIONS_OT_CIERRE + MIGRATIONS_OT_PLAZOS + MIGRATIONS_OT_VERIFICACION + MIGRATIONS_OT_REHACER + MIGRATIONS_COBRANZAS + MIGRATIONS_MAQUINA_FICHA_COLORES + MIGRATIONS_MAQUINA_FICHA_TIPO + MIGRATIONS_OT_MAQUINA_IMPRESION_ID + MIGRATIONS_PARAMETROS + MIGRATIONS_FOTOS_PRESENTACION + MIGRATIONS_BORRADO_LOGICO + MIGRATIONS_FOTO_MARCA
 
     aplicadas = 0
     salteadas = 0
