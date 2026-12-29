@@ -1,7 +1,8 @@
 """Dependencias compartidas (auth, etc.)."""
 from typing import Optional
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, Header, HTTPException, Security
+from fastapi.security import HTTPBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
@@ -10,9 +11,21 @@ from core.database import get_db
 from models import User, Role
 
 
+# Sólo para la documentación: hace aparecer el botón «Authorize» en Swagger.
+# OpenAPI ignora un parámetro de cabecera llamado «authorization», así que sin
+# esto /docs no manda la sesión. Con auto_error=False nunca rechaza un pedido:
+# quien valida sigue siendo verify_token, con sus mismos mensajes.
+_sesion_en_swagger = HTTPBearer(
+    auto_error=False,
+    scheme_name="Sesion",
+    description="Pegá el access_token que devuelve POST /auth/login (sin la palabra Bearer).",
+)
+
+
 def verify_token(
-    authorization: Optional[str] = Header(None),
+    authorization: Optional[str] = Header(None, include_in_schema=False),
     db: Session = Depends(get_db),
+    _swagger=Security(_sesion_en_swagger),
 ) -> dict:
     """
     Verifica el token JWT propio y revalida al usuario contra la DB en cada request.
