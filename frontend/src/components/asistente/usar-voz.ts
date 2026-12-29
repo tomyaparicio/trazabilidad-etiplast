@@ -1,32 +1,19 @@
 "use client"
 
 /**
- * La voz del asistente: dictado del navegador para hablarle, y para contestar la
- * voz de ElevenLabs si está configurada (`/api/ai/voz`) o la del navegador si no.
+ * La voz del asistente. Para hablarle, el dictado del navegador; en el celular se
+ * graba (`grabadora.ts`). Para contestar, la voz de ElevenLabs si está configurada
+ * (`/api/ai/voz`) o la del navegador si no.
+ *
+ * Mientras habla sigue escuchando, para que se la pueda interrumpir (`escucha.ts`).
  *
  * Firefox no tiene dictado: ahí `puedeEscuchar` es false y el micrófono no se
  * muestra. Se puede escribir igual.
  */
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
-
-type Reconocedor = {
-  lang: string
-  interimResults: boolean
-  continuous: boolean
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
-  onerror: ((e: { error: string }) => void) | null
-  onend: (() => void) | null
-  onaudiostart: (() => void) | null
-  onspeechstart: (() => void) | null
-  start: () => void
-  stop: () => void
-  abort: () => void
-}
-type Ventana = {
-  SpeechRecognition?: new () => Reconocedor
-  webkitSpeechRecognition?: new () => Reconocedor
-}
+import { abrirOido, claseDeDictado, esCelular, microfonoSinEco, puedeOirHablando, sinEco, soloFrena, type Oido } from "./escucha"
+import { abrirGrabadora, puedeGrabar } from "./grabadora"
 
 const ERRORES: Record<string, string> = {
   "not-allowed": "El navegador no tiene permiso para usar el micrófono. Tocá el candado al lado de la dirección y permitilo.",
@@ -34,6 +21,7 @@ const ERRORES: Record<string, string> = {
   "audio-capture": "No encontramos un micrófono conectado.",
   "no-speech": "No te escuché. Tocá el micrófono y hablá de nuevo.",
   network: "El dictado necesita internet. Probá de nuevo o escribilo.",
+  servidor: "No pudimos entender el audio. Probá de nuevo o escribilo.",
 }
 
 /** Chrome, cuando lleva días abierto, a veces corta sin abrir el micrófono y sin decir por qué. */
@@ -154,19 +142,21 @@ function leerConElNavegador(texto: string, alDecir: () => void, alTerminar: (ent
 
 /** `sigue` contesta, cuando termina de hablar, si tiene que ponerse a escuchar sola. */
 export function useVoz(alDictar: (texto: string) => void, sigue: () => boolean) {
-  const puedeEscuchar = useSyncExternalStore(
-    nada,
-    () => { const v = window as unknown as Ventana; return !!(v.SpeechRecognition ?? v.webkitSpeechRecognition) },
-    () => false,
-  )
+  const puedeEscuchar = useSyncExternalStore(nada, () => !!claseDeDictado() || (esCelular() && puedeGrabar()), () => false)
   const puedeLeer = useSyncExternalStore(nada, () => "speechSynthesis" in window, () => false)
 
   const [escuchando, setEscuchando] = useState(false)
+  /** Ya no escucha: está pasando a texto lo que grabó. */
+  const [entendiendo, setEntendiendo] = useState(false)
   const [hablando, setHablando] = useState(false)
+  /** Está hablando y, si le hablan encima, se calla. */
+  const [interrumpible, setInterrumpible] = useState(false)
   const [parcial, setParcial] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [leer, setLeer] = useState(quiereLectura)
-  const rec = useRef<Reconocedor | null>(null)
+  const rec = useRef<Oido | null>(null)
+  /** El que escucha mientras ella habla. `tomar`: lo que oyó era la persona, pasa a escucharla a ella. */
+  const vigia = useRef<{ cerrar: () => void; tomar: () => boolean } | null>(null)
   const audio = useRef<HTMLAudioElement | null>(null)
   /** Cambia cada vez que empieza o se corta una lectura: la que llega tarde no suena. */
   const lectura = useRef(0)
@@ -174,6 +164,8 @@ export function useVoz(alDictar: (texto: string) => void, sigue: () => boolean) 
   const volumen = useRef<number[] | null>(null)
   const golpe = useRef({ fuerza: 0, cuando: 0 })
   const seguidas = useRef(0)
+  /** El servidor no pudo pasar la voz a texto: de ahí en más, el dictado del teléfono. */
+  const sinServidor = useRef(false)
   const avisos = useRef({ alDictar, sigue })
   useEffect(() => { avisos.current = { alDictar, sigue } })
 
@@ -190,6 +182,7 @@ export function useVoz(alDictar: (texto: string) => void, sigue: () => boolean) 
 
   const callar = useCallback(() => {
     lectura.current++
+    vigia.current?.cerrar()
     volumen.current = null
     setHablando(false)
     audio.current?.pause()
@@ -212,50 +205,130 @@ export function useVoz(alDictar: (texto: string) => void, sigue: () => boolean) 
     setLeer(ahora)
   }, [leer, callar, habilitarSonido])
 
-  /** `sola`: no la tocó nadie, sigue la charla. Si no se dice nada, se queda quieta sin quejarse. */
-  const escuchar = useCallback((sola = false) => {
-    const v = window as unknown as Ventana
-    const Clase = v.SpeechRecognition ?? v.webkitSpeechRecognition
-    if (!Clase || rec.current) return
+  /**
+   * `sola`: no la tocó nadie, sigue la charla. `callada`: si no se dice nada, se queda
+   * quieta sin quejarse.
+   */
+  const escuchar = useCallback((sola = false, callada = sola) => {
+    if (rec.current) return
     seguidas.current = sola ? seguidas.current + 1 : 0
     callar()
     habilitarSonido()
-    const r = new Clase()
     let texto = ""
-    let explicado = false // ya se abrió el micrófono, o ya se dijo qué falló
-    r.lang = "es-AR"
-    r.interimResults = true
-    r.continuous = false
-    r.onresult = (e) => {
-      texto = Array.from(e.results, (x) => x[0].transcript).join(" ").trim()
-      setParcial(texto)
-      golpear()
-    }
-    r.onaudiostart = () => { explicado = true }
-    r.onspeechstart = golpear
-    r.onerror = (e) => {
-      explicado = true
-      if (e.error === "aborted" || (sola && (e.error === "no-speech" || e.error === "not-allowed"))) return
-      setError(ERRORES[e.error] ?? "No pudimos usar el micrófono. Podés escribir.")
-    }
-    r.onend = () => {
-      if (rec.current === r) rec.current = null
+    let explicado = false // ya se dijo qué falló
+    const cerrado = (abrio: boolean) => {
+      if (rec.current === oido) rec.current = null
       setEscuchando(false)
+      setEntendiendo(false)
       setParcial("")
       if (texto) avisos.current.alDictar(texto)
-      else if (!explicado) setError(NO_ABRIO)
+      else if (!abrio && !explicado) setError(NO_ABRIO)
     }
-    rec.current = r
+    let oido: Oido | null = null
     setError(null)
     setParcial("")
     try {
-      r.start()
+      const alFallar = (e: string) => {
+        explicado = true
+        if (e === "servidor") sinServidor.current = !!claseDeDictado()
+        if (callada && (e === "no-speech" || e === "not-allowed")) return
+        setError(ERRORES[e] ?? "No pudimos usar el micrófono. Podés escribir.")
+      }
+      oido = esCelular() && puedeGrabar() && !sinServidor.current
+        ? abrirGrabadora({
+          alOir: (t) => { texto = t },
+          alFallar,
+          alCerrar: cerrado,
+          alMedir: (v) => { golpe.current = { fuerza: v, cuando: performance.now() } },
+          alEntender: () => setEntendiendo(true),
+        })
+        : abrirOido({
+          alOir: (t) => { texto = t; setParcial(t); golpear(); return t },
+          alFallar,
+          alCerrar: cerrado,
+          cuentaSilencio: () => true,
+        })
+      rec.current = oido
       setEscuchando(true)
     } catch {
-      rec.current = null
       setError("No pudimos usar el micrófono. Podés escribir.")
     }
   }, [callar, golpear, habilitarSonido])
+
+  /** Escucha mientras ella dice `dicho`. Si no se puede, no pasa nada: se la calla tocando. */
+  const vigilar = useCallback(async (dicho: string) => {
+    if (!puedeOirHablando() || seguidas.current >= SEGUIDAS || !avisos.current.sigue()) return
+    const esta = lectura.current
+    const micro = await microfonoSinEco()
+    const soltar = () => micro?.getTracks().forEach((x) => x.stop())
+    if (!micro || esta !== lectura.current) return soltar()
+
+    let oido: Oido | null = null
+    let texto = ""
+    /** En lo que se oyó hay una persona, no sólo eco. */
+    let alguien = false
+    let roto = false
+    /** Cuántas palabras se habían oído cuando se calló: hasta ahí puede haber eco, después no. */
+    let conEco: number | null = null
+    let crudas: string[] = []
+    const cerrar = () => {
+      oido?.descartar()
+      soltar()
+      vigia.current = null
+      setInterrumpible(false)
+    }
+    const tomar = () => {
+      if (!oido || !alguien || !avisos.current.sigue()) return false
+      conEco = crudas.length
+      vigia.current = null
+      setInterrumpible(false)
+      callar()
+      seguidas.current++
+      rec.current = { ...oido, descartar: () => { oido?.descartar(); soltar() } }
+      setError(null)
+      setParcial(texto)
+      setEscuchando(true)
+      oido.contar()
+      return true
+    }
+    const abrir = () => {
+      texto = ""
+      alguien = false
+      oido = abrirOido({
+        pista: micro.getAudioTracks()[0],
+        alOir: (t) => {
+          crudas = t.split(" ")
+          const hasta = conEco ?? crudas.length
+          const limpio = sinEco(crudas.slice(0, hasta).join(" "), dicho)
+          texto = [limpio.texto, ...crudas.slice(hasta)].join(" ").trim()
+          alguien = limpio.alguien
+          if (conEco !== null) { setParcial(texto); golpear() }
+          else if (limpio.interrumpe) tomar()
+          return texto
+        },
+        // Quedarse en silencio es lo normal; sin internet o sin permiso no se insiste.
+        alFallar: (e) => { if (e !== "no-speech") roto = true },
+        alCerrar: () => {
+          if (conEco === null) {
+            // Se cansó de esperar y ella sigue hablando: se vuelve a abrir.
+            if (roto || esta !== lectura.current) return cerrar()
+            try { return abrir() } catch { return cerrar() }
+          }
+          soltar()
+          rec.current = null
+          setEscuchando(false)
+          setParcial("")
+          if (!texto) return
+          if (soloFrena(texto)) escuchar(true)
+          else avisos.current.alDictar(texto)
+        },
+        cuentaSilencio: () => conEco !== null,
+      })
+    }
+    try { abrir() } catch { return cerrar() }
+    vigia.current = { cerrar, tomar }
+    setInterrumpible(true)
+  }, [callar, escuchar, golpear])
 
   const hablar = useCallback(async (respuesta: string) => {
     callar()
@@ -263,7 +336,10 @@ export function useVoz(alDictar: (texto: string) => void, sigue: () => boolean) 
     const texto = paraLeer(respuesta)
     const termino = (entera: boolean) => {
       if (esta !== lectura.current) return
-      if (!entera) return setHablando(false)
+      if (!entera) return callar()
+      // Justo le estaban contestando: sigue el mismo oído, así no se pierde el principio.
+      if (vigia.current?.tomar()) return
+      vigia.current?.cerrar()
       setTimeout(() => {
         if (esta !== lectura.current) return
         setHablando(false)
@@ -296,29 +372,28 @@ export function useVoz(alDictar: (texto: string) => void, sigue: () => boolean) 
           }
           midiendo = false
         }
+        void vigilar(texto)
         await sonar(r, a, () => esta === lectura.current, medir)
         return
       }
     } catch { /* sin audio: lee el navegador */ }
     if (esta === lectura.current) leerConElNavegador(texto, golpear, termino)
-  }, [callar, golpear, escuchar])
+  }, [callar, golpear, escuchar, vigilar])
 
   /** Termina de escuchar y manda lo que se entendió. */
-  const terminar = useCallback(() => rec.current?.stop(), [])
+  const terminar = useCallback(() => rec.current?.terminar(), [])
   /** Deja de escuchar y tira lo dicho. */
   const descartar = useCallback(() => {
-    const r = rec.current
-    if (!r) return
-    r.onend = null
-    r.onresult = null
-    r.abort()
+    if (!rec.current) return
+    rec.current.descartar()
     rec.current = null
     setEscuchando(false)
+    setEntendiendo(false)
     setParcial("")
   }, [])
 
   // Si la pantalla se va en medio del dictado, lo dicho a medias no se manda.
   useEffect(() => () => { descartar(); callar() }, [descartar, callar])
 
-  return { puedeEscuchar, puedeLeer, escuchando, hablando, nivel, parcial, error, leer, alternarLectura, escuchar, terminar, descartar, hablar, callar }
+  return { puedeEscuchar, puedeLeer, escuchando, entendiendo, hablando, interrumpible, nivel, parcial, error, leer, alternarLectura, escuchar, terminar, descartar, hablar, callar }
 }

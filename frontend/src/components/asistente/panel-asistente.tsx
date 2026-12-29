@@ -33,7 +33,7 @@ const ORBE: Record<EstadoOrbe, { texto: string; accion: string }> = {
   quieto: { texto: "Tocá el círculo para hablar", accion: "Hablar" },
   escuchando: { texto: "Te escucho…", accion: "Terminar y mandar" },
   pensando: { texto: "Pensando…", accion: "Pensando" },
-  hablando: { texto: "Tocá el círculo para que me calle", accion: "Callar" },
+  hablando: { texto: "Tocá el círculo para interrumpirme", accion: "Interrumpir y hablar" },
 }
 
 const EJEMPLOS: { texto: string; vista?: string; accion?: string }[] = [
@@ -104,11 +104,12 @@ export function PanelAsistente({ abierto, cerrar, alGuardar }: { abierto: boolea
     () => abierto && enVoz && !ocupado && !porConfirmar && !document.hidden,
   )
   const { hablar, descartar, callar, leer } = voz
-  const estado: EstadoOrbe = voz.escuchando ? "escuchando" : ocupado ? "pensando" : voz.hablando ? "hablando" : "quieto"
+  const estado: EstadoOrbe = voz.entendiendo ? "pensando" : voz.escuchando ? "escuchando" : ocupado ? "pensando" : voz.hablando ? "hablando" : "quieto"
   const empezarAHablar = () => { setEnVoz(true); voz.escuchar() }
   const tocarOrbe = () => {
     if (estado === "escuchando") voz.terminar()
-    else if (estado === "hablando") callar()
+    // Con una tarjeta en espera sólo se calla: lo que oyera la cancelaría.
+    else if (estado === "hablando") { if (porConfirmar) callar(); else voz.escuchar(false, true) }
     else if (estado === "quieto") voz.escuchar()
   }
   useEffect(() => {
@@ -247,6 +248,8 @@ export function PanelAsistente({ abierto, cerrar, alGuardar }: { abierto: boolea
               {(estado === "escuchando" && voz.parcial)
                 || (estado === "pensando" && charla.paso && `${charla.paso}…`)
                 || (estado === "quieto" && porConfirmar && "Fijate los datos y tocá el botón")
+                || (estado === "hablando" && porConfirmar && "Tocá el círculo para que me calle")
+                || (estado === "hablando" && voz.interrumpible && "Hablá o tocá el círculo para interrumpirme")
                 || ORBE[estado].texto}
             </p>
             <div className="mt-3 flex w-full gap-2">
@@ -262,8 +265,13 @@ export function PanelAsistente({ abierto, cerrar, alGuardar }: { abierto: boolea
                   <button type="button" onClick={() => { porVoz.current = false; voz.callar(); setEnVoz(false) }} className={cn(botonVoz, "bg-subtle text-foreground")}>
                     <Keyboard className="size-5" strokeWidth={1.9} aria-hidden />Escribir
                   </button>
+                  {estado === "hablando" && (
+                    <button type="button" onClick={callar} className={cn(botonVoz, "bg-subtle text-foreground")}>
+                      <VolumeX className="size-5" strokeWidth={1.9} aria-hidden />Callar
+                    </button>
+                  )}
                   {estado === "pensando" && (
-                    <button type="button" onClick={charla.frenar} disabled={charla.guardando} className={cn(botonVoz, "bg-subtle text-foreground")}>
+                    <button type="button" onClick={voz.entendiendo ? descartar : charla.frenar} disabled={charla.guardando} className={cn(botonVoz, "bg-subtle text-foreground")}>
                       <Square className="size-4 fill-current" aria-hidden />Frenar
                     </button>
                   )}
