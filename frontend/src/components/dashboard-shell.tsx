@@ -1,10 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useCallback, useEffect, useState } from "react"
 import { Toaster } from "sonner"
 import { TopNav } from "@/components/top-nav"
-import { VoiceAgent } from "@/components/voice-agent"
-import { AiAssistant } from "@/components/ai-assistant"
+import { BotonAsistente } from "@/components/asistente/boton-asistente"
+import { hayFormulario, PanelAsistente } from "@/components/asistente/panel-asistente"
 import { AccesorioSeguro } from "@/components/accesorio-seguro"
 import { useTheme } from "@/components/theme-provider"
 import { PermisosProvider } from "@/components/permisos-provider"
@@ -19,10 +19,25 @@ interface DashboardShellProps {
 
 export function DashboardShell({ userEmail, userName, userRole, children }: DashboardShellProps) {
   const [menuOpen, setMenuOpen] = useState(false)
-  // Botón del dock oculto por pedido del usuario; los asistentes se invocan
-  // por voz ("Hola Eti") o Ctrl+Espacio. Volver a un useState si se re-muestra.
-  const aiDockOpen = false
+  const [asistente, setAsistente] = useState(false)
+  /** Sube cuando el asistente guarda algo: la pantalla de abajo se vuelve a cargar. */
+  const [version, setVersion] = useState(0)
   const themeCtx = useTheme()
+
+  const cerrarAsistente = useCallback(() => setAsistente(false), [])
+  const alGuardar = useCallback(() => {
+    // Con un formulario a medio llenar no: recargar borraría lo que escribieron.
+    if (!hayFormulario(window.location.pathname)) setVersion((v) => v + 1)
+  }, [])
+
+  // Ctrl + Espacio abre y cierra el asistente desde cualquier pantalla.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.code === "Space") { e.preventDefault(); setAsistente((v) => !v) }
+    }
+    document.addEventListener("keydown", tecla)
+    return () => document.removeEventListener("keydown", tecla)
+  }, [])
 
   return (
     <PermisosProvider userRole={userRole}>
@@ -36,15 +51,15 @@ export function DashboardShell({ userEmail, userName, userRole, children }: Dash
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        {children}
+        <Fragment key={version}>{children}</Fragment>
       </div>
 
-      {/* ── IA sin botón flotante a la vista: los asistentes quedan montados
-           pero ocultos. El micrófono aparece solo al invocarlo ("Hola Eti" o
-           Ctrl+Espacio); el estado del dock queda por si se vuelve a mostrar. ── */}
-      {/* Cada accesorio, aislado: si uno se rompe, se apaga solo y el ERP sigue. */}
-      <AccesorioSeguro nombre="agente de voz"><VoiceAgent dockOpen={aiDockOpen} /></AccesorioSeguro>
-      <AccesorioSeguro nombre="asistente"><AiAssistant dockOpen={aiDockOpen} /></AccesorioSeguro>      <Toaster
+      {/* Aislado: si el asistente se rompe, se apaga solo y el ERP sigue. */}
+      <AccesorioSeguro nombre="asistente">
+        {!asistente && <BotonAsistente abrir={() => setAsistente(true)} />}
+        <PanelAsistente abierto={asistente} cerrar={cerrarAsistente} alGuardar={alGuardar} />
+      </AccesorioSeguro>
+      <Toaster
         richColors
         position="top-right"
         theme={themeCtx?.theme ?? "light"}

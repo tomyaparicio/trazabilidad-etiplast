@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "@/lib/api"
 import { useAlAbrir } from "@/lib/al-abrir"
-import type { OrderPrefill } from "@/lib/voice/types"
+import type { OrderPrefill } from "@/types/orden-prefill"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,7 @@ import {
   ScanLine, Camera, Upload, Loader2, Search, Check,
   RotateCcw, ClipboardList, AlertTriangle, FileText,
 } from "lucide-react"
+import { SkeletonLista } from "@/components/ui/skeleton"
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ const LABELS: { key: keyof ExtraccionOrden; label: string }[] = [
   { key: "impresion_colores",     label: "Colores impresión" },
   { key: "impresion_cilindro",    label: "Cilindro (mm)" },
   { key: "troquelado_ancho",      label: "Ancho troquelado (mm)" },
-  { key: "troquelado_alto",       label: "Alto troquelado (mm)" },
+  { key: "troquelado_alto",       label: "Alto troquelado (cm)" },
   { key: "troquelado_envase",     label: "Envase" },
   { key: "cantidad",              label: "Cantidad" },
   { key: "fecha_entrega",         label: "Fecha entrega" },
@@ -342,21 +343,26 @@ export function EscanearOrdenButton() {
           {fase === "procesando" && (
             <div className="flex flex-col items-center justify-center gap-3 py-12">
               <Loader2 className="size-8 animate-spin text-lila" />
-              <p className="text-base text-foreground-2">Leyendo documento…</p>
+              <div className="space-y-1 text-center" role="status">
+                <p className="text-base font-semibold text-foreground">Leyendo la hoja…</p>
+                <p className="text-[0.9375rem] text-foreground-2">Puede tardar unos segundos. No cierres esta ventana.</p>
+              </div>
             </div>
           )}
 
           {/* ── Fase: resultado ── */}
           {fase === "resultado" && extraido && (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
 
               {/* Cliente detectado / selector manual */}
               {cliente && !buscandoCliente ? (
                 <div className="flex items-center justify-between gap-2 rounded-2xl bg-ok-soft px-4 py-3">
-                  <div className="flex items-center gap-2 text-[0.9375rem] text-ok">
+                  <div className="flex min-w-0 items-center gap-2 text-[0.9375rem] text-ok">
                     <Check className="size-4 shrink-0" />
-                    <span className="font-medium">Cliente detectado:</span>
-                    <span>{cliente.marca ?? `#${cliente.id}`}</span>
+                    <p className="min-w-0 break-words">
+                      <span className="font-medium">Cliente detectado:</span>{" "}
+                      <span className="font-semibold">{cliente.marca ?? `#${cliente.id}`}</span>
+                    </p>
                   </div>
                   <button
                     onClick={() => { setBuscandoCliente(true); setClienteSearch("") }}
@@ -382,11 +388,11 @@ export function EscanearOrdenButton() {
                     />
                   </div>
                   {searchLoading && (
-                    <p className="text-sm text-foreground-2 flex items-center gap-1.5">
-                      <Loader2 className="size-3.5 animate-spin" /> Buscando…
-                    </p>
+                    <div className="overflow-hidden rounded-2xl bg-card">
+                      <SkeletonLista filas={2} aviso="Buscando clientes…" />
+                    </div>
                   )}
-                  {clienteResultados.length > 0 && (
+                  {!searchLoading && clienteResultados.length > 0 && (
                     <div className="max-h-48 overflow-y-auto rounded-2xl bg-card divide-y divide-border">
                       {clienteResultados.map((c) => (
                         <button
@@ -448,7 +454,7 @@ export function EscanearOrdenButton() {
               )}
 
               {/* Acciones */}
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-end">
                 <Button
                   variant="outline"
                   onClick={reset}
