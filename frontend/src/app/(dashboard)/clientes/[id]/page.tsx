@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from "lucide-react"
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Cliente } from "@/types/database"
 import { Button } from "@/components/ui/button"
 import { ClienteDetalle } from "../_components/cliente-detail-dialog"
+import { FichaSkeleton } from "../_components/ficha-skeleton"
 
 /**
  * Vista de detalle de cliente (página completa, no diálogo).
@@ -37,13 +38,7 @@ export default function ClienteDetallePage() {
 
   const goBack = () => router.push("/clientes")
 
-  if (loading) {
-    return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
+  if (loading) return <FichaSkeleton />
 
   if (error || !cliente) {
     return (

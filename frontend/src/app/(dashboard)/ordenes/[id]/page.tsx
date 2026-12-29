@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from "lucide-react"
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react"
 import { api } from "@/lib/api"
 import type { OrdenTrabajo } from "@/lib/api/types"
 import { Button } from "@/components/ui/button"
 import { OrdenDetalle } from "../_components/orden-detalle"
+import { OrdenSkeleton } from "../_components/orden-skeleton"
 
 /**
  * Detalle de una orden de trabajo en página completa (no diálogo).
@@ -22,7 +23,7 @@ export default function OrdenDetallePage() {
   const [error, setError] = useState("")
 
   // `silencioso`: al recargar después de un cambio no se tapa la página con el
-  // spinner, se reemplaza la orden cuando llega la versión nueva.
+  // molde, se reemplaza la orden cuando llega la versión nueva.
   const fetchOrden = useCallback(async (silencioso = false) => {
     if (!silencioso) setLoading(true)
     setError("")
@@ -39,13 +40,7 @@ export default function OrdenDetallePage() {
 
   const goBack = () => router.push("/ordenes")
 
-  if (loading) {
-    return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
+  if (loading) return <OrdenSkeleton />
 
   if (error || !orden) {
     return (

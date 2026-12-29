@@ -51,7 +51,7 @@ export function ClientesView() {
   const primeraCarga = c.loading && pageCount === 0
   // <span> y no <Skeleton> (que es un <div>): va dentro de un <p> y HTML no
   // deja poner un <div> adentro de un párrafo.
-  const molde = <span aria-hidden className="inline-block h-[0.8em] w-[1.6em] animate-pulse rounded-lg bg-subtle align-middle" />
+  const molde = <span aria-hidden className="inline-block h-[0.8em] w-[1.6em] animate-pulse rounded-lg bg-skeleton align-middle" />
 
   // Mismo molde para el buscador y los filtros: píldora blanca con sombra, 50px (mockup `.busq` / `.filt`).
   const pildora = "h-[3.125rem] rounded-full border-0 bg-card shadow-card text-[0.9375rem] font-semibold focus-visible:bg-card dark:border dark:border-border"
@@ -92,17 +92,19 @@ export function ClientesView() {
           onChange={c.setRazonSocial}
           opciones={c.filtros.razones_sociales}
         />
-        <div className="lg:w-56">
+        <div className="grid grid-cols-2 gap-2.5 lg:contents">
+        <div className="min-w-0 lg:w-56">
           <Select value={c.rubro} onChange={(e) => c.setRubro(e.target.value)} aria-label="Filtrar por rubro" className={`${pildora} px-5`}>
-            <option value="">Todos los rubros</option>
+            <option value="">Rubro</option>
             {c.filtros.rubros.map((r) => <option key={r} value={r}>{r}</option>)}
           </Select>
         </div>
-        <div className="lg:w-56">
+        <div className="min-w-0 lg:w-56">
           <Select value={c.provincia} onChange={(e) => c.setProvincia(e.target.value)} aria-label="Filtrar por provincia" className={`${pildora} px-5`}>
-            <option value="">Todas las provincias</option>
+            <option value="">Provincia</option>
             {c.filtros.provincias.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
+        </div>
         </div>
         {c.hasFilters && (
           <Button variant="outline" onClick={c.clearFilters} aria-label="Limpiar filtros" className="shrink-0">
@@ -112,8 +114,8 @@ export function ClientesView() {
       </div>
 
       {/* Resumen de cartera: 3 tarjetas bento (mockup `.kpis`) */}
-      <section className="grid gap-5 md:grid-cols-3">
-        <div className="stat-card flex flex-col gap-2 p-[1.125rem_1.25rem]">
+      <section className="kpis grid gap-5 md:grid-cols-3">
+        <div className="kpi-ancha stat-card flex flex-col gap-2 p-[1.125rem_1.25rem]">
           <div className="flex items-center justify-between">
             <span className="stat-label">Cartera</span>
             <span className="flex size-9 items-center justify-center rounded-full bg-subtle text-lila"><UsersRound className="size-[1.1875rem]" /></span>
@@ -128,7 +130,7 @@ export function ClientesView() {
             <span className="flex size-9 items-center justify-center rounded-full bg-subtle text-lila"><Building2 className="size-[1.1875rem]" /></span>
           </div>
           <p className="stat-num">
-            {primeraCarga ? molde : <>{conRazonSocial}<span className="ml-2 text-xl font-semibold text-foreground-2">de {pageCount}</span></>}
+            {primeraCarga ? molde : <>{conRazonSocial}<span className="ml-2 text-base font-semibold text-foreground-2 md:text-xl">de {pageCount}</span></>}
           </p>
           <div className="my-1.5 h-2.5 overflow-hidden rounded-full bg-subtle">
             <span className="block h-full rounded-full bg-primary" style={{ width: `${pageCount ? (conRazonSocial / pageCount) * 100 : 0}%` }} />
@@ -142,7 +144,7 @@ export function ClientesView() {
             <span className="flex size-9 items-center justify-center rounded-full bg-subtle text-lila"><PackageCheck className="size-[1.1875rem]" /></span>
           </div>
           <p className="stat-num">
-            {primeraCarga ? molde : <>{conProductos}<span className="ml-2 text-xl font-semibold text-foreground-2">de {pageCount}</span></>}
+            {primeraCarga ? molde : <>{conProductos}<span className="ml-2 text-base font-semibold text-foreground-2 md:text-xl">de {pageCount}</span></>}
           </p>
           <div className="my-1.5 grid grid-cols-10 gap-1.5" aria-hidden>
             {Array.from({ length: 10 }).map((_, i) => (

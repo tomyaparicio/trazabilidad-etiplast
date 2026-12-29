@@ -72,7 +72,7 @@ function KpiCard({
  */
 export function KpiCardsSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="kpis grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="rounded-3xl bg-card p-[1.125rem_1.25rem] shadow-card dark:border dark:border-border">
           <Skeleton className="h-4 w-24 rounded-full" />
@@ -90,7 +90,7 @@ export function KpiCards({ data }: { data: KpiData }) {
   const pctTexto = data.pctATiempo != null ? `${data.pctATiempo}%` : "—"
 
   return (
-    <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="kpis grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <KpiCard
         label="Total OTs"
         icon={ClipboardList}

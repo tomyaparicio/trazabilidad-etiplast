@@ -15,6 +15,7 @@
  */
 
 import { TriangleAlert } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 
 import { ICONO_ETAPA } from "./estimaciones-tabla"
 import { Pestanas, TARJETA, TarjetaCabecera } from "./estados"
@@ -49,12 +50,14 @@ export function EsperasTabla({
   agrupar,
   onAgrupar,
 }: {
-  datos: ReporteEsperas
+  /** null: todavía no llegó. */
+  datos: ReporteEsperas | null
   agrupar: EsperaAgrupacion
   onAgrupar: (a: EsperaAgrupacion) => void
 }) {
-  const total = datos.filas.reduce((acc, f) => acc + f.dias_acumulados, 0)
-  const maximo = Math.max(1, ...datos.filas.map((f) => f.dias_acumulados))
+  const filas = datos?.filas ?? []
+  const total = filas.reduce((acc, f) => acc + f.dias_acumulados, 0)
+  const maximo = Math.max(1, ...filas.map((f) => f.dias_acumulados))
 
   /** Agrupado por etapa manda el mapa local; en los otros casos, el backend. */
   const rotulo = (f?: EsperaFila) =>
@@ -80,7 +83,7 @@ export function EsperasTabla({
 
       {/* El cuello, dicho con palabras antes de la tabla: es la conclusión del
           reporte, y leerla no tendría que depender de comparar números a ojo. */}
-      {datos.cuello && (
+      {datos?.cuello && (
         <div className="mt-4 flex items-center gap-3.5 rounded-[1.25rem] bg-warn-soft px-4 py-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-warn">
             <TriangleAlert className="size-5" strokeWidth={1.75} />
@@ -95,7 +98,17 @@ export function EsperasTabla({
         </div>
       )}
 
-      {datos.filas.length === 0 ? (
+      {!datos ? (
+        <div className="mt-4">
+          <AvisoCargando>Cargando las esperas…</AvisoCargando>
+          {["w-4/5", "w-3/5", "w-2/5"].map((ancho) => (
+            <div key={ancho} className="grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-border px-1 last:border-0">
+              <Skeleton className="h-4 w-3/5 rounded-full" />
+              <Skeleton className={`h-4 ${ancho} rounded-full`} />
+            </div>
+          ))}
+        </div>
+      ) : datos.filas.length === 0 ? (
         <p className="mt-5 rounded-2xl bg-subtle px-5 py-4 text-base font-semibold text-foreground-2">
           No hay escaneos consecutivos en el rango: una etapa se mide entre su
           escaneo y el siguiente, así que hacen falta al menos dos.

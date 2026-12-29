@@ -30,6 +30,7 @@ import type { DashboardStats } from "@/types/database"
 import { useTablero } from "@/lib/use-tablero"
 import { desdeHaceCorto } from "@/lib/fechas"
 import { cn } from "@/lib/utils"
+import { AvisoCargando, Skeleton, SkeletonTexto } from "@/components/ui/skeleton"
 import { MESES_LARGOS, NumAnim, iniciales, mesDe, nf, nombreCorto } from "./piezas"
 import "./panel-admin.css"
 import "./panel-prod.css"
@@ -67,10 +68,12 @@ function Hace({ iso }: { iso: string | null }) {
 
 export function TabProduccion({ stats, serie }: { stats: DashboardStats | null; serie: OrdenesSeriePunto[] }) {
   const { datos, falló } = useTablero()
-  const aviso = falló ? "No se pudo leer el tablero de planta. Se reintenta solo." : "Leyendo el tablero de planta…"
+  // Sin aviso y sin datos es que todavía está llegando: van los moldes.
+  const aviso = falló ? "No se pudo leer el tablero de planta. Se reintenta solo." : null
 
   return (
     <div className="pp-grid">
+      {!datos && !falló && <AvisoCargando>Leyendo el tablero de planta…</AvisoCargando>}
       <Recorrido datos={datos} falló={falló} />
       <EnMaquina datos={datos} aviso={aviso} />
       <div className="pp-lado">
@@ -78,11 +81,74 @@ export function TabProduccion({ stats, serie }: { stats: DashboardStats | null; 
         <PorArrancar datos={datos} aviso={aviso} />
       </div>
       <div className="pp-res">
-        <Activas stats={stats} serie={serie} />
-        <PorEstado stats={stats} />
-        <Ultimas stats={stats} />
+        {stats ? (
+          <>
+            <Activas stats={stats} serie={serie} />
+            <PorEstado stats={stats} />
+            <Ultimas stats={stats} />
+          </>
+        ) : (
+          [0, 1, 2].map((i) => <MiniMolde key={i} />)
+        )}
       </div>
     </div>
+  )
+}
+
+// ── Moldes de carga: la forma de cada tarjeta mientras llega la planta ──────
+
+function Subtitulo({ aviso }: { aviso: string | null }) {
+  return aviso ? <> </> : <SkeletonTexto className="w-44" />
+}
+
+function TarjetasMolde() {
+  return (
+    <div className="pp-tiles">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="pp-tile justify-between">
+          <div className="pp-t-top">
+            <Skeleton className="size-9 shrink-0 rounded-full" />
+            <Skeleton className="h-5 w-2/5 rounded-full" />
+            <Skeleton className="ml-auto h-7 w-20 rounded-full" />
+          </div>
+          <div className="space-y-2.5 py-2">
+            <Skeleton className="h-3.5 w-1/4 rounded-full" />
+            <Skeleton className="h-5 w-3/5 rounded-full" />
+            <Skeleton className="h-3.5 w-2/5 rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function FilasMolde({ filas }: { filas: number }) {
+  return (
+    <div className="pp-lista">
+      {Array.from({ length: filas }, (_, i) => (
+        <div key={i} className="pp-fila">
+          <Skeleton className="size-10 rounded-full" />
+          <div className="space-y-2.5 py-1">
+            <Skeleton className="h-4 w-4/5 rounded-full" />
+            <Skeleton className="h-3.5 w-3/5 rounded-full" />
+          </div>
+          <Skeleton className="h-4 w-10 rounded-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function MiniMolde() {
+  return (
+    <section className="pa-card pp-mini justify-between">
+      <div className="flex items-center justify-between gap-3 py-1">
+        <Skeleton className="h-4 w-28 rounded-full" />
+        <Skeleton className="h-4 w-20 rounded-full" />
+      </div>
+      <Skeleton className="h-8 w-2/5 rounded-xl" />
+      <Skeleton className="h-3.5 w-4/5 rounded-full" />
+    </section>
   )
 }
 
@@ -126,8 +192,8 @@ function Recorrido({ datos, falló }: { datos: TableroProduccion | null; falló:
               {i > 0 && <ChevronRight className="pp-sep" strokeWidth={2.4} aria-hidden />}
               <div className="pp-paso">
                 <span className="pp-p-i"><Ic strokeWidth={2.2} aria-hidden /></span>
-                <b className="pa-gr">{datos ? nf.format(total ?? 0) : "—"}</b>
-                <span><strong>{titulo[k]}</strong><small>{datos ? sub(k) : " "}</small></span>
+                <b className="pa-gr">{datos ? nf.format(total ?? 0) : falló ? "—" : <SkeletonTexto className="w-[1em] rounded-lg bg-white/20" />}</b>
+                <span><strong>{titulo[k]}</strong><small>{datos ? sub(k) : falló ? " " : <SkeletonTexto className="w-24 bg-white/20" />}</small></span>
               </div>
             </div>
           )
@@ -139,7 +205,7 @@ function Recorrido({ datos, falló }: { datos: TableroProduccion | null; falló:
 
 // ── En máquina ahora ────────────────────────────────────────────────────────
 
-function EnMaquina({ datos, aviso }: { datos: TableroProduccion | null; aviso: string }) {
+function EnMaquina({ datos, aviso }: { datos: TableroProduccion | null; aviso: string | null }) {
   const maquinas = datos?.maquinas ?? []
   const enMaquina = (clave: ClavePaso) =>
     (datos?.pasos.find((p) => p.clave === clave)?.ordenes ?? []).filter((o) => o.en_maquina)
@@ -161,7 +227,7 @@ function EnMaquina({ datos, aviso }: { datos: TableroProduccion | null; aviso: s
           <small>
             {datos
               ? `${plural(trabajos, "trabajo en curso", "trabajos en curso")}, ${plural(libres, "impresora libre", "impresoras libres")}`
-              : " "}
+              : <Subtitulo aviso={aviso} />}
           </small>
         </h2>
         <Link href="/planificacion" className="pa-pildora pp-pild">
@@ -169,7 +235,7 @@ function EnMaquina({ datos, aviso }: { datos: TableroProduccion | null; aviso: s
         </Link>
       </div>
       {!datos ? (
-        <p className="pp-aviso">{aviso}</p>
+        aviso ? <p className="pp-aviso">{aviso}</p> : <TarjetasMolde />
       ) : (
         <div className="pp-tiles">
           <Etapa clave="extrusion" nombre="Extrusión" ordenes={extrusion} />
@@ -280,7 +346,7 @@ function Etapa({ clave, nombre, ordenes, aviso }: {
 
 // ── Para revisar ────────────────────────────────────────────────────────────
 
-function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso: string }) {
+function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso: string | null }) {
   const trabadas = (datos?.pasos ?? [])
     .filter((p) => PASOS_DE_PLANTA.includes(p.clave))
     .flatMap((p) => p.ordenes.filter((o) => estaTrabada(p.clave, o.en_maquina)).map((orden) => ({ orden, paso: p })))
@@ -292,10 +358,10 @@ function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
   return (
     <section className="pa-card pp-box" aria-label="Para revisar">
       <div className="pa-ch">
-        <h2 className="pa-tt">Para revisar<small>{datos ? plural(total, "orden", "órdenes") : " "}</small></h2>
+        <h2 className="pa-tt">Para revisar<small>{datos ? plural(total, "orden", "órdenes") : <Subtitulo aviso={aviso} />}</small></h2>
       </div>
       {!datos ? (
-        <p className="pp-nada">{aviso}</p>
+        aviso ? <p className="pp-nada">{aviso}</p> : <FilasMolde filas={2} />
       ) : total === 0 ? (
         <p className="pp-nada">Ninguna orden quedó trabada entre dos máquinas ni sin escanear.</p>
       ) : (
@@ -328,7 +394,7 @@ function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
 
 // ── Por arrancar ────────────────────────────────────────────────────────────
 
-function PorArrancar({ datos, aviso }: { datos: TableroProduccion | null; aviso: string }) {
+function PorArrancar({ datos, aviso }: { datos: TableroProduccion | null; aviso: string | null }) {
   const lista = datos?.pendientes ?? []
   const total = datos?.resumen?.pendientes_total ?? lista.length
 
@@ -337,12 +403,12 @@ function PorArrancar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
       <div className="pa-ch">
         <h2 className="pa-tt">
           Por arrancar
-          <small>{datos ? `${plural(total, "orden espera", "órdenes esperan")} entrar a la planta` : " "}</small>
+          <small>{datos ? `${plural(total, "orden espera", "órdenes esperan")} entrar a la planta` : <Subtitulo aviso={aviso} />}</small>
         </h2>
         <Link href="/ordenes" className="pp-link">Ver órdenes</Link>
       </div>
       {!datos ? (
-        <p className="pp-nada">{aviso}</p>
+        aviso ? <p className="pp-nada">{aviso}</p> : <FilasMolde filas={4} />
       ) : lista.length === 0 ? (
         <p className="pp-nada">No hay órdenes esperando para arrancar.</p>
       ) : (

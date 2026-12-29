@@ -14,6 +14,7 @@ import {
   PackageSearch, Search, Loader2, ClipboardList, Truck, ListChecks, CalendarDays,
   AlertCircle, RefreshCw,
 } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 import { PageHeader } from "@/components/ui/page-header"
 import { Iniciales } from "./_components/iniciales"
 
@@ -176,6 +177,28 @@ export default function TrazabilidadPage() {
           title="Buscá un lote para rastrear"
           description="Ingresá el número de lote de una orden, bobina o remito para ver toda su cadena de trazabilidad"
         />
+      )}
+
+      {/* ── Buscando: la cadena, con sus tres tramos ── */}
+      {loading && (
+        <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.875rem] sm:pb-[1.875rem] sm:pt-[1.625rem]">
+          <AvisoCargando>Buscando el lote…</AvisoCargando>
+          <Skeleton className="h-6 w-3/5 rounded-full" />
+          <div className="mt-6 space-y-8">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-x-5">
+                <Skeleton className="size-10 rounded-full sm:size-12" />
+                <div className="space-y-3.5">
+                  <div className="flex min-h-10 items-center sm:min-h-12"><Skeleton className="h-5 w-44 rounded-full" /></div>
+                  <div className="space-y-2.5 rounded-[1.375rem] bg-subtle px-[1.125rem] py-4">
+                    <Skeleton className="h-4 w-2/5 rounded-full" />
+                    <Skeleton className="h-4 w-3/5 rounded-full" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* ── Sin resultados ── */}

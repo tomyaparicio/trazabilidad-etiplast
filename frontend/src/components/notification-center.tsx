@@ -10,7 +10,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Bell, CheckCheck, Loader2, BellOff } from "lucide-react"
+import { Bell, CheckCheck, BellOff } from "lucide-react"
+import { SkeletonLista } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
 import type { Notificacion } from "@/lib/api/types"
 
@@ -144,9 +145,7 @@ export function NotificationCenter() {
           {/* Lista */}
           <div className="max-h-96 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center py-10 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" />
-              </div>
+              <SkeletonLista filas={4} aviso="Cargando las notificaciones…" className="border-b border-border/50 py-3.5 last:border-0" />
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
                 <BellOff className="h-6 w-6 text-muted-foreground/50" strokeWidth={1.5} />

@@ -70,6 +70,8 @@ export interface Cliente {
   id: number
   id_cliente: number | null
   marca: string | null
+  /** Foto de perfil: URL firmada de Cloudflare R2, vence. `null` si no tiene. */
+  foto_url?: string | null
   rubro: string | null
   razon_social_id: number | null
   razon_social: string | null

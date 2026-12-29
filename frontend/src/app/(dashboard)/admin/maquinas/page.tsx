@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Cog, Plus, Pencil, Trash2, Loader2, AlertTriangle, Droplet, Layers, Scissors, type LucideIcon } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ParametrosProduccion } from "./_components/parametros-produccion"
 
 type TipoMaquina = "impresion" | "extrusion" | "troquelado"
@@ -329,8 +330,12 @@ function EliminarMaquinaDialog({
         </DialogHeader>
 
         {cargando ? (
-          <div className="flex items-center gap-2 py-6 text-base text-foreground-2">
-            <Loader2 className="size-4 animate-spin" /> Cargando…
+          <div className="flex flex-col gap-4 py-1">
+            <div className="space-y-3 rounded-2xl bg-subtle p-4">
+              <Skeleton className="h-4 w-3/5 rounded-full" />
+              <Skeleton className="h-3.5 w-full rounded-full" />
+              <Skeleton className="h-3.5 w-4/5 rounded-full" />
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-4 py-1">
@@ -431,7 +436,7 @@ export default function AdminMaquinasPage() {
 
   const columns: ColumnDef<MaquinaRow>[] = [
     {
-      key: "nombre",
+      key: "nombre", movil: "titulo",
       header: "Nombre",
       cell: (r) => {
         const Icono = ICONO_TIPO[r.tipo] ?? Cog
@@ -446,17 +451,17 @@ export default function AdminMaquinasPage() {
       },
     },
     {
-      key: "tipo",
+      key: "tipo", movil: "sub",
       header: "Tipo",
       /* En las impresoras se dice también QUÉ HOJA sale, porque es el dato que
          alguien viene a verificar acá: la ficha impresa cambia de estructura
          según esto y, sin verlo en la lista, hay que abrir cada máquina de a
          una para saber cuál quedó con cuál. */
       cell: (r) => (
-        <span className="text-base font-bold text-foreground">
+        <span className="text-[0.9375rem] font-semibold text-foreground-2 md:text-base md:font-bold md:text-foreground">
           {labelTipo(r.tipo)}
           {r.tipo === "impresion" && (
-            <span className="block text-sm font-medium text-foreground-2">
+            <span className="text-sm font-medium text-foreground-2 max-md:before:mx-1.5 max-md:before:content-['·'] md:block">
               Hoja {r.ficha_tipo === "autoadhesiva" ? "autoadhesiva" : "de film"}
               {r.ficha_colores != null && ` · ${r.ficha_colores} colores`}
             </span>
@@ -465,7 +470,7 @@ export default function AdminMaquinasPage() {
       ),
     },
     {
-      key: "activa",
+      key: "activa", movil: "aparte",
       header: "Estado",
       cell: (r) => <Badge variant={r.activa ? "ok" : "neutral"}>{r.activa ? "Activa" : "Inactiva"}</Badge>,
     },
@@ -504,6 +509,7 @@ export default function AdminMaquinasPage() {
       <PageHeader
         title="Máquinas"
         subtitle={`${maquinas.length} registro${maquinas.length === 1 ? "" : "s"}${filtroTipo ? ` · ${labelTipo(filtroTipo)}` : ""}`}
+        cargando={loading && maquinas.length === 0}
         actions={
           <Button onClick={() => setFormMaquina(null)}>
             <Plus />
@@ -517,7 +523,7 @@ export default function AdminMaquinasPage() {
         <div className="flex min-w-0 flex-col gap-5">
           <ParametrosProduccion />
 
-          <div className="max-w-full self-start overflow-x-auto">
+          <div className="sin-barra max-w-full self-start overflow-x-auto rounded-full">
             <div role="tablist" aria-label="Filtrar por tipo" className="inline-flex gap-1 rounded-full bg-card p-[0.3125rem] shadow-card">
               {[{ value: "" as const, label: "Todas" }, ...TIPOS].map((t) => {
                 const activo = filtroTipo === t.value

@@ -21,6 +21,7 @@ import { Loader2, Plus } from "lucide-react"
 import { api } from "@/lib/api"
 import type { RazonSocial, RazonSocialSimilar } from "@/types/database"
 import { Input } from "@/components/ui/input"
+import { SkeletonLista } from "@/components/ui/skeleton"
 
 /** Lo mínimo de una razón social para volver a elegirla sin buscarla. */
 export type RazonSocialElegida = Pick<RazonSocial, "id" | "razon_social" | "cuit" | "numero">
@@ -396,9 +397,8 @@ export function RazonSocialSelector({
                 </button>
               ))}
               {!alDia && query.trim() !== "" && (
-                <p className={`px-4 py-2.5 text-muted-foreground flex items-center gap-2 ${estilo.item}`}>
-                  <Loader2 className={`${estilo.icono} animate-spin`} /> Buscando…
-                </p>
+                // Con resultados a la vista alcanza con un renglón: sigue buscando.
+                <SkeletonLista filas={visibles.length > 0 ? 1 : 3} aviso="Buscando razones sociales…" />
               )}
               {alDia && busqueda.estado === "error" && (
                 <p className={`px-4 py-2.5 text-destructive ${estilo.item}`}>

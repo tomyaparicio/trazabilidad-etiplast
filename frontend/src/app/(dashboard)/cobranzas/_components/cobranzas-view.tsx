@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Plus, RefreshCw, Search, TriangleAlert, Wallet } from "lucide-react"
+import { SkeletonTexto } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
 import type {
   Cobranza, EstadoCheque, MedioCobranza,
@@ -77,6 +78,8 @@ export function CobranzasView() {
   const [desde, setDesde] = useState("")
   const [hasta, setHasta] = useState("")
   const [loading, setLoading] = useState(true)
+  // Los números todavía no llegaron: va su molde, no un «$ 0».
+  const primeraCarga = loading && total === 0
   const [error, setError] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editar, setEditar] = useState<Cobranza | null>(null)
@@ -233,7 +236,7 @@ export function CobranzasView() {
     // abajo de `lg` esta tabla no se dibuja, se dibujan fichas.)
     {
       key: "numero", header: "N° · recibido",
-      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) => (
         <div>
           <span className="ot-code block">{c.numero}</span>
@@ -243,7 +246,7 @@ export function CobranzasView() {
     },
     {
       key: "cliente", header: "Cliente", cellClassName: "max-w-[200px]",
-      skeleton: <div className="h-4 w-32 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="h-4 w-32 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) => (
         <span className="flex items-center gap-3">
           <ClienteAvatar nombre={c.cliente_nombre} className="hidden xl:grid" />
@@ -255,7 +258,7 @@ export function CobranzasView() {
       // Techo a partir del cual el dato ENVUELVE —nunca se corta, ver
       // `DatosCheque`—: 240 px deja los bancos de nombre corto en un renglón.
       key: "medio", header: "Medio", cellClassName: "max-w-[240px]",
-      skeleton: <div className="h-4 w-24 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="h-4 w-24 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) => (
         <div className="min-w-0">
           <MedioEtiqueta medio={c.medio} />
@@ -265,7 +268,7 @@ export function CobranzasView() {
     },
     {
       key: "acredita", header: "Acredita",
-      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="h-4 w-20 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) =>
         c.medio === "cheque" ? (
           <span className="font-semibold text-foreground">{fmtFecha(c.cheque_fecha_pago)}</span>
@@ -275,7 +278,7 @@ export function CobranzasView() {
     },
     {
       key: "estado", header: "Estado",
-      skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) => (
         <EstadoCelda
           cobranza={c}
@@ -291,7 +294,7 @@ export function CobranzasView() {
       // («$» arriba y el número abajo), y el dato que hay que leer de un golpe
       // dejaba de leerse de un golpe.
       cellClassName: "text-right whitespace-nowrap",
-      skeleton: <div className="ml-auto h-4 w-24 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="ml-auto h-4 w-24 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) => (
         <span className={`block text-right text-xl font-bold tabular-nums ${claseImporte(c)}`}>
           {money(c.importe)}
@@ -300,7 +303,7 @@ export function CobranzasView() {
     },
     {
       key: "acciones", header: "", cellClassName: "w-[7.5rem]",
-      skeleton: <div className="ml-auto h-11 w-24 animate-pulse rounded-full bg-subtle" />,
+      skeleton: <div className="ml-auto h-11 w-24 animate-pulse rounded-full bg-skeleton" />,
       cell: (c) => (
         <AccionesFila
           cobranza={c}
@@ -388,12 +391,12 @@ export function CobranzasView() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <p className="text-base text-foreground-2">
               Cargado{" "}
-              <span className="text-lg font-bold tabular-nums text-foreground">{money(montoTotal)}</span>
+              <span className="text-lg font-bold tabular-nums text-foreground">{primeraCarga ? <SkeletonTexto className="w-24" /> : money(montoTotal)}</span>
             </p>
             <p className="text-base text-foreground-2">
               Ya entró{" "}
               <span className="text-lg font-bold tabular-nums text-ok">
-                {money(montoEntrado)}
+                {primeraCarga ? <SkeletonTexto className="w-24" /> : money(montoEntrado)}
               </span>
             </p>
           </div>
@@ -441,9 +444,9 @@ export function CobranzasView() {
               <ul className="flex flex-col gap-3" aria-busy="true" aria-label="Cargando las cobranzas">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <li key={i} className="rounded-3xl bg-card px-5 py-5 shadow-card dark:border dark:border-border">
-                    <div className="h-4 w-40 animate-pulse rounded-full bg-subtle" />
-                    <div className="mt-4 h-8 w-36 animate-pulse rounded-lg bg-subtle" />
-                    <div className="mt-4 h-3.5 w-48 animate-pulse rounded-full bg-subtle" />
+                    <div className="h-4 w-40 animate-pulse rounded-full bg-skeleton" />
+                    <div className="mt-4 h-8 w-36 animate-pulse rounded-lg bg-skeleton" />
+                    <div className="mt-4 h-3.5 w-48 animate-pulse rounded-full bg-skeleton" />
                   </li>
                 ))}
               </ul>
@@ -492,7 +495,7 @@ export function CobranzasView() {
         open={!!borrar}
         onOpenChange={(o) => { if (!o) setBorrar(null) }}
         title={borrar ? `¿Eliminar la cobranza ${borrar.numero}?` : "¿Eliminar cobranza?"}
-        description="No se puede deshacer. Si el cheque se rechazó, no la borres: marcala como rechazada y queda el rastro."
+        description="Deja de verse en el sistema, pero queda guardada. Si el cheque se rechazó, no la borres: marcala como rechazada y queda el rastro."
         confirmLabel="Eliminar"
         onConfirm={confirmarBorrado}
       />

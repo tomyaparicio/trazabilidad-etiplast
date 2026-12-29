@@ -50,6 +50,7 @@
   --font-mono: var(--font-dm-mono);
   --color-foreground-2: var(--foreground-2);
   --color-subtle: var(--subtle);
+  --color-skeleton: var(--skeleton);
   --color-lila: var(--lila);
   --color-lila-soft: var(--lila-soft);
   --color-ok: var(--ok);
@@ -143,6 +144,8 @@
   --card: #15184a;
   --card-foreground: #f5f6fc;
   --subtle: #20245c;
+  /* Los moldes de «cargando»: se tienen que notar sobre el fondo, la tarjeta y --subtle. */
+  --skeleton: #343980;
   --popover: #20245c;
   --popover-foreground: #f5f6fc;
   --primary: #4f55e0;
@@ -198,6 +201,7 @@
   --card: #ffffff;
   --card-foreground: #13163f;
   --subtle: #f1f2fa;
+  --skeleton: #d3d6ec;
   --popover: #ffffff;
   --popover-foreground: #13163f;
   --primary: #292d96;
@@ -441,6 +445,30 @@
     color: var(--lila);
     white-space: nowrap;
   }
+}
+
+/* Filas que se deslizan con el dedo (pastillas de filtro, pestañas): la barra
+   de scroll quedaba dibujada cruzando la píldora. Se desliza igual. */
+.sin-barra { scrollbar-width: none; }
+.sin-barra::-webkit-scrollbar { display: none; }
+
+/* Tarjetas KPI en celular: de a dos por fila y más bajas, para que la lista
+   empiece en la primera pantalla. `.kpi-ancha` ocupa la fila entera; si no hay
+   ninguna y la cantidad es impar, la ocupa la última. Va SIN @layer a propósito:
+   tiene que ganarle al padding y a la grilla que cada tarjeta trae puestos. */
+@media (max-width: 47.99rem) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .kpis > * { min-width: 0; padding: 0.875rem 1rem; }
+  .kpis > .kpi-ancha,
+  .kpis:not(:has(> .kpi-ancha)) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .kpis .stat-num { font-size: clamp(1.25rem, 6.2vw, 1.75rem) !important; }
+  .kpis > .kpi-ancha .stat-num { font-size: 2.125rem !important; }
+  /* Etiqueta e ícono en el mismo renglón: más chicos, para que entren los dos. */
+  .kpis > :not(.kpi-ancha) > :first-child { gap: 0.375rem; font-size: 0.9375rem; line-height: 1.2; }
+  .kpis > :not(.kpi-ancha) > :first-child > :last-child:has(svg) { width: 2rem; height: 2rem; }
+  /* Importes: uno por fila. Una cifra de nueve dígitos no entra en media pantalla. */
+  .kpis.kpis-plata { grid-template-columns: minmax(0, 1fr); }
+  .kpis.kpis-plata > * .stat-num { font-size: 1.75rem !important; }
 }
 
 /* ── Wizard Nueva OT: campos BLANCOS (alto contraste, usuarios mayores) ──

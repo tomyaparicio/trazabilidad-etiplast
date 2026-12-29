@@ -19,8 +19,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Check, ChevronDown, ChevronLeft, ClipboardCheck, ClipboardList, Clock, Droplet, FileText, Layers, ListChecks,
-  Loader2, Pencil, Plus, Receipt, RotateCcw, Scissors, Users, X, type LucideIcon,
+  Pencil, Plus, Receipt, RotateCcw, Scissors, Users, X, type LucideIcon,
 } from "lucide-react"
+import { SkeletonLista } from "@/components/ui/skeleton"
 import { QcRegistroDialog } from "./qc-registro-dialog"
 import { OrdenPlazoPanel } from "./orden-plazo-panel"
 
@@ -68,11 +69,11 @@ function Tarjeta({
 }) {
   return (
     <section className={`rounded-3xl bg-card p-5 shadow-card sm:px-7 sm:py-[1.625rem] dark:border dark:border-border ${className}`}>
-      <div className="mb-4 flex items-center gap-2.5">
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle text-lila">
           <Icon className="size-[1.375rem]" strokeWidth={1.75} />
         </span>
-        <h3 className="min-w-0 flex-1 font-display text-2xl font-bold text-foreground">{title}</h3>
+        <h3 className="min-w-0 flex-1 font-display text-2xl font-bold text-foreground max-sm:basis-[60%]">{title}</h3>
         {action}
       </div>
       {children}
@@ -342,15 +343,13 @@ function QcControlesSection({ ordenId }: { ordenId: number }) {
       icon={ClipboardCheck}
       title="Control de calidad"
       action={
-        <Button size="sm" variant="outline" onClick={() => setNuevoControl(true)} className="gap-1.5">
+        <Button size="sm" variant="outline" onClick={() => setNuevoControl(true)} className="gap-1.5 max-sm:h-11 max-sm:w-full">
           <Plus className="size-4" /> Nuevo control
         </Button>
       }
     >
       {loading ? (
-        <div className="flex justify-center py-4">
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        </div>
+        <SkeletonLista filas={2} aviso="Cargando los controles…" className="min-h-14 border-b border-border px-0 last:border-0" />
       ) : error ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-bad-soft px-4 py-3">
           <p className="min-w-0 flex-1 text-[0.9375rem] font-semibold text-bad">{error}</p>
@@ -614,7 +613,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
                   {/* Las órdenes viejas tienen ancho y no cierre: el dato ya cargado
                       se sigue mostrando en vez de desaparecer del historial. */}
                   <Field label="Ancho" value={orden.troquelado_ancho != null ? `${orden.troquelado_ancho} mm` : null} />
-                  <Field label="Alto" value={orden.troquelado_alto != null ? `${orden.troquelado_alto} mm` : null} />
+                  <Field label="Alto" value={orden.troquelado_alto != null ? `${orden.troquelado_alto} cm` : null} />
                   <Field label="Envase" value={orden.troquelado_envase} />
                   <Field label="Máquina" value={orden.troquelado_maquina} />
                   <Field label="Operador" value={orden.operador_troquelado} />

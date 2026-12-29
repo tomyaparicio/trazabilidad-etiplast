@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { AlertCircle, Check, Info, ListChecks, Loader2, TriangleAlert } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/lib/api/client"
 import type {
   DestinoVolver, EtapaEscaneable, EtapaProduccion, OrdenTrabajo,
@@ -301,9 +302,10 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, open, on
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1.5 text-base font-semibold text-foreground">¿En qué impresora?</legend>
               {maquinas === null ? (
-                <p className="flex items-center gap-2 text-base text-foreground-2">
-                  <Loader2 className="size-5 animate-spin" /> Buscando las impresoras…
-                </p>
+                <div className="flex flex-wrap gap-2">
+                  <AvisoCargando>Buscando las impresoras…</AvisoCargando>
+                  {["w-28", "w-28", "w-24"].map((ancho, i) => <Skeleton key={i} className={`h-11 ${ancho} rounded-full`} />)}
+                </div>
               ) : maquinas.length === 0 ? (
                 <p className="text-base text-foreground-2">No hay impresoras activas cargadas.</p>
               ) : (

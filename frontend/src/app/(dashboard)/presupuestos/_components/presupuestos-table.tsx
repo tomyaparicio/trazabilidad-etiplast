@@ -53,22 +53,22 @@ export const fmtImporte = (v: number, moneda?: string | null) => (moneda === "US
 const fmtFecha = (d?: string | null) =>
   d ? new Date(d + "T00:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—"
 
-const skel = (w: string) => <div className={`h-3 ${w} animate-pulse rounded-full bg-subtle`} />
+const skel = (w: string) => <div className={`h-3 ${w} animate-pulse rounded-full bg-skeleton`} />
 
 const COLUMNS: ColumnDef<PresupuestoRow>[] = [
   {
-    key: "numero",
+    key: "numero", movil: "sub",
     header: "Número",
     skeleton: skel("w-20"),
     cell: (p) => <span className="ot-code">{p.numero}</span>,
   },
   {
-    key: "cliente",
+    key: "cliente", movil: "titulo",
     header: "Cliente / Prospecto",
     cellClassName: "max-w-[320px]",
     skeleton: skel("w-32"),
     cell: (p) => (
-      <div className="flex min-w-0 items-center justify-end gap-2.5 md:justify-start">
+      <div className="flex min-w-0 items-center gap-2.5">
         <span className="truncate text-base font-semibold text-foreground">
           {p.cliente_nombre ?? p.prospecto_nombre ?? "—"}
         </span>
@@ -77,15 +77,15 @@ const COLUMNS: ColumnDef<PresupuestoRow>[] = [
     ),
   },
   {
-    key: "fecha",
+    key: "fecha", movil: "sub",
     header: "Fecha",
     skeleton: skel("w-20"),
     cell: (p) => <span className="text-[0.9375rem] tabular-nums text-foreground-2">{fmtFecha(p.fecha)}</span>,
   },
   {
-    key: "estado",
+    key: "estado", movil: "aparte",
     header: "Estado",
-    skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-subtle" />,
+    skeleton: <div className="h-[1.875rem] w-24 animate-pulse rounded-full bg-skeleton" />,
     cell: (p) => estadoPresupuestoBadge(p.estado),
   },
   {
@@ -102,9 +102,9 @@ const COLUMNS: ColumnDef<PresupuestoRow>[] = [
     ),
   },
   {
-    key: "arrow",
+    key: "arrow", movil: "oculta",
     header: "",
-    skeleton: <div className="size-4 animate-pulse rounded bg-subtle" />,
+    skeleton: <div className="size-4 animate-pulse rounded bg-skeleton" />,
     cell: () => (
       <ChevronRight className="size-5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
     ),
@@ -184,6 +184,7 @@ export function PresupuestosTable() {
       <PageHeader
         title="Presupuestos"
         subtitle={`${nf.format(total)} registros encontrados`}
+        cargando={loading && total === 0}
         actions={
           can("presupuestos:crear") ? (
             <Button onClick={() => { setEditTarget(null); setFormOpen(true) }}>
@@ -212,7 +213,7 @@ export function PresupuestosTable() {
             value={estado}
             onChange={(e) => { setEstado(e.target.value); setPage(1) }}
             aria-label="Filtrar por estado"
-            className="h-[3.125rem] w-auto min-w-fit rounded-full border-0 bg-card px-5 text-[0.9375rem] font-semibold shadow-card focus-visible:bg-card dark:border dark:border-border"
+            className="h-[3.125rem] w-full rounded-full md:w-auto md:min-w-fit border-0 bg-card px-5 text-[0.9375rem] font-semibold shadow-card focus-visible:bg-card dark:border dark:border-border"
           >
             <option value="">Todos los estados</option>
             {(Object.keys(ESTADO_PRESUPUESTO) as EstadoPresupuesto[]).map((e) => (

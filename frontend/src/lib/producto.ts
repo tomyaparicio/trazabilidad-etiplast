@@ -70,3 +70,17 @@ export function nombreDeProducto(
   if (!volumen || nombreYaDiceElVolumen(limpio, p)) return limpio
   return `${limpio} · ${volumen}`
 }
+
+const UNIDAD: Record<string, string> = { cc: "cc", ml: "ml", l: "lt", lt: "lt", lts: "lt", litro: "lt", litros: "lt" }
+
+/**
+ * El tamaño solo, para verlo de un vistazo en una lista: «900 cc», «1,5 lt».
+ * Primero el volumen cargado; si no, la medida que diga el nombre
+ * («Etiqueta Aurora 1 lts» → «1 lt»). null si no hay ninguno de los dos.
+ */
+export function tamanioCorto(p: ConVolumen & { nombre?: string | null }): string | null {
+  const u = p.volumen_unidad ? UNIDAD[p.volumen_unidad.trim().toLowerCase()] : undefined
+  if (p.volumen_cantidad != null && u) return `${String(Number(p.volumen_cantidad)).replace(".", ",")} ${u}`
+  const m = (p.nombre ?? "").match(/(\d+(?:[.,]\d+)?)\s*(cc|ml|lts?|litros?|l)\b/i)
+  return m ? `${m[1].replace(".", ",")} ${UNIDAD[m[2].toLowerCase()]}` : null
+}

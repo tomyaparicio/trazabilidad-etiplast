@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import type { OrderPrefill } from "@/lib/voice/types"
+import type { OrderPrefill } from "@/types/orden-prefill"
 import { OrdenFormVista } from "../_components/orden-form-dialog"
+import { OrdenFormSkeleton } from "../_components/orden-skeleton"
 
 /**
  * Alta de orden de trabajo (página completa, no diálogo).
@@ -41,7 +42,7 @@ export default function NuevaOrdenPage() {
     setListo(true)
   }, [])
 
-  if (!listo) return null
+  if (!listo) return <OrdenFormSkeleton />
 
   return <OrdenFormVista prefill={prefill} onDone={() => router.push("/ordenes")} />
 }

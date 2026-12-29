@@ -14,11 +14,12 @@ import {
   RefreshCw,
   type LucideIcon,
 } from "lucide-react"
+import { SkeletonLista } from "@/components/ui/skeleton"
 import {
   ElegirMaquina, armarOpciones, opcionDeMaquina,
   type MaquinaElegida, type Opcion as OpcionMaquina,
 } from "./elegir-maquina"
-import type { OrderPrefill } from "@/lib/voice/types"
+import type { OrderPrefill } from "@/types/orden-prefill"
 import {
   MARGEN_METROS, altoEnMetros, calcularMetrosExtrusion,
   fechaLegible, formatoAr, leerLamina, metrosCrudos,
@@ -220,9 +221,7 @@ function ClienteSelector({ value, onSelect, initialName }: { value: number | nul
           </div>
           <div className="max-h-52 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-sm text-foreground-2">
-                <Loader2 className="size-4 animate-spin" /> Buscando...
-              </div>
+              <SkeletonLista aviso="Buscando clientes…" />
             ) : results.length === 0 ? (
               <div className="text-center py-4 text-sm text-foreground-2">
                 {query ? "Sin resultados" : "Escribí para buscar"}
@@ -1614,7 +1613,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           {/* Stepper: pastilla con círculo numerado + nombre (sólo los pasos ya
               visitados son clickeables). En celular sólo el paso actual dice su nombre. */}
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <ol className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-1.5 shadow-card dark:border dark:border-border">
+            <ol className="sin-barra flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-1.5 shadow-card dark:border dark:border-border">
               {STEPS.map((s) => {
                 const isDone    = s.id < step
                 const isCurrent = s.id === step
@@ -1654,21 +1653,23 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           </div>
 
           {/* Content (key={step} → anima la entrada en la dirección del movimiento) */}
+          <div className="max-sm:-mx-4 max-sm:overflow-x-clip max-sm:px-4">
           <div key={step} className={`animate-in fade-in duration-300 ${dir === 1 ? "slide-in-from-right-8" : "slide-in-from-left-8"}`}>
             {renderStep()}
+          </div>
           </div>
           {error && (
             <p role="alert" className="rounded-2xl bg-bad-soft px-5 py-4 text-base font-semibold text-bad">{error}</p>
           )}
 
-          {/* Navegación sticky: siempre a la vista (el dock de IA vive centrado,
-              ya no tapa los botones). */}
+          {/* Navegación sticky: siempre a la vista. El botón del asistente se corre
+              arriba de esta barra (ver boton-asistente.tsx). */}
           <div className="sticky bottom-0 z-10 -mx-1 pb-1 pt-2">
-            <div className="flex flex-wrap items-center gap-3 rounded-[2rem] bg-card px-5 py-3 shadow-card dark:border dark:border-border">
-              <span className="text-base font-semibold text-foreground-2">
+            <div className="flex flex-wrap items-center gap-3 rounded-[2rem] bg-card px-3 py-3 shadow-card max-sm:[&>button]:flex-1 sm:px-5 dark:border dark:border-border">
+              <span className="text-base font-semibold text-foreground-2 max-sm:sr-only">
                 Paso <span className="text-foreground">{step}</span> de {STEPS.length}
               </span>
-              <span className="flex-1" />
+              <span className="flex-1 max-sm:hidden" />
               <Button
                 type="button" variant="outline"
                 onClick={step === 1 ? () => onDone(false) : goPrev}

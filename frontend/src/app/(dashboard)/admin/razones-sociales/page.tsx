@@ -27,6 +27,7 @@ import {
   Search, Boxes, AlertCircle, Trash2,
   ChevronLeft, ArrowUpRight, Tag, RefreshCw,
 } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 
 const PER_PAGE = 30
 const FILTROS_VACIOS: Filtros = {
@@ -181,9 +182,19 @@ function DetalleMarcasPanel({
 
       <div className="mt-3 space-y-3">
         {loading ? (
-          <div className="flex items-center justify-center gap-3 py-10 text-base text-foreground-2">
-            <Loader2 className="size-5 animate-spin" />Cargando marcas…
-          </div>
+          <>
+            <AvisoCargando>Cargando marcas…</AvisoCargando>
+            {Array.from({ length: Math.min(Math.max(rs.cantidad_marcas ?? 1, 1), 3) }, (_, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-[1.25rem] bg-subtle p-4">
+                <Skeleton className="size-10 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <Skeleton className="h-5 w-3/5 rounded-full" />
+                  <Skeleton className="h-3.5 w-2/5 rounded-full" />
+                </div>
+                <Skeleton className="size-11 shrink-0 rounded-full" />
+              </div>
+            ))}
+          </>
         ) : fetchError ? (
           <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
             <div className="flex items-center gap-2 rounded-2xl bg-bad-soft p-3 text-sm font-semibold text-bad">
@@ -377,7 +388,7 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
           Vas a borrar <span className="font-semibold text-foreground">«{rs.razon_social}»</span>
           {rs.numero != null && <> (N° {rs.numero})</>}.
           {marcas?.length === 0 && <> No tiene marcas asociadas.</>}
-          <span className="font-semibold text-foreground"> No se puede deshacer.</span>
+          {" "}Deja de verse en el sistema, pero queda guardada.
         </>
       }
       confirmLabel={confirmLabel}
@@ -412,9 +423,11 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
       }}
     >
       {cargando && (
-        <p className="flex items-center gap-2 text-sm text-foreground-2">
-          <Loader2 className="size-4 animate-spin" />Revisando sus marcas…
-        </p>
+        <div className="space-y-3 rounded-2xl bg-subtle px-4 py-4">
+          <AvisoCargando>Revisando sus marcas…</AvisoCargando>
+          <Skeleton className="h-4 w-4/5 rounded-full" />
+          <Skeleton className="h-4 w-3/5 rounded-full" />
+        </div>
       )}
       {errorCarga && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-bad-soft px-4 py-3">
@@ -498,7 +511,7 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
 
           {opcion === "borrar" && (
             <div className="space-y-2 rounded-2xl bg-bad-soft px-4 py-3">
-              <p className="text-[0.875rem] font-bold text-foreground">Esto se pierde para siempre:</p>
+              <p className="text-[0.875rem] font-bold text-foreground">Esto deja de verse en el sistema:</p>
               <ul className="list-disc space-y-0.5 pl-5 text-[0.875rem] text-foreground">
                 <li>{cuenta(cantidad, "marca", "marcas")}, con sus presentaciones</li>
                 {historial && historial.ordenes > 0 && <li>{cuenta(historial.ordenes, "orden de trabajo", "órdenes de trabajo")}</li>}
@@ -507,9 +520,9 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
               </ul>
               {historial && historial.facturas > 0 && (
                 <p className="text-[0.875rem] text-foreground">
-                  {historial.facturas === 1 ? "La factura no se borra" : `Las ${historial.facturas} facturas no se borran`},
-                  pero {historial.facturas === 1 ? "queda" : "quedan"} <span className="font-bold">sin cliente</span>:
-                  no se va a saber de quién {historial.facturas === 1 ? "era" : "eran"}.
+                  {historial.facturas === 1
+                    ? "La factura no se borra: sigue diciendo de quién era."
+                    : `Las ${historial.facturas} facturas no se borran: siguen diciendo de quién eran.`}
                 </p>
               )}
               <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-[0.875rem] font-semibold text-foreground">
@@ -519,7 +532,7 @@ function BorrarRazonSocialDialog({ rs, onClose, onBorrada }: {
                   onChange={(e) => setEntiendo(e.target.checked)}
                   className="size-5 accent-bad"
                 />
-                Entiendo que no se puede recuperar
+                Entiendo que se borra todo esto
               </label>
             </div>
           )}
@@ -613,20 +626,20 @@ export default function RazonesSocialesPage() {
 
   const columns: ColumnDef<RazonSocialRow>[] = [
     {
-      key: "numero",
+      key: "numero", movil: "aparte",
       header: "N°",
       cellClassName: "whitespace-nowrap font-mono text-[0.9375rem] text-foreground-2",
       cell: (rs) => rs.numero ?? <span className="text-muted-foreground">—</span>,
     },
     {
-      key: "razon_social",
+      key: "razon_social", movil: "titulo",
       header: "Razón Social",
       cell: (rs) => (
         <span className="text-base font-semibold text-foreground">{rs.razon_social}</span>
       ),
     },
     {
-      key: "cuit",
+      key: "cuit", movil: "sub",
       header: "CUIT",
       cellClassName: "font-mono text-[0.9375rem] text-lila",
       cell: (rs) => rs.cuit || <span className="text-muted-foreground">—</span>,
@@ -639,22 +652,22 @@ export default function RazonesSocialesPage() {
       ),
     },
     {
-      key: "acciones",
+      key: "acciones", movil: "acciones",
       header: "Acciones",
       headerClassName: "text-right",
       cellClassName: "text-right",
       cell: (rs) => (
-        <div className="flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button variant="outline" size="sm" className="shadow-none" onClick={() => setViewRS(rs)}>
+        <div className="flex items-center justify-end gap-2 md:flex-wrap md:gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <Button variant="outline" size="sm" className="shadow-none max-md:h-11 max-md:flex-1" onClick={() => setViewRS(rs)}>
             Ver marcas
           </Button>
-          <Button variant="outline" size="sm" className="shadow-none" onClick={() => setEditRS(rs)}>
+          <Button variant="outline" size="sm" className="shadow-none max-md:h-11 max-md:flex-1" onClick={() => setEditRS(rs)}>
             Editar
           </Button>
           <Button
             variant="outline"
             size="icon-sm"
-            className="text-bad shadow-none"
+            className="text-bad shadow-none max-md:size-11"
             onClick={() => setBorrarRS(rs)}
             title="Borrar razón social"
             aria-label="Borrar razón social"
@@ -672,7 +685,8 @@ export default function RazonesSocialesPage() {
       {/* Header */}
       <PageHeader
         title="Razones Sociales"
-        subtitle={loading ? "Cargando…" : `${total.toLocaleString("es-AR")} entidades legales`}
+        subtitle={`${total.toLocaleString("es-AR")} entidades legales`}
+        cargando={loading && total === 0}
         actions={
           <Button onClick={() => setNuevoOpen(true)}>
             <Plus />Nueva razón social
@@ -746,7 +760,7 @@ export default function RazonesSocialesPage() {
         )}
       </div>
 
-      {/* Borrar: irreversible, se confirma nombrando la razón social */}
+      {/* Borrar: se confirma nombrando la razón social */}
       {borrarRS && (
         <BorrarRazonSocialDialog
           rs={borrarRS}

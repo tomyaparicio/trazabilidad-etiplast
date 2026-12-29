@@ -171,7 +171,7 @@ export function Barras({
   // barra si está en la mitad derecha, a la derecha si está en la izquierda.
   const globoDerecha = hot >= datos.length / 2
   return (
-    <div className="-mx-1 overflow-x-auto px-1 pt-[3.75rem] xl:overflow-visible xl:[@media(min-height:600px)]:flex xl:[@media(min-height:600px)]:min-h-0 xl:[@media(min-height:600px)]:flex-1 xl:[@media(min-height:600px)]:flex-col">
+    <div className="sin-barra -mx-1 overflow-x-auto px-1 pt-[3.75rem] xl:overflow-visible xl:[@media(min-height:600px)]:flex xl:[@media(min-height:600px)]:min-h-0 xl:[@media(min-height:600px)]:flex-1 xl:[@media(min-height:600px)]:flex-col">
       <div
         className="grid gap-2.5 xl:[@media(min-height:600px)]:min-h-0 xl:[@media(min-height:600px)]:flex-1"
         style={{ gridTemplateColumns: `repeat(${datos.length}, minmax(0, 1fr))`, minWidth: anchoMinimo }}

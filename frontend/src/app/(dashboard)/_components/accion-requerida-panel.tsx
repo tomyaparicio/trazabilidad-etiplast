@@ -95,7 +95,7 @@ export function AccionRequeridaPanel() {
         {loading ? (
           <div className="grid gap-2 sm:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-[4.5rem] animate-pulse rounded-2xl bg-subtle" />
+              <div key={i} className="h-[4.5rem] animate-pulse rounded-2xl bg-skeleton" />
             ))}
           </div>
         ) : tab === "pendientes" ? (

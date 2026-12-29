@@ -101,15 +101,15 @@ function Ficha({
 function Esqueleto() {
   return (
     <section
-      className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4"
+      className="kpis kpis-plata grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4"
       aria-busy="true"
       aria-label="Cargando los números de la cobranza"
     >
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="stat-card p-[1.125rem_1.25rem]">
-          <div className="h-4 w-28 animate-pulse rounded-full bg-subtle" />
-          <div className="mt-4 h-9 w-40 animate-pulse rounded-lg bg-subtle" />
-          <div className="mt-3 h-4 w-28 animate-pulse rounded-full bg-subtle" />
+          <div className="h-4 w-28 animate-pulse rounded-full bg-skeleton" />
+          <div className="mt-4 h-9 w-40 animate-pulse rounded-lg bg-skeleton" />
+          <div className="mt-3 h-4 w-28 animate-pulse rounded-full bg-skeleton" />
         </div>
       ))}
     </section>
@@ -228,7 +228,7 @@ export function CobranzasResumen({
         <BandaDatoViejo mensaje={mensaje} cargando={cargando} onReintentar={onReintentar} />
       )}
       <section>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="kpis kpis-plata grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <Ficha
             icono={ArrowUpRight}
             titulo="Entró este mes"

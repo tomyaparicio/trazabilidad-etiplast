@@ -17,6 +17,7 @@ import Link from "next/link"
 import { MarcaAgua } from "@/components/marca-agua"
 import { ArrowUpRight, Building2, Check, Package, Tag, type LucideIcon } from "lucide-react"
 import type { DashboardStats } from "@/types/database"
+import { AvisoCargando, Skeleton, SkeletonTexto } from "@/components/ui/skeleton"
 import { NumAnim, nf } from "./piezas"
 import "./panel-admin.css"
 import "./panel-com.css"
@@ -49,6 +50,7 @@ export function TabComercial({ stats }: { stats: DashboardStats | null }) {
 
   return (
     <div className="pc-grid">
+      {!stats && <AvisoCargando>Cargando la cartera…</AvisoCargando>}
       <section className="pc-hero bg-hero" aria-label="Cartera comercial">
         <MarcaAgua />
         <div className="pc-h-top">
@@ -67,7 +69,7 @@ export function TabComercial({ stats }: { stats: DashboardStats | null }) {
       <Ranking
         clase="pc-rub"
         titulo="Marcas por rubro"
-        sub={stats ? `${plural(rubros.length, "rubro", "rubros")}, ${plural(marcas - sinRubro, "marca con rubro", "marcas con rubro")}` : " "}
+        sub={stats ? `${plural(rubros.length, "rubro", "rubros")}, ${plural(marcas - sinRubro, "marca con rubro", "marcas con rubro")}` : <SkeletonTexto className="w-48" />}
         filas={filasRubro}
         total={marcas}
         vacio="Ninguna marca tiene rubro cargado."
@@ -76,7 +78,7 @@ export function TabComercial({ stats }: { stats: DashboardStats | null }) {
       <Ranking
         clase="pc-prov"
         titulo="Marcas por provincia"
-        sub={!stats ? " " : provincias.length === 10 ? "Las 10 con más marcas" : `${plural(provincias.length, "provincia", "provincias")} con marcas`}
+        sub={!stats ? <SkeletonTexto /> : provincias.length === 10 ? "Las 10 con más marcas" : `${plural(provincias.length, "provincia", "provincias")} con marcas`}
         filas={provincias}
         total={marcas}
         vacio="Ninguna marca tiene provincia cargada."
@@ -92,7 +94,18 @@ export function TabComercial({ stats }: { stats: DashboardStats | null }) {
           <Link href="/clientes" className="pc-link">Ver clientes</Link>
         </div>
         {!stats ? (
-          <p className="pc-nada">Cargando…</p>
+          <div className="pc-faltas">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="pc-falta">
+                <Skeleton className="size-12 shrink-0 rounded-full" />
+                <div className="pc-f-txt gap-2.5">
+                  <Skeleton className="h-9 w-16 rounded-xl" />
+                  <Skeleton className="h-4 w-4/5 rounded-full" />
+                  <Skeleton className="h-3 w-full rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="pc-faltas">
             <Falta icono={Building2} n={stats.marcas_sin_rs} marcas={marcas}
@@ -112,7 +125,7 @@ function Dato({ n, titulo, sub }: { n: number | undefined; titulo: string; sub: 
   return (
     <div className="pc-dato">
       <b className="pa-gr">
-        {n == null ? "—" : <NumAnim value={n} format={(v) => nf.format(Math.round(v))} />}
+        {n == null ? <SkeletonTexto className="w-[1.6em] rounded-xl bg-white/20" /> : <NumAnim value={n} format={(v) => nf.format(Math.round(v))} />}
       </b>
       <span><strong>{titulo}</strong><small>{sub}</small></span>
     </div>
@@ -120,7 +133,7 @@ function Dato({ n, titulo, sub }: { n: number | undefined; titulo: string; sub: 
 }
 
 function Ranking({ clase, titulo, sub, filas, total, vacio, cargando }: {
-  clase: string; titulo: string; sub: string; filas: Fila[]; total: number; vacio: string; cargando: boolean
+  clase: string; titulo: string; sub: React.ReactNode; filas: Fila[]; total: number; vacio: string; cargando: boolean
 }) {
   const max = Math.max(1, ...filas.map((f) => f.cantidad))
   return (
@@ -129,7 +142,16 @@ function Ranking({ clase, titulo, sub, filas, total, vacio, cargando }: {
         <h2 className="pa-tt">{titulo}<small>{sub}</small></h2>
       </div>
       {cargando ? (
-        <p className="pc-nada">Cargando…</p>
+        <div className="pc-filas">
+          {[92, 78, 64, 52, 44, 36, 28, 20].map((ancho) => (
+            <div key={ancho} className="pc-fila">
+              <span className="pc-nom"><SkeletonTexto className="w-4/5" /></span>
+              <span className="pc-barra"><i className="animate-pulse" style={{ width: `${ancho}%`, background: "var(--skeleton)" }} /></span>
+              <b><SkeletonTexto className="w-6" /></b>
+              <em><SkeletonTexto className="w-8" /></em>
+            </div>
+          ))}
+        </div>
       ) : filas.length === 0 ? (
         <p className="pc-nada">{vacio}</p>
       ) : (

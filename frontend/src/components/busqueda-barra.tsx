@@ -25,6 +25,7 @@ import { FilePlus2, Loader2, Plus, ScanLine, Search, X } from "lucide-react"
 import { api } from "@/lib/api"
 import type { Cliente } from "@/types/database"
 import { cn } from "@/lib/utils"
+import { SkeletonLista } from "@/components/ui/skeleton"
 import { pedirAlAbrir } from "@/lib/al-abrir"
 import { usePermisos } from "@/components/permisos-provider"
 import { flatten, trazabilidad, useNavVisible, type IconType } from "@/components/nav/nav-items"
@@ -239,7 +240,7 @@ export function BusquedaBarra({ botonClassName }: { botonClassName?: string }) {
               aria-label="Buscar cliente o sección"
               className="h-full min-w-0 flex-1 bg-transparent text-[1.0625rem] text-foreground outline-none placeholder:text-muted-foreground xl:text-[1.25rem]"
             />
-            {buscando && <Loader2 className="size-5 shrink-0 animate-spin text-foreground-2" aria-label="Buscando" />}
+            {buscando && clientes.length > 0 && <Loader2 className="size-5 shrink-0 animate-spin text-foreground-2" aria-label="Buscando" />}
             {expandida && (
               <button
                 type="button"
@@ -267,6 +268,12 @@ export function BusquedaBarra({ botonClassName }: { botonClassName?: string }) {
                       Probá con el nombre del cliente, su N° o su localidad.
                     </p>
                   </div>
+                )}
+
+                {/* Todavía no llegó ningún cliente: su lugar ya queda guardado.
+                    Es un <div> suelto y no un ítem de cmdk, que no lo cuente. */}
+                {buscando && clientesVisibles.length === 0 && (
+                  <SkeletonLista filas={2} circulo aviso="Buscando clientes…" className="min-h-14 px-3 py-2 xl:min-h-[4.5rem]" />
                 )}
 
                 {clientesVisibles.length > 0 && (

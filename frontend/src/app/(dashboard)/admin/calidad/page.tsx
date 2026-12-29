@@ -269,7 +269,7 @@ export default function CalidadPage() {
 
   const columns: ColumnDef<QcPlantilla>[] = [
     {
-      key: "etapa",
+      key: "etapa", movil: "titulo",
       header: "Etapa",
       cell: (p) => {
         const Icono = ETAPA_ICONO[p.etapa] ?? ClipboardCheck
@@ -284,7 +284,7 @@ export default function CalidadPage() {
       },
     },
     {
-      key: "nombre",
+      key: "nombre", movil: "sub",
       header: "Nombre",
       cell: (p) => <span className="text-base font-semibold text-foreground">{p.nombre}</span>,
     },
@@ -296,7 +296,7 @@ export default function CalidadPage() {
       ),
     },
     {
-      key: "estado",
+      key: "estado", movil: "aparte",
       header: "Estado",
       cell: (p) => <Badge variant={p.activa ? "ok" : "neutral"}>{p.activa ? "Activa" : "Inactiva"}</Badge>,
     },
@@ -336,6 +336,7 @@ export default function CalidadPage() {
       <PageHeader
         title="Control de Calidad"
         subtitle={`${plantillas.length} plantilla${plantillas.length === 1 ? "" : "s"} de checklist por etapa`}
+        cargando={loading && plantillas.length === 0}
         actions={
           <Button onClick={() => setFormPlantilla(null)}>
             <Plus />

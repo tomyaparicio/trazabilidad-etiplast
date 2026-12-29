@@ -5,8 +5,10 @@ import {
 } from "lucide-react"
 import { DataTable, type ColumnDef } from "@/components/ui/data-table"
 import { Pagination } from "@/components/ui/pagination"
+import { tamanioCorto } from "@/lib/producto"
 import type { Cliente } from "@/types/database"
 import type { SortDir } from "../_hooks/use-clientes"
+import { AvatarMarca } from "./avatar-marca"
 
 // ── Rubro: un solo chip suave (como el mockup); sólo el ícono distingue la categoría ──
 // Se busca por nombre normalizado (sin tildes, minúsculas) y por contenido.
@@ -40,59 +42,43 @@ const hashStr = (s: string) => {
   return Math.abs(h)
 }
 const avatarFor = (name: string) => AVATAR_CLASSES[hashStr(name || "?") % AVATAR_CLASSES.length]
-const iniciales = (name?: string | null) => {
-  const w = (name ?? "").trim().split(/\s+/).filter(Boolean)
-  if (!w.length) return "?"
-  return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase()
-}
 
-// Tamaño compacto de una presentación: primero el volumen cargado; si no, el
-// token de medida del nombre ("Etiqueta Aurora 1 lts" → "1 lt"). Unidades: cc, ml, lt.
-const UNIDAD: Record<string, string> = { cc: "cc", ml: "ml", l: "lt", lt: "lt", lts: "lt", litro: "lt", litros: "lt" }
-const tamanio = (p: { nombre?: string | null; volumen_cantidad?: number | null; volumen_unidad?: string | null }): string | null => {
-  const u = p.volumen_unidad ? UNIDAD[p.volumen_unidad.trim().toLowerCase()] : undefined
-  if (p.volumen_cantidad != null && u) return `${String(p.volumen_cantidad).replace(".", ",")} ${u}`
-  const m = (p.nombre ?? "").match(/(\d+(?:[.,]\d+)?)\s*(cc|ml|lts?|litros?|l)\b/i)
-  return m ? `${m[1].replace(".", ",")} ${UNIDAD[m[2].toLowerCase()]}` : null
-}
 // Tamaños distintos del cliente, sin repetir.
 const presentacionesDe = (c: Cliente): string[] => {
   const out: string[] = []
   for (const p of c.productos ?? []) {
-    const t = tamanio(p)
+    const t = tamanioCorto(p)
     if (t && !out.includes(t)) out.push(t)
   }
   return out
 }
 
-const skel = (w: string) => <div className={`h-3 ${w} animate-pulse rounded-full bg-subtle`} />
+const skel = (w: string) => <div className={`h-3 ${w} animate-pulse rounded-full bg-skeleton`} />
 const dash = <span className="text-muted-foreground">—</span>
 
 const COLUMNS: ColumnDef<Cliente>[] = [
-  { key: "id", header: "N.", sortable: true, skeleton: skel("w-8"),
+  { key: "id", movil: "aparte", header: "N.", sortable: true, skeleton: skel("w-8"),
     cell: (c) => <span className="ot-code">{c.id_cliente}</span> },
-  { key: "marca", header: "Marca", sortable: true,
-    skeleton: <div className="flex items-center gap-3"><div className="size-10 animate-pulse rounded-full bg-subtle" /><div className="h-3.5 w-28 animate-pulse rounded-full bg-subtle" /></div>,
+  { key: "marca", movil: "titulo", header: "Marca", sortable: true,
+    skeleton: <div className="flex items-center gap-3"><div className="size-10 animate-pulse rounded-full bg-skeleton" /><div className="h-3.5 w-28 animate-pulse rounded-full bg-skeleton" /></div>,
     cell: (c) => (
       <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center rounded-full text-[0.9375rem] font-bold ${avatarFor(c.marca || "")}`}>
-          {iniciales(c.marca)}
-        </span>
+        <AvatarMarca marca={c.marca} fotoUrl={c.foto_url} className={`size-10 text-[0.9375rem] ${avatarFor(c.marca || "")}`} />
         <span className="truncate text-base font-semibold text-foreground">{c.marca}</span>
       </div>
     ) },
-  { key: "rubro", header: "Rubro", skeleton: <div className="h-[2.125rem] w-24 animate-pulse rounded-full bg-subtle" />,
+  { key: "rubro", header: "Rubro", skeleton: <div className="h-[2.125rem] w-24 animate-pulse rounded-full bg-skeleton" />,
     cell: (c) => {
       if (!c.rubro) return dash
       const Icon = iconoRubro(c.rubro)
       return (
         <span className="inline-flex h-[2.125rem] max-w-full items-center gap-2 rounded-full bg-subtle px-3 text-sm font-semibold text-foreground whitespace-nowrap">
           <Icon className="size-[1.125rem] shrink-0 text-lila" strokeWidth={2.2} />
-          {c.rubro}
+          <span className="truncate">{c.rubro}</span>
         </span>
       )
     } },
-  { key: "razon_social", header: "Razón Social", sortable: true, cellClassName: "max-w-[200px]", skeleton: skel("w-36"),
+  { key: "razon_social", movil: "sub", header: "Razón Social", sortable: true, cellClassName: "max-w-[200px]", skeleton: skel("w-36"),
     cell: (c) => c.razon_social ? <span className="block truncate text-[0.9375rem] text-foreground">{c.razon_social}</span> : dash },
   { key: "localidad", header: "Localidad", sortable: true, skeleton: skel("w-24"),
     cell: (c) => c.localidad ? <span className="block truncate text-[0.9375rem] text-foreground">{c.localidad}</span> : dash },
@@ -106,7 +92,7 @@ const COLUMNS: ColumnDef<Cliente>[] = [
       const full = (c.productos ?? []).map((p) => p.nombre).filter(Boolean).join(" · ") || pres.join(" · ")
       return <span title={full} className="block truncate text-[0.9375rem] text-foreground">{label}</span>
     } },
-  { key: "arrow", header: "", skeleton: <div className="size-4 animate-pulse rounded bg-subtle" />,
+  { key: "arrow", movil: "oculta", header: "", skeleton: <div className="size-4 animate-pulse rounded bg-skeleton" />,
     cell: () => <ChevronRight className="size-5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" /> },
 ]
 

@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import {
   Truck, Plus, Search, Pencil, Trash2, Printer, AlertTriangle, RefreshCw,
 } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { RemitoFormDialog } from "./remito-form-dialog"
 import { RemitoDetailDialog } from "./remito-detail-dialog"
 import { RemitoDetalle } from "./remito-detalle"
@@ -154,9 +155,9 @@ export function RemitosTable() {
 
   const columns: ColumnDef<RemitoX>[] = [
     {
-      key: "numero",
+      key: "numero", movil: "sub",
       header: "Número",
-      skeleton: <div className="h-4 w-24 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-24 rounded-full bg-skeleton animate-pulse" />,
       cell: (r) => (
         <span className={`ot-code ${esEscritorio && panelRemito?.id === r.id ? "rounded-full bg-lila-soft px-2.5 py-1" : ""}`}>
           {r.numero}
@@ -164,9 +165,9 @@ export function RemitosTable() {
       ),
     },
     {
-      key: "cliente",
+      key: "cliente", movil: "titulo",
       header: "Cliente",
-      skeleton: <div className="h-4 w-40 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-40 rounded-full bg-skeleton animate-pulse" />,
       cell: (r) => (
         <span className="font-bold text-foreground">
           {r.cliente_nombre ?? `Cliente #${r.cliente_id}`}
@@ -174,9 +175,9 @@ export function RemitosTable() {
       ),
     },
     {
-      key: "fecha",
+      key: "fecha", movil: "sub",
       header: "Fecha",
-      skeleton: <div className="h-4 w-20 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-20 rounded-full bg-skeleton animate-pulse" />,
       cell: (r) => (
         <span className="text-foreground-2">
           {r.fecha ? new Date(r.fecha + "T00:00:00").toLocaleDateString("es-AR") : "—"}
@@ -184,15 +185,15 @@ export function RemitosTable() {
       ),
     },
     {
-      key: "estado",
+      key: "estado", movil: "aparte",
       header: "Estado",
-      skeleton: <div className="h-[1.875rem] w-24 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-[1.875rem] w-24 rounded-full bg-skeleton animate-pulse" />,
       cell: (r) => estadoRemitoBadge(r.estado),
     },
     {
       key: "items",
       header: "Ítems",
-      skeleton: <div className="h-4 w-8 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-8 rounded-full bg-skeleton animate-pulse" />,
       cell: (r) => (
         <span className="font-bold tabular-nums text-foreground">{r.items?.length ?? 0}</span>
       ),
@@ -248,6 +249,7 @@ export function RemitosTable() {
       <PageHeader
         title="Remitos"
         subtitle={`${total} remito${total !== 1 ? "s" : ""} registrado${total !== 1 ? "s" : ""}`}
+        cargando={loading && total === 0}
         actions={
           can("remitos:crear") ? (
             <Button size="lg" onClick={() => { setEditRemito(null); setFormOpen(true) }}>
@@ -274,7 +276,7 @@ export function RemitosTable() {
         <div
           role="group"
           aria-label="Filtrar por estado"
-          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card"
+          className="sin-barra flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card"
         >
           {ESTADOS.map(({ value, label }) => {
             const activo = estadoFilter === value
@@ -337,6 +339,20 @@ export function RemitosTable() {
                 onEdit={() => handleEdit(panelRemito)}
                 onChanged={handleChanged}
               />
+            ) : loading ? (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-6 w-28 rounded-full" />
+                  <Skeleton className="h-7 w-24 rounded-full" />
+                </div>
+                {["w-4/5", "w-3/5", "w-2/3"].map((ancho) => (
+                  <div key={ancho} className="space-y-2.5">
+                    <Skeleton className="h-3.5 w-24 rounded-full" />
+                    <Skeleton className={`h-4 ${ancho} rounded-full`} />
+                  </div>
+                ))}
+                <Skeleton className="h-20 w-full" />
+              </div>
             ) : (
               <div className="flex flex-col items-center gap-3 px-2 py-12 text-center">
                 <div className="flex size-16 items-center justify-center rounded-full bg-subtle text-muted-foreground">
@@ -370,7 +386,7 @@ export function RemitosTable() {
         open={!!deleteTarget}
         onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}
         title={`¿Eliminar el remito ${deleteTarget?.numero ?? ""}?`}
-        description="Esta acción no se puede deshacer."
+        description="Deja de verse en el sistema, pero queda guardado."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={async () => {

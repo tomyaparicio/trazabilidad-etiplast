@@ -132,6 +132,9 @@ export const api = {
     create: (data: object) => post<Cliente>("/api/clientes", data),
     update: (id: number, data: object) => put<Cliente>(`/api/clientes/${id}`, data),
     delete: (id: number) => del<void>(`/api/clientes/${id}`),
+    /** Pone o cambia la foto de perfil de la marca (`foto` va en bytes, ya achicada). */
+    subirFoto: (id: number, foto: Blob) =>
+      request<{ foto_url: string }>(`/api/clientes/${id}/foto`, { method: "PUT", archivo: foto }),
     /** Descarga la base completa como .xlsx (planilla "Datos Clientes"). */
     exportExcel: async (): Promise<void> => {
       const res = await fetch("/api/backend/clientes/export/excel", { credentials: "include" })

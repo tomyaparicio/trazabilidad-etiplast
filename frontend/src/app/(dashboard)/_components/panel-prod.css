@@ -213,3 +213,17 @@ a.pp-fila:hover { background: var(--lila-soft); }
   .pp-et-cant { display: none; }
   .pp-et-mas { display: inline-flex; align-items: center; height: 1.375rem; padding: 0 0.4375rem; border-radius: 999px; background: var(--lila-soft); color: var(--lila); font-size: 0.75rem; font-weight: 700; }
 }
+
+/* ── Celular: el recorrido de a dos, en vez de cinco renglones ── */
+@media (max-width: 639.98px) {
+  .pp-grid, .pp-lado, .pp-res { gap: 0.875rem; }
+  .pp-flujo { padding: 1rem 1.125rem 1.125rem; }
+  .pp-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875rem 0.75rem; }
+  .pp-p-i { display: none; }
+  .pp-paso { gap: 0.625rem; }
+  .pp-paso b { font-size: 2.25rem; min-width: 1.5rem; }
+  .pp-paso strong { font-size: 1rem; }
+  .pp-paso small { font-size: 0.875rem; }
+  .pp-maq { padding: 1.125rem 1rem 1rem; }
+  .pp-tile { padding: 0.875rem 1rem; }
+}

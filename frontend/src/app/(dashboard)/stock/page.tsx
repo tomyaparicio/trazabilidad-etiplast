@@ -80,7 +80,7 @@ export default function StockPage() {
         refreshKey={refreshKey}
         onChanged={handleChanged}
         tabs={
-          <div className="flex max-w-full overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card dark:border dark:border-border">
+          <div className="sin-barra flex max-w-full overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card dark:border dark:border-border">
             {TABS.map((t) => {
               const activa = tab === t.value
               return (

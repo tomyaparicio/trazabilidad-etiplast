@@ -56,9 +56,9 @@ export const trazabilidad: NavLeaf = { name: "Trazabilidad", href: "/trazabilida
 // Ítems de la píldora del top bar (mismas `vista` que el menú).
 export const pillItems: NavLeaf[] = [
   { name: "Inicio", href: "/", icon: LayoutDashboard, vista: "panel" },
+  { name: "Clientes", href: "/clientes", icon: Users, vista: "clientes" },
   { name: "Órdenes", href: "/ordenes", icon: ClipboardList, vista: "ordenes" },
   { name: "Tablero", href: "/planificacion", icon: Factory, vista: "planificacion" },
-  { name: "Clientes", href: "/clientes", icon: Users, vista: "clientes" },
   { name: "Stock", href: "/stock", icon: Boxes, vista: "stock" },
   { name: "Facturas", href: "/facturas", icon: Receipt, vista: "facturas" },
 ]

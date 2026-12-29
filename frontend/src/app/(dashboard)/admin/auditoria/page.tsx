@@ -116,13 +116,13 @@ export default function AuditoriaPage() {
 
   const columns: ColumnDef<AuditEntry>[] = [
     {
-      key: "created_at",
+      key: "created_at", movil: "sub",
       header: "Fecha",
       cellClassName: "whitespace-nowrap font-mono text-sm text-foreground-2 tabular-nums",
       cell: (r) => fechaHora(r.created_at),
     },
     {
-      key: "user_email",
+      key: "user_email", movil: "sub",
       header: "Usuario",
       cell: (r) => (
         r.user_email
@@ -131,7 +131,7 @@ export default function AuditoriaPage() {
       ),
     },
     {
-      key: "accion",
+      key: "accion", movil: "aparte",
       header: "Acción",
       cell: (r) => (
         <Badge variant={ACCION_VARIANT[r.accion] ?? "neutral"}>{accionLabel(r.accion)}</Badge>
@@ -150,11 +150,11 @@ export default function AuditoriaPage() {
       ),
     },
     {
-      key: "descripcion",
+      key: "descripcion", movil: "titulo",
       header: "Descripción",
       cellClassName: "max-w-[420px]",
       cell: (r) => (
-        <span className="text-[0.9375rem] text-foreground-2">{r.descripcion ?? "—"}</span>
+        <span className="text-[0.9375rem] max-md:font-semibold max-md:text-foreground md:text-foreground-2">{r.descripcion ?? "—"}</span>
       ),
     },
   ]
@@ -165,6 +165,7 @@ export default function AuditoriaPage() {
       <PageHeader
         title="Auditoría"
         subtitle={total > 0 ? `${total.toLocaleString("es-AR")} registros de actividad` : "Registro de actividad del sistema"}
+        cargando={loading && total === 0}
       />
 
       {/* ── Filtros ── */}

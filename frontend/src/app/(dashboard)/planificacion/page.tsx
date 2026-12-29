@@ -70,11 +70,12 @@ import type { PasoTablero } from "@/lib/api/types"
 import { useTablero, refrescarTablero } from "@/lib/use-tablero"
 import { useRecorrido, refrescarRecorrido } from "@/lib/use-recorrido"
 import { enPlantaDe, filasDeRecorrido, trabadasDe } from "@/lib/recorrido-ordenes"
-import { AlertCircle, Loader2, RefreshCw, TriangleAlert } from "lucide-react"
+import { AlertCircle, RefreshCw, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { useMemo } from "react"
 import { Deposito } from "./_components/deposito"
 import { TablaRecorrido } from "./_components/tabla-recorrido"
+import { TableroSkeleton } from "./_components/tablero-skeleton"
 
 const nf = new Intl.NumberFormat("es-AR")
 
@@ -146,7 +147,7 @@ export default function PlanificacionPage() {
 
       {datos && (
         <div
-          className={`grid gap-5 sm:grid-cols-2 ${
+          className={`kpis grid gap-5 sm:grid-cols-2 ${
             datos.sin_ubicar.length > 0
               ? "lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.5fr)]"
               : "lg:grid-cols-3"
@@ -156,6 +157,7 @@ export default function PlanificacionPage() {
             label={enPlanta === 1 ? "Trabajo en la planta" : "Trabajos en la planta"}
             valor={enPlanta}
             detalle="En extrusión, impresión y troquelado"
+            ancha
           />
           {/* La etiqueta sirve para 1 y para muchas sin cambiarla, así que no
               hay plural que armar. */}
@@ -176,7 +178,7 @@ export default function PlanificacionPage() {
               Estas no están en ninguna máquina y el tablero no sabe dónde
               quedaron. */}
           {datos.sin_ubicar.length > 0 && (
-            <section className="flex gap-3.5 rounded-3xl bg-card p-[1.25rem_1.375rem] shadow-card sm:col-span-2 lg:col-span-1">
+            <section className="kpi-ancha flex gap-3.5 rounded-3xl bg-card p-[1.25rem_1.375rem] shadow-card sm:col-span-2 lg:col-span-1">
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-warn-soft text-warn">
                 <TriangleAlert aria-hidden="true" className="size-[1.375rem]" />
               </span>
@@ -212,10 +214,7 @@ export default function PlanificacionPage() {
       )}
 
       {cargando && !datos ? (
-        <p className="flex items-center gap-3 py-16 text-lg font-semibold text-foreground-2">
-          <Loader2 aria-hidden="true" className="size-6 animate-spin" />
-          Leyendo la planta…
-        </p>
+        <TableroSkeleton />
       ) : datos ? (
         <>
           <TablaRecorrido filas={filas} nota={notas.join(" ") || null} />
@@ -234,10 +233,10 @@ export default function PlanificacionPage() {
  * podrían encenderse, encenderse no querría decir nada.
  */
 function Kpi({
-  label, valor, detalle, alerta,
-}: { label: string; valor: number; detalle: string; alerta?: boolean }) {
+  label, valor, detalle, alerta, ancha,
+}: { label: string; valor: number; detalle: string; alerta?: boolean; ancha?: boolean }) {
   return (
-    <section className="flex flex-col gap-1.5 rounded-3xl bg-card p-[1.25rem_1.375rem] shadow-card">
+    <section className={`flex flex-col gap-1.5 rounded-3xl bg-card p-[1.25rem_1.375rem] shadow-card ${ancha ? "kpi-ancha" : ""}`}>
       <h2 className="text-base font-semibold text-foreground-2">{label}</h2>
       <div className="mt-1 flex flex-wrap items-center gap-2.5">
         <p className="stat-num font-normal text-foreground">{nf.format(valor)}</p>

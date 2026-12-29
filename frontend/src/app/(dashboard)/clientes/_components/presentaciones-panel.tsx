@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
+import { nombreYaDiceElVolumen, tamanioCorto, volumenLegible } from "@/lib/producto"
 import type { ClienteProducto, Maquina } from "@/types/database"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,7 +15,7 @@ import {
   ChevronRight, ChevronLeft, ClipboardList,
 } from "lucide-react"
 
-// Presentaciones del cliente: lista a la izquierda + detalle a la derecha
+// Presentaciones del cliente: tarjetas arriba + detalle de la elegida abajo
 // (desktop) o lista primero y detalle a pantalla completa (mobile).
 
 // ─── Formulario ───────────────────────────────────────────────────────────────
@@ -233,13 +234,34 @@ function Dato({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
+/** El volumen, primero y grande: es lo que distingue dos presentaciones que se
+ *  llaman igual («Agua» de 500 ml y «Agua» de 6 lt). Va con los colores dados
+ *  vuelta —blanco en oscuro, azul en claro— para que sea lo primero que se ve. */
+function Volumen({ producto }: { producto: ClienteProducto }) {
+  const [numero, ...unidad] = (tamanioCorto(producto) || volumenLegible(producto)).split(" ")
+  const caja = "flex min-h-14 w-20 shrink-0 items-center justify-center rounded-[0.875rem] sm:min-h-[3.75rem] sm:w-24"
+  if (!numero) {
+    return (
+      <span className={`${caja} border-2 border-dashed border-border text-center text-sm font-semibold leading-tight text-foreground-2`}>
+        Sin<br />volumen
+      </span>
+    )
+  }
+  return (
+    <span className={`${caja} whitespace-nowrap bg-nav-on text-nav-on-foreground`}>
+      <span>
+        <b className={`font-bold leading-none tracking-[-0.02em] tabular-nums ${numero.length > 3 ? "text-xl sm:text-2xl" : "text-2xl sm:text-[1.75rem]"}`}>{numero}</b>
+        {unidad.length > 0 && <span className="ml-1 text-base font-semibold">{unidad.join(" ")}</span>}
+      </span>
+    </span>
+  )
+}
+
 function DetallePresentacion({ producto, idx, total, onEdit, onDelete, deleting, disabled }: {
   producto: ClienteProducto; idx: number; total: number
   onEdit: () => void; onDelete: () => void; deleting: boolean; disabled: boolean
 }) {
-  const volumen = producto.volumen_cantidad != null
-    ? `${producto.volumen_cantidad} ${producto.volumen_unidad ?? ""}`.trim()
-    : null
+  const volumen = volumenLegible(producto) || null
   const ubicacion = tiene(producto.ubicacion) ? String(producto.ubicacion).trim() : null
 
   return (
@@ -249,6 +271,9 @@ function DetallePresentacion({ producto, idx, total, onEdit, onDelete, deleting,
           <p className="text-sm font-semibold text-muted-foreground">Presentación {idx + 1} de {total}</p>
           <h3 className="mt-1 break-words font-display text-[1.75rem] font-bold leading-tight text-foreground sm:text-[2rem]">
             {producto.nombre || "Sin nombre"}
+            {volumen && !nombreYaDiceElVolumen(producto.nombre ?? "", producto) && (
+              <span className="whitespace-nowrap text-lila"> {tamanioCorto(producto) ?? volumen}</span>
+            )}
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -297,7 +322,7 @@ function DetallePresentacion({ producto, idx, total, onEdit, onDelete, deleting,
               className="flex min-h-11 items-center gap-2 pl-1 font-display text-[1.125rem] font-bold text-foreground xl:text-[1.25rem]">
               <ClipboardList className="h-5 w-5 text-foreground-2" aria-hidden="true" />Ficha técnica
             </h4>
-            <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-[1rem] bg-border sm:grid-cols-3 xl:flex-1 xl:auto-rows-fr">
+            <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-[1rem] bg-border sm:grid-cols-3 xl:flex-1 xl:auto-rows-fr xl:grid-cols-2 2xl:grid-cols-3">
               <Dato label="Envase">{tiene(producto.envase) ? producto.envase : vacio}</Dato>
               <Dato label="Código del envase">
                 {tiene(producto.envase_codificado)
@@ -424,7 +449,7 @@ export function PresentacionesPanel({ clienteId, productos, onProductosChange }:
   )
 
   return (
-    <section aria-labelledby="presentaciones-titulo">
+    <section aria-labelledby="presentaciones-titulo" className="min-w-0">
       {/* Cabecera (en mobile se oculta mientras se mira un detalle) */}
       <div className={`mb-5 flex-wrap items-center gap-x-3 gap-y-3 ${enDetalleMobile ? "hidden lg:flex" : "flex"}`}>
         <h2 id="presentaciones-titulo" className="font-display text-[1.75rem] font-bold leading-none text-foreground">Presentaciones</h2>
@@ -459,32 +484,40 @@ export function PresentacionesPanel({ clienteId, productos, onProductosChange }:
       )}
 
       {!vacia && (
-        <div className="grid items-start gap-5 lg:grid-cols-[25rem_1fr]">
-          {/* Lista */}
-          <div className={`rounded-3xl bg-card p-2.5 shadow-card ${enDetalleMobile ? "hidden lg:block" : "block"}`}>
-            <ul className="flex flex-col">
+        // `grid-cols-1`: sin eso, en el celular un envase largo estira la lista y se sale de la pantalla.
+        <div className="grid grid-cols-1 gap-4">
+          {/* Lista. Con una sola, en compu sobra: el detalle ya la muestra. Con muchas
+              se desliza, así el detalle no queda perdido allá abajo. */}
+          <div className={`${enDetalleMobile ? "hidden" : ""} ${productos.length === 1 ? "lg:hidden" : "lg:block"} ${
+            productos.length > 9 ? "lg:max-h-[18.5rem] lg:overflow-y-auto lg:rounded-3xl lg:pr-2 lg:[&_button]:shadow-none" : ""}`}>
+            {/* Desde tablet, a la izquierda y del ancho de su texto: estiradas quedaba un hueco
+                enorme en el medio. Con muchas, todas del mismo ancho para leerlas en columnas. */}
+            <ul className={`grid grid-cols-1 gap-3 ${productos.length > 9
+              ? "sm:grid-cols-[repeat(auto-fill,minmax(0,31rem))]"
+              : "sm:flex sm:flex-wrap"}`}>
               {productos.map((p, i) => {
                 const activa = i === selIdx
                 const ubi = tiene(p.ubicacion) ? String(p.ubicacion).trim() : null
                 return (
-                  <li key={p.id}>
+                  <li key={p.id} className="min-w-0 sm:max-w-[34rem]">
                     <button
                       type="button"
                       onClick={() => { setSelId(p.id); setDetalleMobile(true) }}
                       disabled={editingId !== null}
                       aria-current={activa ? "true" : undefined}
-                      className={`flex min-h-[4.5rem] w-full items-center gap-3 rounded-[1.25rem] px-[1.125rem] py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila disabled:cursor-not-allowed disabled:opacity-60 ${
-                        activa ? "bg-subtle shadow-[inset_0_0_0_2px_var(--lila)]" : "hover:bg-subtle/60"
+                      className={`flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-3xl bg-card p-3 pr-4 text-left shadow-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lila disabled:cursor-not-allowed disabled:opacity-60 ${
+                        activa ? "lg:shadow-[inset_0_0_0_2px_var(--lila)]!" : "hover:bg-subtle"
                       }`}
                     >
+                      <Volumen producto={p} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-lg font-bold leading-snug text-foreground [overflow-wrap:anywhere] line-clamp-2">{p.nombre || "Sin nombre"}</span>
+                        <span className="block text-lg font-bold leading-snug text-foreground [overflow-wrap:anywhere]">{p.nombre || "Sin nombre"}</span>
                         {tiene(p.envase) && (
                           <span className="mt-0.5 block truncate text-[0.9375rem] text-foreground-2">{p.envase}</span>
                         )}
                       </span>
                       {ubi && <UbicacionChip valor={ubi} />}
-                      <ChevronRight className={`h-5 w-5 shrink-0 ${activa ? "text-lila" : "text-muted-foreground"}`} aria-hidden="true" />
+                      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden" aria-hidden="true" />
                     </button>
                   </li>
                 )
@@ -515,7 +548,7 @@ export function PresentacionesPanel({ clienteId, productos, onProductosChange }:
         </div>
       )}
 
-      {/* Borrar una presentación es irreversible: se confirma antes. */}
+      {/* Borrar una presentación la saca de la ficha: se confirma antes. */}
       {aEliminar && (
         <ConfirmDialog
           open
@@ -528,8 +561,7 @@ export function PresentacionesPanel({ clienteId, productos, onProductosChange }:
                 {codigoDe(productos, aEliminar)}
                 {aEliminar.nombre ? ` · ${aEliminar.nombre}` : ""}
               </span>{" "}
-              de este cliente. Se pierden sus medidas (lámina, alto, cilindro, cierre), las fotos de su etiqueta y
-              <span className="font-semibold text-foreground"> no se puede deshacer</span>.
+              de este cliente. Deja de verse en el sistema, pero queda guardada con sus medidas y sus fotos.
             </>
           }
           confirmLabel="Sí, eliminar"

@@ -137,7 +137,7 @@ export function KardexCard({ item, refreshKey }: KardexCardProps) {
           {loading ? (
             <div className="space-y-3 pt-3">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-12 animate-pulse rounded-2xl bg-subtle" />
+                <div key={i} className="h-12 animate-pulse rounded-2xl bg-skeleton" />
               ))}
             </div>
           ) : error ? (

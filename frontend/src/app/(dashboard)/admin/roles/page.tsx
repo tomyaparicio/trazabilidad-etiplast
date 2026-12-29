@@ -17,6 +17,7 @@ import {
 import {
   ShieldCheck, Plus, Check, Trash2, Loader2, Lock, AlertCircle, RefreshCw, Save, User,
 } from "lucide-react"
+import { RolesSkeleton } from "./_components/roles-skeleton"
 
 // Vistas/módulos que pertenecen a la sección Administración del sistema. La UI
 // las agrupa aparte y las marca como reservadas: su enforcement queda del lado
@@ -164,10 +165,7 @@ export default function RolesPage() {
           }
         />
       ) : loading ? (
-        <div className="grid gap-5 lg:grid-cols-[22.5rem_1fr]">
-          <div className="h-72 animate-pulse rounded-3xl bg-card shadow-card" />
-          <div className="h-[28rem] animate-pulse rounded-3xl bg-card shadow-card" />
-        </div>
+        <RolesSkeleton />
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[22.5rem_1fr]">
           {/* ── Lista de roles ── */}

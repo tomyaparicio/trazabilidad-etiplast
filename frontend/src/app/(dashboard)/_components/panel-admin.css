@@ -122,3 +122,24 @@
   .pa-gg-g, .pa-gg-e { width: min(22rem, 100cqw, calc((100cqh - 2.5rem) * 1.82)); }
   .pa-nota { flex: none; }
 }
+
+/* ── Celular: accesos en un renglón, números de a dos ── */
+@media (max-width: 639.98px) {
+  .pa-grid { gap: 0.875rem; }
+  .pa-links { gap: 0.875rem; }
+  .pa-lnk { flex-wrap: nowrap; padding: 0.875rem 1rem; gap: 0.875rem; }
+  .pa-lnk .pa-lk-i { width: 3rem; height: 3rem; }
+  .pa-lnk .pa-lk-t { flex: 1 1 0; }
+  .pa-lnk .pa-lk-t b { font-size: 1.125rem; }
+  /* El botón queda en la flecha: la tarjeta entera ya es el enlace. */
+  .pa-lnk .pa-btn { width: 2.75rem; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+  .pa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875rem; }
+  .pa-kpi { padding: 0.875rem 1rem; }
+  .pa-kpi .pa-k-t { font-size: 0.9375rem; line-height: 1.2; min-height: 2.25rem; }
+  .pa-kpi .pa-et-i { width: 2.25rem; height: 2.25rem; }
+  .pa-kpi .pa-k-n { font-size: clamp(1.25rem, 6.2vw, 1.75rem); }
+  /* Se desliza sin barra a la vista y arranca en el mes más nuevo. */
+  .pa-brs-wrap { direction: rtl; scrollbar-width: none; }
+  .pa-brs-wrap::-webkit-scrollbar { display: none; }
+  .pa-brs { direction: ltr; }
+}

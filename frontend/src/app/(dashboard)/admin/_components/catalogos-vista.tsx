@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { AvisoCargando, Skeleton, SkeletonTexto } from "@/components/ui/skeleton"
 import { Plus, Pencil, Trash2, Loader2, AlertTriangle } from "lucide-react"
 
 interface Rubro {
@@ -309,7 +310,7 @@ function FilaCatalogo({ nombre, uso, aria, onEditar, onEliminar }: {
   return (
     <li className="flex min-h-[3.75rem] items-center gap-3 border-t border-border py-2">
       <div className="min-w-0 flex-1 text-base font-semibold text-foreground">{nombre}</div>
-      <span className="w-12 shrink-0 text-right text-base font-bold tabular-nums text-foreground">{uso}</span>
+      <span className="w-8 shrink-0 text-right text-base font-bold tabular-nums text-foreground">{uso}</span>
       <div className="flex shrink-0 gap-1.5">
         <Button size="icon-sm" variant="outline" className="shadow-none" aria-label={`Renombrar ${aria}`} onClick={onEditar}>
           <Pencil />
@@ -341,7 +342,7 @@ function TarjetaCatalogo({ titulo, subtitulo, nuevo, onNuevo, columna, loading, 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-[1.375rem] font-bold text-foreground">{titulo}</h2>
-          <p className="mt-0.5 text-[0.9375rem] text-foreground-2">{subtitulo}</p>
+          <p className="mt-0.5 text-[0.9375rem] text-foreground-2">{loading && !hayFilas ? <SkeletonTexto className="w-36" /> : subtitulo}</p>
         </div>
         <Button onClick={onNuevo}>
           <Plus />
@@ -360,13 +361,18 @@ function TarjetaCatalogo({ titulo, subtitulo, nuevo, onNuevo, columna, loading, 
         <>
           <div className="mt-4 flex items-center gap-3 pb-2 text-sm font-semibold text-muted-foreground">
             <span className="flex-1">Nombre</span>
-            <span className="w-12 text-right">{columna}</span>
-            <span className="w-[5.25rem] shrink-0" aria-hidden />
+            <span className="w-16 shrink-0 text-right">{columna}</span>
+            <span className="w-[5.375rem] shrink-0" aria-hidden />
           </div>
           {loading ? (
-            <div className="space-y-2.5 border-t border-border pt-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-10 animate-pulse rounded-full bg-subtle" />
+            <div className="divide-y divide-border border-t border-border">
+              <AvisoCargando>Cargando {titulo.toLowerCase()}…</AvisoCargando>
+              {["w-2/5", "w-3/5", "w-1/2", "w-2/5", "w-3/5"].map((ancho, i) => (
+                <div key={i} className="flex min-h-[3.75rem] items-center gap-3">
+                  <div className="flex-1"><Skeleton className={`h-4 ${ancho} rounded-full`} /></div>
+                  <Skeleton className="h-4 w-8 shrink-0 rounded-full" />
+                  <Skeleton className="h-8 w-[5.375rem] shrink-0 rounded-full" />
+                </div>
               ))}
             </div>
           ) : !hayFilas ? (
@@ -417,7 +423,7 @@ function RubrosCard() {
         {rubros.map((r) => (
           <FilaCatalogo
             key={r.id}
-            nombre={<Badge variant={rubroVariant(r.nombre)} className="h-9 px-4 text-base font-bold">{r.nombre}</Badge>}
+            nombre={<Badge variant={rubroVariant(r.nombre)} className="h-auto min-h-9 max-w-full whitespace-normal px-4 py-1 text-left text-base font-bold leading-tight">{r.nombre}</Badge>}
             uso={r.cantidad_clientes}
             aria="rubro"
             onEditar={() => setFormRubro(r)}

@@ -101,9 +101,9 @@ export function StockTable({ tipo, refreshKey, onChanged, tabs }: StockTableProp
 
   const columns: ColumnDef<StockItem>[] = [
     {
-      key: "codigo",
+      key: "codigo", movil: "sub",
       header: "Código",
-      skeleton: <div className="h-4 w-16 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-16 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => (
         // El ítem con el kardex abierto se marca con una píldora (la fila «sel» de la maqueta).
         <span className={`ot-code ${kardexItem?.id === i.id ? "rounded-full bg-lila-soft px-2.5 py-1" : ""}`}>
@@ -112,15 +112,15 @@ export function StockTable({ tipo, refreshKey, onChanged, tabs }: StockTableProp
       ),
     },
     {
-      key: "nombre",
+      key: "nombre", movil: "titulo",
       header: "Nombre",
-      skeleton: <div className="h-4 w-32 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-32 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => <span className="text-[1.0625rem] font-bold text-foreground">{i.nombre}</span>,
     },
     {
-      key: "categoria",
+      key: "categoria", movil: "sub",
       header: "Categoría",
-      skeleton: <div className="h-4 w-20 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-20 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => <span className="text-base text-foreground-2">{i.categoria || "—"}</span>,
     },
     {
@@ -128,7 +128,7 @@ export function StockTable({ tipo, refreshKey, onChanged, tabs }: StockTableProp
       header: "Stock actual",
       headerClassName: "text-right",
       cellClassName: "text-right",
-      skeleton: <div className="ml-auto h-4 w-14 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="ml-auto h-4 w-14 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => {
         const bajo = bajoMinimoItem(i)
         return (
@@ -139,6 +139,8 @@ export function StockTable({ tipo, refreshKey, onChanged, tabs }: StockTableProp
           >
             {bajo && <AlertTriangle className="size-[1.125rem] shrink-0" strokeWidth={2} aria-label="Bajo el mínimo" />}
             {nf.format(i.stock_actual ?? 0)}
+            {/* En el celular la unidad va pegada al número, no en su propia fila. */}
+            {i.unidad && <span className="text-base font-semibold text-foreground-2 md:hidden">{i.unidad}</span>}
           </span>
         )
       },
@@ -148,15 +150,15 @@ export function StockTable({ tipo, refreshKey, onChanged, tabs }: StockTableProp
       header: "Mínimo",
       headerClassName: "text-right",
       cellClassName: "text-right",
-      skeleton: <div className="ml-auto h-4 w-12 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="ml-auto h-4 w-12 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => (
         <span className="text-base tabular-nums text-foreground-2">{nf.format(i.stock_minimo ?? 0)}</span>
       ),
     },
     {
-      key: "unidad",
+      key: "unidad", movil: "oculta",
       header: "Unidad",
-      skeleton: <div className="h-4 w-10 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="h-4 w-10 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => <span className="text-base font-semibold text-foreground-2">{i.unidad || "—"}</span>,
     },
     {
@@ -164,7 +166,7 @@ export function StockTable({ tipo, refreshKey, onChanged, tabs }: StockTableProp
       header: "",
       headerClassName: "text-right",
       cellClassName: "text-right",
-      skeleton: <div className="ml-auto h-11 w-32 rounded-full bg-subtle animate-pulse" />,
+      skeleton: <div className="ml-auto h-11 w-32 rounded-full bg-skeleton animate-pulse" />,
       cell: (i) => (
         <div className="flex items-center justify-end gap-2">
           <Button

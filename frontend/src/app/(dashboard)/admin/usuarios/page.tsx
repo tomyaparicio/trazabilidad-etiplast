@@ -117,13 +117,13 @@ export default function AdminUsuariosPage() {
 
   const columns: ColumnDef<UserAdmin>[] = [
     {
-      key: "id",
+      key: "id", movil: "oculta",
       header: "ID",
       cellClassName: "font-mono text-sm text-muted-foreground tabular-nums",
       cell: (u) => u.id,
     },
     {
-      key: "usuario",
+      key: "usuario", movil: "titulo",
       header: "Usuario",
       cell: (u) => (
         <div className="flex items-center gap-3">
@@ -135,12 +135,12 @@ export default function AdminUsuariosPage() {
       ),
     },
     {
-      key: "email",
+      key: "email", movil: "sub",
       header: "Email",
       cell: (u) => <span className="text-base text-foreground-2">{u.email}</span>,
     },
     {
-      key: "rol",
+      key: "rol", movil: "ancho",
       header: "Rol",
       cell: (u) => (
         <Select
@@ -157,7 +157,7 @@ export default function AdminUsuariosPage() {
       ),
     },
     {
-      key: "estado",
+      key: "estado", movil: "aparte",
       header: "Estado",
       cell: (u) =>
         u.is_active ? (
@@ -167,12 +167,12 @@ export default function AdminUsuariosPage() {
         ),
     },
     {
-      key: "acciones",
+      key: "acciones", movil: "acciones",
       header: "Acciones",
       headerClassName: "text-right",
       cellClassName: "text-right",
       cell: (u) => (
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1.5 max-md:[&>*]:h-11 max-md:[&>*]:flex-1 max-md:[&>*]:px-2 md:flex-wrap">
           <Button variant="outline" size="sm" className="shadow-none" onClick={() => setEditUser(u)}>
             Editar
           </Button>
@@ -205,6 +205,7 @@ export default function AdminUsuariosPage() {
       <PageHeader
         title="Usuarios"
         subtitle={`${users.length} usuarios registrados`}
+        cargando={loading && users.length === 0}
         actions={
           <Button onClick={() => setNuevoOpen(true)}>
             <Plus />

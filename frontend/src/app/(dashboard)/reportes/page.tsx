@@ -45,9 +45,7 @@ export default function ReportesPage() {
   // una es «por qué recurso se acumula el trabajo» y la otra «cuánto se produjo
   // por máquina». Compartir el selector mezclaría dos preguntas distintas.
   const [agruparEsperas, setAgruparEsperas] = useState<EsperaAgrupacion>("etapa")
-  const [esperas, setEsperas] = useState<ReporteEsperas>({
-    agrupar: "etapa", filas: [], cuello: null,
-  })
+  const [esperas, setEsperas] = useState<ReporteEsperas | null>(null)
   const [serie, setSerie] = useState<OrdenesSeriePunto[]>([])
   const [topClientes, setTopClientes] = useState<ClienteTop[]>([])
 

@@ -21,11 +21,13 @@ import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
+import { Skeleton } from "@/components/ui/skeleton"
 import { usePermisos } from "@/components/permisos-provider"
 import type { DashboardStats, DashboardFinanzas } from "@/types/database"
 import type { OrdenesSeriePunto } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 import { MESES } from "./_components/piezas"
+import { AdministrativoSkeleton, HUECO_FILTRO } from "./_components/administrativo-skeleton"
 import { TabProduccion } from "./_components/tab-produccion"
 import { TabAdministrativo } from "./_components/tab-administrativo"
 import { TabComercial } from "./_components/tab-comercial"
@@ -130,8 +132,7 @@ export default function DashboardPage() {
   const hoy = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")
   const today = hoy.charAt(0).toUpperCase() + hoy.slice(1)
 
-  if (loading) return <DashboardSkeleton />
-  if (error && !stats) return <DashboardError onRetry={load} />
+  if (error && !stats && !loading) return <DashboardError onRetry={load} />
 
   const header = (
     <PageHeader
@@ -139,14 +140,16 @@ export default function DashboardPage() {
       title="Panel de control"
       grande
       subtitle={today}
+      cargando={!stats}
       // Las pestañas, al medio de la página y en el mismo lugar en las tres.
       centro={<Tabs tabs={tabsVisibles} tab={tab} onChange={setTab} />}
       actions={
         <>
           {/* Filtro de período de finanzas (solo aplica al tab Administrativo) */}
-          {tab === "admin" && (
+          {tab === "admin" && !stats && <><Skeleton className={cn(HUECO_FILTRO, "sm:w-[12rem]")} /><Skeleton className={cn(HUECO_FILTRO, "sm:w-[13.25rem]")} /></>}
+          {tab === "admin" && stats && (
             <>
-              {finLoading && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Cargando el período" />}
+              {finLoading && <Loader2 className="size-5 animate-spin text-muted-foreground max-sm:hidden" aria-label="Cargando el período" />}
               <Filtro rotulo="Año" className="sm:w-[12rem]">
                 <Select
                   value={String(anioF)}
@@ -166,7 +169,7 @@ export default function DashboardPage() {
                   aria-label="Filtrar finanzas por mes"
                   className={filtroDisparador}
                 >
-                  <option value="">Todo el año</option>
+                  <option value="">Todos</option>
                   {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
                 </Select>
               </Filtro>
@@ -176,9 +179,14 @@ export default function DashboardPage() {
             href="/reportes"
             aria-label="Reportes"
             title="Reportes"
-            className="grid size-[3.25rem] shrink-0 place-items-center rounded-full bg-card text-foreground-2 shadow-card transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "flex h-[3.25rem] shrink-0 items-center justify-center gap-2 rounded-full bg-card font-semibold text-foreground-2 sm:size-[3.25rem] shadow-card transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              // En Administrativo ya están Año y Mes en el renglón: en el celular va solo el ícono.
+              tab === "admin" && "max-sm:max-w-[3.25rem]",
+            )}
           >
-            <BarChart3 className="size-5" strokeWidth={2.2} />
+            <BarChart3 className="size-5 shrink-0" strokeWidth={2.2} />
+            {tab !== "admin" && <span className="sm:hidden">Reportes</span>}
           </Link>
           {/* En Administrativo la tarjeta «Nueva orden de trabajo» ya es el acceso. */}
           {tab !== "admin" && puedeCrearOrden && (
@@ -201,7 +209,8 @@ export default function DashboardPage() {
       {/* Sólo el contenido de la pestaña reanima ("emerge") al cambiar (key={tab}) */}
       <div key={tab} className="eti-emerge flex flex-col gap-[1.125rem] xl:[@media(min-height:600px)]:min-h-0 xl:[@media(min-height:600px)]:flex-1">
         {tab === "prod" && <TabProduccion stats={stats} serie={serie} />}
-        {tab === "admin" && <TabAdministrativo fin={fin} anio={anioF} mes={mesF} puedeCrearOrden={puedeCrearOrden} />}
+        {tab === "admin" && !stats && <AdministrativoSkeleton />}
+        {tab === "admin" && stats && <TabAdministrativo fin={fin} anio={anioF} mes={mesF} puedeCrearOrden={puedeCrearOrden} />}
         {tab === "comercial" && <TabComercial stats={stats} />}
       </div>
     </PageContainer>
@@ -216,24 +225,6 @@ function DashboardError({ onRetry }: { onRetry: () => void }) {
         <p className="text-lg font-semibold text-foreground">No se pudo cargar el panel</p>
         <p className="max-w-sm text-base text-foreground-2">El servidor puede estar iniciando (cold-start) o hubo un problema de conexión. Intentá de nuevo.</p>
         <Button onClick={onRetry} variant="outline" className="mt-1 gap-2"><RefreshCw className="size-4" /> Reintentar</Button>
-      </div>
-    </PageContainer>
-  )
-}
-
-function DashboardSkeleton() {
-  return (
-    <PageContainer className="gap-4">
-      <div className="h-[4.5rem] animate-pulse rounded-3xl bg-subtle" />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_28rem]">
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <div className="h-[16rem] animate-pulse rounded-3xl bg-hero opacity-30" />
-            <div className="h-[16rem] animate-pulse rounded-3xl bg-subtle" />
-          </div>
-          <div className="h-[14rem] animate-pulse rounded-3xl bg-subtle" />
-        </div>
-        <div className="h-[31rem] animate-pulse rounded-3xl bg-subtle" />
       </div>
     </PageContainer>
   )

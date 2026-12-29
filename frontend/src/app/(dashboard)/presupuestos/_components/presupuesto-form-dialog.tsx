@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Check, ChevronDown, Loader2, Plus, Search, Trash2 } from "lucide-react"
+import { SkeletonLista } from "@/components/ui/skeleton"
 import { ESTADO_PRESUPUESTO, type PresupuestoRow } from "./presupuestos-table"
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -118,9 +119,7 @@ function ClienteSelector({ value, onSelect, initialName }: {
           </div>
           <div className="max-h-52 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> Buscando...
-              </div>
+              <SkeletonLista aviso="Buscando clientes…" />
             ) : results.length === 0 ? (
               <div className="py-4 text-center text-sm text-muted-foreground">
                 {query ? "Sin resultados" : "Escribí para buscar"}

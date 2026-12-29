@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from "lucide-react"
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react"
 import { api } from "@/lib/api"
 import type { OrdenTrabajo } from "@/lib/api/types"
 import { Button } from "@/components/ui/button"
 import { OrdenFormVista } from "../../_components/orden-form-dialog"
+import { OrdenFormSkeleton } from "../../_components/orden-skeleton"
 
 /** Edición de orden de trabajo (página completa, no diálogo). */
 export default function EditarOrdenPage() {
@@ -35,13 +36,7 @@ export default function EditarOrdenPage() {
   // Editar se abre desde la ficha de la orden: al guardar o cancelar se vuelve a ella.
   const volver = () => router.push(`/ordenes/${id}`)
 
-  if (loading) {
-    return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
+  if (loading) return <OrdenFormSkeleton />
 
   if (error || !orden) {
     return (

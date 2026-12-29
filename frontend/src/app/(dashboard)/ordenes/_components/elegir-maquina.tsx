@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { MarcaAgua } from "@/components/marca-agua"
 import { ChevronLeft, Printer, Sticker, TriangleAlert, type LucideIcon } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
 import type { Maquina } from "@/lib/api/types"
 import { Badge } from "@/components/ui/badge"
@@ -247,12 +248,6 @@ export function ElegirMaquina({ actual = null, onElegir, onCancelar }: Props) {
           </p>
         )}
 
-        {cargando && (
-          <p className="mx-auto max-w-4xl text-center text-[1.0625rem] font-semibold text-foreground-2">
-            Buscando las máquinas…
-          </p>
-        )}
-
         {!cargando && opciones.length === 0 && (
           <p className="mx-auto flex max-w-4xl items-start gap-2.5 rounded-2xl bg-warn-soft px-5 py-4 text-base font-semibold text-foreground">
             <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={2.2} />
@@ -261,6 +256,17 @@ export function ElegirMaquina({ actual = null, onElegir, onCancelar }: Props) {
         )}
 
         <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
+          {cargando && (
+            <>
+              <AvisoCargando>Buscando las máquinas…</AvisoCargando>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex min-h-[13.125rem] flex-col items-center justify-center gap-4 rounded-3xl bg-card p-6 shadow-card">
+                  <Skeleton className="size-16 rounded-full" />
+                  <Skeleton className="h-6 w-3/5 rounded-full" />
+                </div>
+              ))}
+            </>
+          )}
           {opciones.map((o) => {
             /* Por NOMBRE, no por id. Los ids de las tarjetas los arma
                `armarOpciones` —"venus", "reinaflex", "autoadhesiva" o

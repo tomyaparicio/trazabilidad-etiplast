@@ -2,6 +2,7 @@ import * as React from "react"
 import type { LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { SkeletonTexto } from "@/components/ui/skeleton"
 
 /**
  * Encabezado de página del rediseño 2027 (mockup `.tit`): título grande en
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils"
 export function PageHeader({
   title,
   subtitle,
+  cargando = false,
   eyebrow,
   icon: Icon,
   iconClassName,
@@ -23,6 +25,8 @@ export function PageHeader({
 }: {
   title: React.ReactNode
   subtitle?: string
+  /** El subtítulo lleva una cantidad que todavía no llegó: va su molde, no un «0». */
+  cargando?: boolean
   /** Texto chico sobre el título (ej. "Cartera", "Producción"). */
   eyebrow?: string
   /** Ícono opcional: se dibuja en un círculo suave a la izquierda del título. */
@@ -59,11 +63,11 @@ export function PageHeader({
           <h1 className={cn("font-display text-[1.75rem] leading-[1.05] font-bold tracking-tight text-foreground", grande ? "md:text-[3rem]" : "md:text-[2.5rem]")}>
             {title}
           </h1>
-          {subtitle && <p className={cn("mt-1.5 text-base text-foreground-2", grande ? "md:text-[1.1875rem]" : "md:text-[1.0625rem]")}>{subtitle}</p>}
+          {(subtitle || cargando) && <p className={cn("mt-1.5 text-base text-foreground-2", grande ? "md:text-[1.1875rem]" : "md:text-[1.0625rem]")}>{cargando ? <SkeletonTexto /> : subtitle}</p>}
         </div>
       </div>
       {centro && <div className="flex w-full sm:w-auto">{centro}</div>}
-      {actions && <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto xl:justify-self-end">{actions}</div>}
+      {actions && <div className="flex w-full flex-wrap items-center gap-2.5 max-sm:[&>*]:flex-1 max-sm:[&>*]:gap-1.5 max-sm:[&>*]:px-2 max-sm:[&>*]:text-[0.9375rem] sm:w-auto xl:justify-self-end">{actions}</div>}
       {children && <div className="basis-full">{children}</div>}
     </div>
   )

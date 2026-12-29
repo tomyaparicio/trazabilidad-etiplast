@@ -89,7 +89,7 @@ export function Pestanas<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={`flex max-w-full self-start overflow-x-auto rounded-full p-[0.3125rem] ${
+      className={`sin-barra flex max-w-full self-start overflow-x-auto rounded-full p-[0.3125rem] ${
         fondo === "subtle" ? "bg-subtle" : "bg-card shadow-card dark:border dark:border-border"
       }`}
     >

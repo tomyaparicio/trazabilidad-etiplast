@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Check, Loader2 } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
 import type { Parametro } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
@@ -36,9 +37,18 @@ export function ParametrosProduccion() {
 
       {error && <p role="alert" className="text-[0.9375rem] font-semibold text-bad">{error}</p>}
       {!error && parametros === null && (
-        <p className="flex items-center gap-2 text-[0.9375rem] text-foreground-2">
-          <Loader2 className="size-4 animate-spin" /> Cargando…
-        </p>
+        <div className="grid gap-3.5 md:grid-cols-2">
+          <AvisoCargando>Cargando los parámetros…</AvisoCargando>
+          <div className="space-y-2.5 rounded-[1.25rem] bg-subtle p-4">
+            <Skeleton className="h-4 w-2/5 rounded-full" />
+            <Skeleton className="h-3.5 w-full rounded-full" />
+            <Skeleton className="h-3.5 w-3/5 rounded-full" />
+            <div className="flex justify-between gap-3 pt-1.5">
+              <Skeleton className="h-11 w-24 rounded-full" />
+              <Skeleton className="h-11 w-28 rounded-full" />
+            </div>
+          </div>
+        </div>
       )}
 
       <div className="grid gap-3.5 md:grid-cols-2">

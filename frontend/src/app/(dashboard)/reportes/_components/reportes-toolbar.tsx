@@ -21,10 +21,10 @@ export function ReportesToolbar({
   desde, hasta, onDesde, onHasta, onExport, exportDisabled, loading,
 }: ReportesToolbarProps) {
   const pildora =
-    "flex h-[3.375rem] items-center gap-3 rounded-full bg-card px-5 shadow-card dark:border dark:border-border " +
+    "flex h-[3.375rem] w-full items-center gap-3 sm:w-auto rounded-full bg-card px-5 shadow-card dark:border dark:border-border " +
     "focus-within:ring-2 focus-within:ring-ring"
   const inputCls =
-    "min-w-0 bg-transparent text-base font-semibold text-foreground outline-none " +
+    "min-w-0 bg-transparent max-sm:flex-1 max-sm:text-right text-base font-semibold text-foreground outline-none " +
     "disabled:cursor-not-allowed disabled:opacity-50 [color-scheme:light] dark:[color-scheme:dark]"
 
   return (

@@ -22,7 +22,7 @@ import {
 } from "lucide-react"
 import { ClienteAvatar } from "../../facturas/_components/cliente-avatar"
 import { EscanearOrdenButton } from "./escanear-orden-button"
-import type { OrderPrefill } from "@/lib/voice/types"
+import type { OrderPrefill } from "@/types/orden-prefill"
 
 // ─── Helpers de estado ─────────────────────────────────────────────────────
 
@@ -205,10 +205,10 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
 
   const columns: ColumnDef<OrdenTrabajo>[] = [
     {
-      key: "numero",
+      key: "numero", movil: "sub",
       header: "Número",
       headerClassName: "w-32",
-      skeleton: <div className="h-3 w-16 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-3 w-16 rounded-full bg-skeleton animate-pulse" />,
       cell: (orden) => (
         <span className="ot-code font-mono font-semibold text-lila">
           {orden.numero}
@@ -216,10 +216,10 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       ),
     },
     {
-      key: "cliente",
+      key: "cliente", movil: "titulo",
       header: "Cliente",
       
-      skeleton: <div className="h-3 w-36 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-3 w-36 rounded-full bg-skeleton animate-pulse" />,
       cell: (orden) => (
         <span className="flex min-w-0 items-center gap-3">
           <ClienteAvatar nombre={orden.cliente_nombre} className="size-[2.375rem] text-[0.8125rem]" />
@@ -230,10 +230,10 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       ),
     },
     {
-      key: "fecha",
+      key: "fecha", movil: "sub",
       header: "Fecha",
       headerClassName: "w-36",
-      skeleton: <div className="h-3 w-20 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-3 w-20 rounded-full bg-skeleton animate-pulse" />,
       cell: (orden) => (
         <span className="text-foreground-2">
           {orden.fecha ? new Date(orden.fecha + "T00:00:00").toLocaleDateString("es-AR") : "—"}
@@ -241,17 +241,17 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       ),
     },
     {
-      key: "estado",
+      key: "estado", movil: "aparte",
       header: "Estado",
       headerClassName: "w-36",
-      skeleton: <div className="h-5 w-20 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-5 w-20 rounded-full bg-skeleton animate-pulse" />,
       cell: (orden) => estadoBadge(orden.estado),
     },
     {
       key: "donde",
       header: "Dónde está",
       headerClassName: "w-48",
-      skeleton: <div className="h-3 w-20 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-3 w-20 rounded-full bg-skeleton animate-pulse" />,
       cell: (orden) => {
         const lugar = ubicaciones.get(orden.id)
         if (!lugar) {
@@ -261,9 +261,9 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
         return (
           // Pastilla con el ícono del lugar (maqueta «Órdenes»): en qué máquina
           // o etapa está la orden.
-          <span className="inline-flex h-[2.125rem] items-center gap-2 rounded-full bg-subtle px-3 text-[0.9375rem] font-semibold text-foreground">
-            <Icono className="size-[1.125rem] text-lila" strokeWidth={2.2} />
-            {lugar.texto}
+          <span className="inline-flex h-[2.125rem] max-w-full items-center gap-2 whitespace-nowrap rounded-full bg-subtle px-3 text-[0.9375rem] font-semibold text-foreground">
+            <Icono className="size-[1.125rem] shrink-0 text-lila" strokeWidth={2.2} />
+            <span className="truncate">{lugar.texto}</span>
           </span>
         )
       },
@@ -272,9 +272,9 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       key: "cantidad",
       header: "Cantidad",
       headerClassName: "w-28 text-right",
-      skeleton: <div className="h-3 w-12 rounded-full bg-muted animate-pulse" />,
+      skeleton: <div className="h-3 w-12 rounded-full bg-skeleton animate-pulse" />,
       cell: (orden) => (
-        <span className="block text-right font-semibold tabular-nums text-foreground">
+        <span className="block font-semibold tabular-nums md:text-right text-foreground">
           {orden.cantidad != null ? orden.cantidad.toLocaleString("es-AR") : "—"}
         </span>
       ),
@@ -320,6 +320,7 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
       <PageHeader
         title="Órdenes de trabajo"
         subtitle={`${total} orden${total !== 1 ? "es" : ""} registrada${total !== 1 ? "s" : ""}`}
+        cargando={loading && total === 0}
         actions={
           <>
             <EscanearOrdenButton />
@@ -348,7 +349,7 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
         <div
           role="tablist"
           aria-label="Filtrar por estado"
-          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card"
+          className="sin-barra flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-[0.3125rem] shadow-card"
         >
           {ESTADOS.map(({ value, label }) => {
             const activo = estadoFilter === value
@@ -412,7 +413,7 @@ export function OrdenesTable({ initialOrdenes, initialTotal }: Props) {
         open={!!deleteTarget}
         onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}
         title={deleteTarget ? `¿Eliminar la orden ${deleteTarget.numero}?` : "¿Eliminar orden?"}
-        description="Esta acción no se puede deshacer."
+        description="Deja de verse en el sistema, pero queda guardada."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={async () => {

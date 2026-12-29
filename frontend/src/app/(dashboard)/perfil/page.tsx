@@ -6,7 +6,7 @@ import type { UserAdmin } from "@/lib/api/types"
 import { User, Mail, Shield, CheckCircle, XCircle, Hash, TriangleAlert, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { PerfilSkeleton } from "./_components/perfil-skeleton"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 
@@ -46,14 +46,14 @@ function AvatarBlock({ user }: { user: UserAdmin }) {
 
 function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) {
   return (
-    <div className="flex min-h-[4.5rem] items-center justify-between gap-4 border-t border-border px-5 py-4 sm:gap-[1.125rem] sm:px-9 sm:py-5">
-      <div className="flex shrink-0 items-center gap-3.5 text-base font-semibold text-foreground-2 sm:gap-[1.125rem]">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-subtle text-lila">
+    <div className="flex min-h-[4.5rem] items-center justify-between gap-3 border-t border-border px-4 py-3 sm:gap-[1.125rem] sm:px-9 sm:py-5">
+      <div className="flex shrink-0 items-center gap-2.5 text-base font-semibold text-foreground-2 sm:gap-[1.125rem]">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-lila sm:size-12">
           <Icon className="size-5" strokeWidth={1.75} />
         </span>
         <span>{label}</span>
       </div>
-      <div className="min-w-0 text-right text-[1.0625rem] font-semibold break-words text-foreground sm:text-[1.1875rem]">{value}</div>
+      <div className="min-w-0 text-right text-base font-semibold [overflow-wrap:anywhere] text-foreground sm:text-[1.1875rem]">{value}</div>
     </div>
   )
 }
@@ -81,26 +81,7 @@ export default function PerfilPage() {
         {/* ── Header ── */}
         <PageHeader title="Mi perfil" subtitle="Información de tu cuenta" />
 
-        {loading && (
-          <div className="overflow-hidden rounded-3xl bg-card shadow-card dark:border dark:border-border">
-            <div className="flex items-center gap-5 p-5 sm:p-[2rem_2.25rem]">
-              <Skeleton className="size-20 shrink-0 rounded-full sm:size-24" />
-              <div className="space-y-2.5">
-                <Skeleton className="h-6 w-44 rounded-full" />
-                <Skeleton className="h-4 w-56 rounded-full" />
-              </div>
-            </div>
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex min-h-[4.5rem] items-center justify-between gap-4 border-t border-border px-5 py-4 sm:px-9">
-                <div className="flex items-center gap-4">
-                  <Skeleton className="size-12 rounded-full" />
-                  <Skeleton className="h-4 w-28 rounded-full" />
-                </div>
-                <Skeleton className="h-4 w-24 rounded-full" />
-              </div>
-            ))}
-          </div>
-        )}
+        {loading && <PerfilSkeleton />}
 
         {error && !loading && (
           <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 text-center shadow-card dark:border dark:border-border">

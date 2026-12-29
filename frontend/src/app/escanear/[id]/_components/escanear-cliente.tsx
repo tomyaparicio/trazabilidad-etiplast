@@ -32,6 +32,7 @@ import {
 import { fechaCorta } from "@/lib/fechas"
 import { refrescarTablero } from "@/lib/use-tablero"
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, ListChecks, Loader2, PackageCheck, ScanLine, Wrench } from "lucide-react"
+import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
 import { LogoMark } from "@/components/logo-mark"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -230,12 +231,7 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
   /* ── Pantallas completas ─────────────────────────────────────────────── */
 
   if (cargando) {
-    return (
-      <Pantalla>
-        <Loader2 className="h-14 w-14 animate-spin text-primary" />
-        <p className="text-xl font-bold text-foreground">Abriendo la orden…</p>
-      </Pantalla>
-    )
+    return <MarcoMolde />
   }
 
   if (!orden) {
@@ -257,7 +253,7 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
     <button
       type="button"
       onClick={() => setCorrigiendo(true)}
-      className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[1.25rem] px-4 text-[1.125rem] font-semibold text-foreground-2 ring-[1.5px] ring-inset ring-border transition active:scale-[0.98]"
+      className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[1.25rem] px-4 py-2.5 text-[1.125rem] font-semibold leading-tight text-foreground-2 ring-[1.5px] ring-inset ring-border transition active:scale-[0.98]"
     >
       <ListChecks className="size-[1.375rem] shrink-0" strokeWidth={2.2} />
       Me equivoqué de paso: elegir el correcto
@@ -645,7 +641,7 @@ function Marco({ orden, children }: { orden: OrdenTrabajo; children: React.React
         <header className="relative isolate flex flex-col gap-1.5 overflow-clip rounded-[1.75rem] bg-hero px-[1.375rem] py-5 text-white">
           <MarcaAgua />
           <div className="flex items-center justify-between gap-2.5">
-            <p className="font-display text-[1.625rem] font-bold leading-tight tracking-[-0.015em]">Orden {orden.numero}</p>
+            <p className="font-display text-[1.625rem] font-bold leading-tight tracking-[-0.015em]">Orden <span className="whitespace-nowrap">{orden.numero}</span></p>
             <span className="inline-flex h-[1.875rem] shrink-0 items-center gap-[0.4375rem] rounded-full bg-white/20 px-3 text-sm font-semibold">
               <span className="size-2 rounded-full bg-gold" />
               {ESTADO_LABEL[orden.estado] ?? orden.estado}
@@ -664,6 +660,40 @@ function Marco({ orden, children }: { orden: OrdenTrabajo; children: React.React
         </header>
 
         {children}
+      </div>
+    </div>
+  )
+}
+
+/** La misma pantalla mientras llega la orden: el bloque azul y los tres pasos. */
+function MarcoMolde() {
+  const hueco = "rounded-full bg-white/20"
+  return (
+    <div className="flex min-h-dvh flex-col bg-background px-4 pb-10 pt-[1.125rem]">
+      <AvisoCargando>Abriendo la orden…</AvisoCargando>
+      <div className="mx-auto flex w-full max-w-[28.75rem] flex-1 flex-col gap-4 md:max-w-[32rem]">
+        <div className="flex items-center gap-2.5">
+          <LogoMark className="size-10 text-brand dark:text-white" />
+          <span className="font-brand text-2xl font-bold lowercase leading-none text-foreground">etiplast</span>
+        </div>
+        <div className="flex flex-col gap-3.5 rounded-[1.75rem] bg-hero px-[1.375rem] py-5">
+          <div className="flex items-center justify-between gap-2.5">
+            <Skeleton className={`h-7 w-2/5 ${hueco}`} />
+            <Skeleton className={`h-[1.875rem] w-28 ${hueco}`} />
+          </div>
+          <Skeleton className={`h-5 w-4/5 ${hueco}`} />
+          <Skeleton className={`h-4 w-3/5 ${hueco}`} />
+        </div>
+        <Skeleton className="mx-1 mt-2 h-8 w-3/5 rounded-xl" />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex min-h-[5.5rem] items-center gap-4 rounded-[1.5rem] bg-card px-[1.125rem] py-4 shadow-card">
+            <Skeleton className="size-14 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-2.5">
+              <Skeleton className="h-5 w-2/5 rounded-full" />
+              <Skeleton className="h-3.5 w-3/5 rounded-full" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )
