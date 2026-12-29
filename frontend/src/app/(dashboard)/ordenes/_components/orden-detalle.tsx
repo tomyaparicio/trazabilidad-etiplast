@@ -9,7 +9,7 @@ import {
   VolverPasoDialog, destinosAdelante, destinosVolver, type PasoElegible,
 } from "@/components/volver-paso-dialog"
 import { api } from "@/lib/api"
-import { desdeHace, fechaCorta } from "@/lib/fechas"
+import { desdeHaceCorto, fechaCorta } from "@/lib/fechas"
 import {
   PASOS_DE_PLANTA, PASOS_ORDENADOS, TITULO_PASO,
   type ClavePaso, type EstadoOrden, type OrdenTrabajo, type QcRegistro, type ResultadoQc,
@@ -104,7 +104,7 @@ const ICONO_PASO: Record<ClavePaso, LucideIcon> = {
   finalizado:    Check,
 }
 
-/** «Tomás Aparicio» → «Tomás A.»: cabe en el mosaico y se lee igual en la planta. */
+/** «Tomás Aparicio» → «Tomás A.»: cabe bajo el paso y se lee igual en la planta. */
 function nombreCorto(nombre?: string | null): string {
   const p = (nombre ?? "").trim().split(/\s+/).filter(Boolean)
   if (p.length === 0) return ""
@@ -114,11 +114,17 @@ function nombreCorto(nombre?: string | null): string {
 /** «11/12» a partir de un día suelto o un momento ISO (la maqueta no lleva el año). */
 const diaMes = (iso: string | null | undefined) => (iso ? fechaCorta(iso).slice(0, 5) : "")
 
+/** «hace 13 días», «hace 2 h 15 min», «recién». */
+const hace = (iso: string | null) => {
+  const c = desdeHaceCorto(iso)
+  return c && c !== "recién" ? `hace ${c}` : c
+}
+
 /** Une las partes que existan con « · ». */
 const unir = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(" · ")
 
 /**
- * En qué paso está la orden, para pintar los cinco mosaicos.
+ * En qué paso está la orden, para pintar los cinco pasos.
  *
  * La fuente buena es el tablero de planta (`claveActual`: en qué paso lo
  * encontró). Si la orden no aparece ahí —el tablero trae sólo las 20 más
@@ -163,7 +169,7 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
         `${orden.producto_volumen_cantidad} ${orden.producto_volumen_unidad ?? ""}`.trim())
     : null
 
-  // Lo que cada mosaico dice debajo del nombre: cuándo y quién, o «Todavía no».
+  // Lo que cada paso dice debajo del nombre: cuándo y quién, o «Todavía no».
   const detalle = (i: number, st: EstadoPaso): string => {
     if (st === "falta") return "Todavía no"
     return detalleHecho(i, st) || "Sin cargar"
@@ -176,11 +182,11 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
         return unir(diaMes(orden.fecha_extrusion), nombreCorto(orden.operador_extrusion))
       case "impresion":
         return st === "ahora" && ubicacion
-          ? unir(desdeHace(ubicacion.desde), nombreCorto(ubicacion.operario))
+          ? unir(hace(ubicacion.desde), nombreCorto(ubicacion.operario))
           : unir(diaMes(orden.fecha_impresion), nombreCorto(orden.operador_impresion))
       case "troquelado":
         return st === "ahora" && ubicacion
-          ? unir(desdeHace(ubicacion.desde), nombreCorto(ubicacion.operario))
+          ? unir(hace(ubicacion.desde), nombreCorto(ubicacion.operario))
           : unir(diaMes(orden.fecha_troquelado), nombreCorto(orden.operador_troquelado))
       case "finalizado":
         return unir(diaMes(orden.fecha_cierre), nombreCorto(orden.operador_cierre))
@@ -195,7 +201,7 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
         {ubicacion?.enMaquina && (
           <span className="inline-flex h-[2.125rem] items-center gap-2 rounded-full bg-white/15 px-3.5 text-[0.9375rem] font-semibold">
             <i className="size-[0.5625rem] rounded-full bg-gold" />
-            {unir(`En ${ubicacion.lugar}`, desdeHace(ubicacion.desde))}
+            {unir(`En ${ubicacion.lugar}`, hace(ubicacion.desde))}
           </span>
         )}
       </div>
@@ -215,7 +221,7 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
       </p>
 
       {/* «Cambiar proceso»: un solo botón. Los pasos se tocan SÓLO después de
-          apretarlo, así nadie cambia una orden por tocar un mosaico sin querer. */}
+          apretarlo, así nadie cambia una orden por tocar un paso sin querer. */}
       {onElegirPaso && elegibles.length > 0 ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
           <p className="min-h-11 content-center text-base font-semibold" aria-live="polite">
@@ -236,7 +242,9 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
         </div>
       ) : <div className="mt-2" />}
 
-      <ol className="mt-2 grid grid-cols-2 gap-2.5 md:grid-cols-5">
+      {/* El recorrido en una línea: blanca hasta donde llegó la orden, apagada
+          en lo que falta. En el celular baja; desde `md` va de costado. */}
+      <ol className="-mx-2.5 mt-2 grid gap-1.5 md:grid-cols-5">
         {PASOS_ORDENADOS.map((clave, i) => {
           const st = estadoDe(i)
           const Icono = ICONO_PASO[clave]
@@ -245,34 +253,46 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
           // arrancar.
           const destino: PasoElegible = clave === "orden_trabajo" ? "sin_arrancar" : clave
           const tocable = cambiando && !!onElegirPaso && st !== "ahora" && elegibles.includes(destino)
-          const clases = `flex h-full w-full flex-col gap-2.5 rounded-[1.125rem] p-3.5 text-left ${
-            st === "ahora" ? "bg-white text-[#1D206B]" : st === "falta" ? "bg-white/10 opacity-70" : "bg-white/10"
-          }`
+          const clases = "flex h-full w-full items-center gap-3.5 rounded-[1.125rem] p-2.5 text-left md:flex-col md:items-start md:gap-3"
           const contenido = (
             <>
-              <span className="flex items-start justify-between gap-2">
-                <span className={`grid size-9 place-items-center rounded-full ${
-                  st === "ahora" ? "bg-[#1D206B] text-white" : st === "hecho" ? "bg-white text-[#1D206B]" : "bg-white/15"
-                }`}>
-                  {st === "hecho" ? <Check className="size-[1.125rem]" strokeWidth={2.6} /> : <Icono className="size-[1.125rem]" strokeWidth={2.2} />}
-                </span>
+              <span className={`grid size-11 shrink-0 place-items-center rounded-full ${
+                st === "ahora" ? "bg-white text-[#1D206B] ring-[0.375rem] ring-white/25"
+                : st === "hecho" ? "bg-white text-[#1D206B]"
+                : "border-2 border-white/35 text-white/80"
+              }`}>
+                {st === "hecho" ? <Check className="size-5" strokeWidth={2.8} /> : <Icono className="size-5" strokeWidth={2.2} />}
               </span>
-              <span>
-                <b className="block text-[0.9375rem] font-bold leading-tight">{TITULO_PASO[clave]}</b>
-                <small className={`mt-0.5 block text-sm ${st === "ahora" ? "text-[#1D206B]" : "opacity-85"}`}>
+              <span className="min-w-0">
+                <b className={`block leading-tight ${
+                  st === "ahora" ? "text-xl font-bold" : st === "hecho" ? "text-[1.0625rem] font-bold" : "text-[1.0625rem] font-semibold text-white/80"
+                }`}>
+                  {TITULO_PASO[clave]}
+                </b>
+                <small className={`mt-0.5 block text-[0.9375rem] ${st === "falta" ? "text-white/75" : "text-white/90"}`}>
                   {detalle(i, st)}
                 </small>
               </span>
             </>
           )
           return (
-            <li key={clave} aria-current={st === "ahora" ? "step" : undefined}>
+            <li key={clave} className="relative" aria-current={st === "ahora" ? "step" : undefined}>
+              {/* El tramo hasta el paso siguiente: del borde de este círculo al
+                  del próximo (círculo 2.75rem, relleno 0.625rem, separación 0.375rem). */}
+              {i < PASOS_ORDENADOS.length - 1 && (
+                <span
+                  aria-hidden
+                  className={`pointer-events-none absolute -bottom-4 left-[1.875rem] top-[3.375rem] w-1 md:-right-4 md:bottom-auto md:left-[3.375rem] md:top-[1.875rem] md:h-1 md:w-auto ${
+                    estadoDe(i + 1) === "falta" ? "bg-white/25" : "bg-white"
+                  }`}
+                />
+              )}
               {tocable ? (
                 <button
                   type="button"
                   onClick={() => onElegirPaso(destino)}
                   title={`Dejar la orden en ${TITULO_PASO[clave]}`}
-                  className={`${clases} cursor-pointer opacity-100 outline-2 -outline-offset-2 outline-dashed outline-white/70 transition-colors hover:bg-white/25 hover:outline-solid hover:outline-white focus-visible:outline-solid focus-visible:outline-white`}
+                  className={`${clases} cursor-pointer outline-2 -outline-offset-2 outline-dashed outline-white/70 transition-colors hover:bg-white/15 hover:outline-solid hover:outline-white focus-visible:outline-solid focus-visible:outline-white`}
                 >
                   {contenido}
                 </button>
@@ -459,7 +479,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
   const { can } = usePermisos()
   // El paso que se tocó para dejar la orden ahí (null: diálogo cerrado).
   const [eligiendo, setEligiendo] = useState<PasoElegible | null>(null)
-  // «Cambiar proceso» apretado: los mosaicos de los pasos se pueden tocar.
+  // «Cambiar proceso» apretado: los pasos se pueden tocar.
   const [cambiando, setCambiando] = useState(false)
   // Lo mismo que exige el escaneo: quien puede marcar un paso puede corregirlo.
   const puedeElegir = can("ordenes:editar")
@@ -471,7 +491,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
     d ? new Date(d + "T00:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "long", year: "numeric" }) : null
 
   // Dónde está la orden AHORA, del tablero de planta: alimenta el «En ReinaFlex ·
-  // hace 3 h» y el mosaico «ahora» del recorrido. Si la consulta falla el
+  // hace 3 h» y el paso «ahora» del recorrido. Si la consulta falla el
   // recorrido se deduce de la propia orden (ver `recorrido`): no vale romper el detalle.
   const [ubicacion, setUbicacion] = useState<{
     clave: ClavePaso; lugar: string; desde: string | null; operario: string | null; enMaquina: boolean

@@ -49,12 +49,17 @@ export function OrdenSkeleton() {
             <Skeleton className={`h-5 w-3/5 max-w-80 ${HUECO}`} />
             <Skeleton className="h-14 w-60 max-w-full bg-white/20 sm:h-20 sm:w-80" />
             <Skeleton className={`h-4 w-2/5 max-w-64 ${HUECO}`} />
-            <div className="mt-8 grid grid-cols-2 gap-2.5 md:grid-cols-5">
+            <div className="-mx-2.5 mt-8 grid gap-1.5 md:grid-cols-5">
               {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="space-y-3 rounded-[1.125rem] bg-white/10 p-3.5">
-                  <Skeleton className="size-9 rounded-full bg-white/20" />
-                  <Skeleton className={`h-4 w-4/5 ${HUECO}`} />
-                  <Skeleton className={`h-3 w-3/5 ${HUECO}`} />
+                <div key={i} className="relative flex items-center gap-3.5 p-2.5 md:flex-col md:items-start md:gap-3">
+                  <Skeleton className="size-11 shrink-0 rounded-full bg-white/20" />
+                  <div className="w-full space-y-2 py-1">
+                    <Skeleton className={`h-4 w-32 max-w-full ${HUECO}`} />
+                    <Skeleton className={`h-3.5 w-24 max-w-full ${HUECO}`} />
+                  </div>
+                  {i < 4 && (
+                    <span className="absolute -bottom-4 left-[1.875rem] top-[3.375rem] w-1 bg-white/20 md:-right-4 md:bottom-auto md:left-[3.375rem] md:top-[1.875rem] md:h-1 md:w-auto" />
+                  )}
                 </div>
               ))}
             </div>
