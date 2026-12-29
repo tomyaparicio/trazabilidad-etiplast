@@ -5,22 +5,24 @@
  * «PanelProd» del canvas. Muestra la planta EN VIVO al frente:
  *
  *  - «En la planta ahora» (azul): los cinco pasos del recorrido con su total.
+ *    Tocando uno se ve qué órdenes tiene (ordenes-del-paso.tsx).
  *  - «En máquina ahora» (lo más grande): una tarjeta por lugar de trabajo, en
  *    el orden del recorrido — extrusión, cada impresora, troquelado. En
  *    extrusión y troquelado las máquinas son intercambiables, así que puede
  *    haber VARIAS órdenes a la vez: esas tarjetas son una lista.
- *  - A la derecha, «Para revisar» (trabadas entre dos etapas y sin escanear) y
- *    «Por arrancar» (emitidas que todavía no entraron a la planta).
+ *  - A la derecha, «Esperando la etapa siguiente» (trabadas entre dos etapas) y «Por arrancar»
+ *    (las que nadie escaneó todavía: el mismo primer paso de la franja azul).
  *  - Abajo, chico: órdenes activas, por estado y las últimas.
  *
  * La planta sale de `useTablero()` (`GET /api/produccion/tablero`, se refresca
  * sola); el resumen de abajo, de las estadísticas del panel. Medidas y nombres
  * de clase en panel-prod.css.
  */
+import { useState } from "react"
 import Link from "next/link"
 import { MarcaAgua } from "@/components/marca-agua"
 import {
-  ArrowLeftRight, ArrowUpRight, Check, ChevronRight, ClipboardList, Droplet, Layers, ScanLine, Scissors,
+  ArrowLeftRight, ArrowUpRight, Check, ChevronRight, ClipboardList, Droplet, Layers, Scissors,
 } from "lucide-react"
 import {
   PASOS_DE_PLANTA, SIGUIENTE_DE, estaTrabada,
@@ -32,6 +34,7 @@ import { desdeHaceCorto } from "@/lib/fechas"
 import { cn } from "@/lib/utils"
 import { AvisoCargando, Skeleton, SkeletonTexto } from "@/components/ui/skeleton"
 import { MESES_LARGOS, NumAnim, iniciales, mesDe, nf, nombreCorto } from "./piezas"
+import { OrdenesDelPaso } from "./ordenes-del-paso"
 import "./panel-admin.css"
 import "./panel-prod.css"
 
@@ -77,7 +80,7 @@ export function TabProduccion({ stats, serie }: { stats: DashboardStats | null; 
       <Recorrido datos={datos} falló={falló} />
       <EnMaquina datos={datos} aviso={aviso} />
       <div className="pp-lado">
-        <ParaRevisar datos={datos} aviso={aviso} />
+        <EsperandoEtapa datos={datos} aviso={aviso} />
         <PorArrancar datos={datos} aviso={aviso} />
       </div>
       <div className="pp-res">
@@ -156,6 +159,10 @@ function MiniMolde() {
 
 function Recorrido({ datos, falló }: { datos: TableroProduccion | null; falló: boolean }) {
   const pasos = datos?.pasos ?? []
+  // El último paso tocado se conserva al cerrar: la ventana se va con su
+  // contenido puesto, sin quedar en blanco durante la animación.
+  const [elegido, setElegido] = useState<ClavePaso>("orden_trabajo")
+  const [abierto, setAbierto] = useState(false)
 
   const sub = (clave: ClavePaso): string => {
     const p = pasos.find((x) => x.clave === clave)
@@ -187,18 +194,38 @@ function Recorrido({ datos, falló }: { datos: TableroProduccion | null; falló:
         {claves.map((k, i) => {
           const Ic = ICONO[k]
           const total = pasos.find((p) => p.clave === k)?.total
+          const contenido = (
+            <>
+              <span className="pp-p-i"><Ic strokeWidth={2.2} aria-hidden /></span>
+              <b className="pa-gr">{datos ? nf.format(total ?? 0) : falló ? "—" : <SkeletonTexto className="w-[1em] rounded-lg bg-white/20" />}</b>
+              <span><strong>{titulo[k]}</strong><small>{datos ? sub(k) : falló ? " " : <SkeletonTexto className="w-24 bg-white/20" />}</small></span>
+            </>
+          )
           return (
             <div key={k} className="contents">
               {i > 0 && <ChevronRight className="pp-sep" strokeWidth={2.4} aria-hidden />}
-              <div className="pp-paso">
-                <span className="pp-p-i"><Ic strokeWidth={2.2} aria-hidden /></span>
-                <b className="pa-gr">{datos ? nf.format(total ?? 0) : falló ? "—" : <SkeletonTexto className="w-[1em] rounded-lg bg-white/20" />}</b>
-                <span><strong>{titulo[k]}</strong><small>{datos ? sub(k) : falló ? " " : <SkeletonTexto className="w-24 bg-white/20" />}</small></span>
-              </div>
+              {total ? (
+                <button
+                  type="button"
+                  className="pp-paso toca"
+                  aria-haspopup="dialog"
+                  onClick={() => { setElegido(k); setAbierto(true) }}
+                >
+                  {contenido}
+                </button>
+              ) : (
+                <div className="pp-paso">{contenido}</div>
+              )}
             </div>
           )
         })}
       </div>
+      <OrdenesDelPaso
+        paso={pasos.find((p) => p.clave === elegido) ?? null}
+        titulo={titulo[elegido]}
+        abierto={abierto}
+        onCerrar={() => setAbierto(false)}
+      />
     </section>
   )
 }
@@ -344,26 +371,31 @@ function Etapa({ clave, nombre, ordenes, aviso }: {
   )
 }
 
-// ── Para revisar ────────────────────────────────────────────────────────────
+// ── Esperando la etapa siguiente ────────────────────────────────────────────────────────────
 
-function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso: string | null }) {
+/**
+ * Sólo las trabadas: pasaron por una máquina y nadie las escaneó en la
+ * siguiente. No usa `sin_ubicar`: ahí caen también las recién cargadas (el alta
+ * las deja «en proceso» de entrada) y las mismas trabadas otra vez, así que
+ * marcaba como perdida a toda orden nueva y repetía las demás.
+ */
+function EsperandoEtapa({ datos, aviso }: { datos: TableroProduccion | null; aviso: string | null }) {
   const trabadas = (datos?.pasos ?? [])
     .filter((p) => PASOS_DE_PLANTA.includes(p.clave))
     .flatMap((p) => p.ordenes.filter((o) => estaTrabada(p.clave, o.en_maquina)).map((orden) => ({ orden, paso: p })))
     // La que hace más que espera, arriba: es la que hay que ir a buscar.
     .sort((a, b) => msDe(a.orden.desde) - msDe(b.orden.desde))
-  const sinUbicar = datos?.sin_ubicar ?? []
-  const total = trabadas.length + (datos?.resumen?.sin_ubicar ?? sinUbicar.length)
+  const total = trabadas.length
 
   return (
-    <section className="pa-card pp-box" aria-label="Para revisar">
+    <section className="pa-card pp-box" aria-label="Esperando la etapa siguiente">
       <div className="pa-ch">
-        <h2 className="pa-tt">Para revisar<small>{datos ? plural(total, "orden", "órdenes") : <Subtitulo aviso={aviso} />}</small></h2>
+        <h2 className="pa-tt">Esperando la etapa siguiente<small>{datos ? plural(total, "orden", "órdenes") : <Subtitulo aviso={aviso} />}</small></h2>
       </div>
       {!datos ? (
         aviso ? <p className="pp-nada">{aviso}</p> : <FilasMolde filas={2} />
       ) : total === 0 ? (
-        <p className="pp-nada">Ninguna orden quedó trabada entre dos máquinas ni sin escanear.</p>
+        <p className="pp-nada">Ninguna orden quedó trabada entre dos máquinas.</p>
       ) : (
         <div className="pp-lista">
           {trabadas.map(({ orden, paso }) => (
@@ -376,16 +408,6 @@ function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
               <em><Hace iso={orden.desde} /></em>
             </Link>
           ))}
-          {sinUbicar.map((o) => (
-            <Link key={`s-${o.id}`} href={ficha(o.id)} className="pp-fila">
-              <span className="pp-f-i bad"><ScanLine strokeWidth={2.2} aria-hidden /></span>
-              <div>
-                <b><span className="pp-ot">{o.numero}</span> · {o.cliente ?? "Sin cliente"}</b>
-                <small>Sin escanear: no se sabe dónde está</small>
-              </div>
-              <em><span className="pp-chip bad">Revisar</span></em>
-            </Link>
-          ))}
         </div>
       )}
     </section>
@@ -395,8 +417,9 @@ function ParaRevisar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
 // ── Por arrancar ────────────────────────────────────────────────────────────
 
 function PorArrancar({ datos, aviso }: { datos: TableroProduccion | null; aviso: string | null }) {
-  const lista = datos?.pendientes ?? []
-  const total = datos?.resumen?.pendientes_total ?? lista.length
+  const paso = datos?.pasos.find((p) => p.clave === "orden_trabajo")
+  const lista = paso?.ordenes ?? []
+  const total = paso?.total ?? 0
 
   return (
     <section className="pa-card pp-box" aria-label="Por arrancar">
@@ -423,7 +446,7 @@ function PorArrancar({ datos, aviso }: { datos: TableroProduccion | null; aviso:
                   {o.cantidad != null && ` · ${nf.format(o.cantidad)} u.`}
                 </small>
               </div>
-              <em><Hace iso={o.fecha} /></em>
+              <em><Hace iso={o.desde} /></em>
             </Link>
           ))}
         </div>
