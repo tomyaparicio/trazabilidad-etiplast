@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { api } from "@/lib/api"
+import type { ClientesFiltros } from "@/lib/api/types"
 import type { Cliente, Filtros } from "@/types/database"
 
 const PER_PAGE = 10
@@ -31,6 +32,10 @@ export function useClientes() {
   const [rubro, setRubroState] = useState("")
   const [provincia, setProvinciaState] = useState("")
   const [razonSocial, setRazonSocialState] = useState("")
+  // Salen de las ÓRDENES del cliente: él no guarda ni fecha ni responsable.
+  const [anio, setAnioState] = useState("")
+  const [mes, setMesState] = useState("")
+  const [responsable, setResponsableState] = useState("")
   const [page, setPage] = useState(1)
   const [sortBy, setSortBy] = useState("marca")
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -54,6 +59,17 @@ export function useClientes() {
     return () => clearTimeout(debounceRef.current)
   }, [search])
 
+  // Lo que se está viendo. Lo usan la lista y el Excel, para que coincidan.
+  const activos = useMemo<ClientesFiltros>(() => ({
+    search: debouncedSearch.trim() || undefined,
+    rubro: rubro || undefined,
+    provincia: provincia || undefined,
+    razon_social: razonSocial || undefined,
+    year: Number(anio) || undefined,
+    month: Number(mes) || undefined,
+    responsable_id: Number(responsable) || undefined,
+  }), [debouncedSearch, rubro, provincia, razonSocial, anio, mes, responsable])
+
   const fetchClientes = useCallback(async () => {
     const pedido = ++ultimoPedido.current
     setLoading(true)
@@ -62,10 +78,7 @@ export function useClientes() {
       const res = await api.clientes.list({
         page,
         per_page: PER_PAGE,
-        search: debouncedSearch.trim() || undefined,
-        rubro: rubro || undefined,
-        provincia: provincia || undefined,
-        razon_social: razonSocial || undefined,
+        ...activos,
         sort_by: sortBy,
         sort_dir: sortDir,
       })
@@ -77,7 +90,7 @@ export function useClientes() {
     } finally {
       if (pedido === ultimoPedido.current) setLoading(false)
     }
-  }, [page, debouncedSearch, rubro, provincia, razonSocial, sortBy, sortDir])
+  }, [page, activos, sortBy, sortDir])
 
   useEffect(() => {
     fetchClientes()
@@ -88,8 +101,19 @@ export function useClientes() {
   const setRubro = useCallback((v: string) => { setRubroState(v); setPage(1) }, [])
   const setProvincia = useCallback((v: string) => { setProvinciaState(v); setPage(1) }, [])
   const setRazonSocial = useCallback((v: string) => { setRazonSocialState(v); setPage(1) }, [])
+  // Un mes suelto juntaría los marzos de todos los años: sin año se va también.
+  const setAnio = useCallback((v: string) => { setAnioState(v); if (!v) setMesState(""); setPage(1) }, [])
+  // Y elegir el mes primero pone solo el último año con órdenes.
+  const ultimoAnio = filtros.anios_ordenes?.[0]
+  const setMes = useCallback((v: string) => {
+    setMesState(v)
+    if (v && ultimoAnio) setAnioState((a) => a || String(ultimoAnio))
+    setPage(1)
+  }, [ultimoAnio])
+  const setResponsable = useCallback((v: string) => { setResponsableState(v); setPage(1) }, [])
   const clearFilters = useCallback(() => {
-    setSearchState(""); setRubroState(""); setProvinciaState(""); setRazonSocialState(""); setPage(1)
+    setSearchState(""); setRubroState(""); setProvinciaState(""); setRazonSocialState("")
+    setAnioState(""); setMesState(""); setResponsableState(""); setPage(1)
   }, [])
 
   const toggleSort = useCallback((key: string) => {
@@ -110,7 +134,9 @@ export function useClientes() {
     clientes, total, loading, error, filtros, perPage: PER_PAGE,
     search, setSearch, rubro, setRubro, provincia, setProvincia,
     razonSocial, setRazonSocial,
-    clearFilters, hasFilters: Boolean(search || rubro || provincia || razonSocial),
+    anio, setAnio, mes, setMes, responsable, setResponsable,
+    activos, clearFilters,
+    hasFilters: Boolean(search || rubro || provincia || razonSocial || anio || mes || responsable),
     page, setPage, sortBy, sortDir, toggleSort,
     refetch: fetchClientes, onCreated, onUpdated, onDeleted,
   }

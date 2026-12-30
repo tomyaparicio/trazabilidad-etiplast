@@ -162,6 +162,11 @@ export interface Filtros {
   envases: string[]
   /** Sólo las razones sociales que algún cliente usa (catálogo + texto libre legacy). */
   razones_sociales: string[]
+  /** Años con alguna orden, del último al primero. Opcional, igual que
+   *  `responsables`: al publicar, la pantalla puede salir antes que el servidor. */
+  anios_ordenes?: number[]
+  /** Quienes tienen alguna orden a cargo. */
+  responsables?: { id: number; nombre: string }[]
   /** Valores ya usados en presentaciones, por frecuencia — sugerencias de carga. */
   laminas: string[]
   ubicaciones: string[]

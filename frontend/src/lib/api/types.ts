@@ -23,14 +23,22 @@ export type ClientesListResponse = {
   total_pages: number
 }
 
-export type ClientesListParams = {
-  page?: number
-  per_page?: number
+/** Los filtros de Clientes: valen igual para la lista y para el Excel. */
+export type ClientesFiltros = {
   search?: string
   rubro?: string
   provincia?: string
   /** Razón social exacta, o SIN_RAZON_SOCIAL para los clientes que no tienen. */
   razon_social?: string
+  /** Por sus órdenes: marcas con al menos una que cumpla las tres a la vez. */
+  year?: number
+  month?: number
+  responsable_id?: number
+}
+
+export type ClientesListParams = ClientesFiltros & {
+  page?: number
+  per_page?: number
   sort_by?: string
   sort_dir?: "asc" | "desc"
 }

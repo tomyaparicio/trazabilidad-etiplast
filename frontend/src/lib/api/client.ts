@@ -7,7 +7,7 @@
 
 import type {
   EtapaProduccion,
-  Cliente, ClienteProducto, ClientesListParams, ClientesListResponse, FotoEtiqueta,
+  Cliente, ClienteProducto, ClientesFiltros, ClientesListParams, ClientesListResponse, FotoEtiqueta,
   DashboardStats, DashboardFinanzas, Filtros,
   RazonSocial,
   UserAdmin, CreateUserRequest, UpdateUserRequest,
@@ -140,9 +140,9 @@ export const api = {
     /** Pone o cambia la foto de perfil de la marca (`foto` va en bytes, ya achicada). */
     subirFoto: (id: number, foto: Blob) =>
       request<{ foto_url: string }>(`/api/clientes/${id}/foto`, { method: "PUT", archivo: foto }),
-    /** Descarga la base completa como .xlsx (planilla "Datos Clientes"). */
-    exportExcel: async (): Promise<void> => {
-      const res = await fetch("/api/backend/clientes/export/excel", { credentials: "include" })
+    /** Descarga los clientes como .xlsx (planilla "Datos Clientes"): todos o los de los filtros. */
+    exportExcel: async (filtros?: ClientesFiltros): Promise<void> => {
+      const res = await fetch(buildPath("/api/clientes/export/excel", filtros), { credentials: "include" })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error((data as { detail?: string }).detail || `Error ${res.status}`)

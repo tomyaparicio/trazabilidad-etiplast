@@ -2,20 +2,19 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Building2, FileSpreadsheet, Loader2, PackageCheck, Plus, RefreshCw, Search, TriangleAlert, UsersRound, X } from "lucide-react"
+import { Building2, FileSpreadsheet, Loader2, PackageCheck, Plus, RefreshCw, TriangleAlert, UsersRound } from "lucide-react"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Select } from "@/components/ui/select"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState } from "@/components/ui/empty-state"
 import { usePermisos } from "@/components/permisos-provider"
+import { MESES_LARGOS } from "../../_components/piezas"
 import { useClientes } from "../_hooks/use-clientes"
 import { ClientesTable } from "./clientes-table"
 import { ClienteNuevoDialog } from "./cliente-nuevo-dialog"
-import { RazonSocialFilter } from "./razon-social-filter"
+import { ClientesFiltros } from "./clientes-filtros"
 
 const nf = new Intl.NumberFormat("es-AR")
 
@@ -34,14 +33,24 @@ export function ClientesView() {
     if (exportando) return
     setExportando(true)
     try {
-      await api.clientes.exportExcel()
-      toast.success("Planilla descargada")
+      await api.clientes.exportExcel(c.activos)
+      toast.success(c.hasFilters ? "Planilla descargada con lo que filtraste" : "Planilla descargada")
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : "No se pudo exportar la planilla")
     } finally {
       setExportando(false)
     }
   }
+
+  // Los filtros de órdenes dichos en palabras: «con órdenes en marzo de 2026, a
+  // cargo de Ana». Es lo que explica por qué aparece cada marca.
+  const aCargo = c.filtros.responsables?.find((r) => String(r.id) === c.responsable)?.nombre
+  const conOrdenes = (c.anio || c.mes || c.responsable) && [
+    "con órdenes",
+    c.mes ? ` en ${[MESES_LARGOS[Number(c.mes) - 1], c.anio].filter(Boolean).join(" de ")}` : c.anio && ` en ${c.anio}`,
+    aCargo && `${c.anio || c.mes ? "," : ""} a cargo de ${aCargo}`,
+  ].filter(Boolean).join("")
+  const otrosFiltros = c.search || c.rubro || c.provincia || c.razonSocial
 
   const conRazonSocial = c.clientes.filter((cliente) => cliente.razon_social_id || cliente.razon_social).length
   const conProductos = c.clientes.filter((cliente) => cliente.productos?.length || cliente.producto).length
@@ -52,9 +61,6 @@ export function ClientesView() {
   // <span> y no <Skeleton> (que es un <div>): va dentro de un <p> y HTML no
   // deja poner un <div> adentro de un párrafo.
   const molde = <span aria-hidden className="inline-block h-[0.8em] w-[1.6em] animate-pulse rounded-lg bg-skeleton align-middle" />
-
-  // Mismo molde para el buscador y los filtros: píldora blanca con sombra, 50px (mockup `.busq` / `.filt`).
-  const pildora = "h-[3.125rem] rounded-full border-0 bg-card shadow-card text-[0.9375rem] font-semibold focus-visible:bg-card dark:border dark:border-border"
 
   return (
     <PageContainer>
@@ -76,42 +82,7 @@ export function ClientesView() {
         }
       />
 
-      {/* Buscador + filtros (en celular: una columna) */}
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center">
-        <div className="relative lg:min-w-[16.25rem] lg:flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search" autoComplete="off" value={c.search}
-            onChange={(e) => c.setSearch(e.target.value)}
-            placeholder="Buscar marca, razón social, localidad o producto…"
-            className={`${pildora} pl-[3.25rem] pr-5 font-normal`}
-          />
-        </div>
-        <RazonSocialFilter
-          value={c.razonSocial}
-          onChange={c.setRazonSocial}
-          opciones={c.filtros.razones_sociales}
-        />
-        <div className="grid grid-cols-2 gap-2.5 lg:contents">
-        <div className="min-w-0 lg:w-56">
-          <Select value={c.rubro} onChange={(e) => c.setRubro(e.target.value)} aria-label="Filtrar por rubro" className={`${pildora} px-5`}>
-            <option value="">Rubro</option>
-            {c.filtros.rubros.map((r) => <option key={r} value={r}>{r}</option>)}
-          </Select>
-        </div>
-        <div className="min-w-0 lg:w-56">
-          <Select value={c.provincia} onChange={(e) => c.setProvincia(e.target.value)} aria-label="Filtrar por provincia" className={`${pildora} px-5`}>
-            <option value="">Provincia</option>
-            {c.filtros.provincias.map((p) => <option key={p} value={p}>{p}</option>)}
-          </Select>
-        </div>
-        </div>
-        {c.hasFilters && (
-          <Button variant="outline" onClick={c.clearFilters} aria-label="Limpiar filtros" className="shrink-0">
-            <X /> Limpiar
-          </Button>
-        )}
-      </div>
+      <ClientesFiltros c={c} />
 
       {/* Resumen de cartera: 3 tarjetas bento (mockup `.kpis`) */}
       <section className="kpis grid gap-5 md:grid-cols-3">
@@ -121,7 +92,7 @@ export function ClientesView() {
             <span className="flex size-9 items-center justify-center rounded-full bg-subtle text-lila"><UsersRound className="size-[1.1875rem]" /></span>
           </div>
           <p className="stat-num">{primeraCarga ? molde : nf.format(c.total)}</p>
-          <p className="text-[0.9375rem] text-foreground-2">{c.hasFilters ? "coinciden con los filtros activos" : "marcas registradas en el sistema"}</p>
+          <p className="text-[0.9375rem] text-foreground-2">{conOrdenes ? `${c.total === 1 ? "marca" : "marcas"} ${conOrdenes}` : c.hasFilters ? "coinciden con los filtros activos" : "marcas registradas en el sistema"}</p>
         </div>
 
         <div className="stat-card flex flex-col gap-2 p-[1.125rem_1.25rem]">
@@ -172,6 +143,9 @@ export function ClientesView() {
           sortBy={c.sortBy} sortDir={c.sortDir} onSort={c.toggleSort}
           onRowClick={(cli) => router.push(`/clientes/${cli.id}`)}
           page={c.page} perPage={c.perPage} total={c.total} onPageChange={c.setPage}
+          vacio={conOrdenes
+            ? `No hay marcas ${conOrdenes}${otrosFiltros ? ", con los demás filtros que pusiste" : ""}`
+            : "No se encontraron clientes con los filtros aplicados"}
         />
       )}
 
