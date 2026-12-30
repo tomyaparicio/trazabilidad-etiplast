@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+import { COOKIE_SESION, leerSesion } from "@/lib/api/sesion"
 
 export async function GET() {
-  const cookieStore = await cookies()
-  const token = cookieStore.get("auth-token")?.value
+  const sesion = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
 
-  if (!token) {
+  if (!sesion) {
     return NextResponse.json({ detail: "No autorizado" }, { status: 401 })
   }
 
   try {
-    const res = await fetch(`${API_URL}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const res = await fetch(`${sesion.api}/auth/me`, {
+      headers: { Authorization: `Bearer ${sesion.token}` },
       cache: "no-store",
     })
     const data = await res.json().catch(() => ({}))

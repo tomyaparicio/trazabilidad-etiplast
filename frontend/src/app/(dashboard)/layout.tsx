@@ -1,13 +1,14 @@
 import { cookies } from "next/headers"
 import { DashboardShell } from "@/components/dashboard-shell"
+import { COOKIE_SESION, leerSesion } from "@/lib/api/sesion"
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const cookieStore = await cookies()
-  const token = cookieStore.get("auth-token")?.value
+  const sesion = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
+  const token = sesion?.token
 
   let userEmail: string | undefined
   let userRole: string | undefined
@@ -25,7 +26,7 @@ export default async function DashboardLayout({
   } catch { /* ignorar si el token es inválido */ }
 
   return (
-    <DashboardShell userEmail={userEmail} userRole={userRole} userName={userName}>
+    <DashboardShell userEmail={userEmail} userRole={userRole} userName={userName} conAsistente={!sesion?.demo}>
       <main className="flex-1 overflow-auto min-w-0">
         {children}
         {/* Aire al final, para que el botón del asistente no tape lo último de la página. */}

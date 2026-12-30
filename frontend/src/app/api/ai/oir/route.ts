@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
+import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
 import { abrirSesion } from "@/lib/asistente/servidor"
 import { hayOido, pasarATexto } from "@/lib/asistente/voz"
 
@@ -18,8 +19,9 @@ export async function POST(request: NextRequest) {
 
   try {
     // Con la sesión comprobada contra el sistema: cada audio gasta crédito.
-    const token = (await cookies()).get("auth-token")?.value
-    if (!token || !(await abrirSesion(token))) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 })
+    const web = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
+    if (web?.demo) return NextResponse.json({ error: SIN_IA_EN_DEMO }, { status: 403 })
+    if (!web || !(await abrirSesion(web.token))) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 })
     const audio = await request.arrayBuffer()
     if (!audio.byteLength || audio.byteLength > MAXIMO) return NextResponse.json({ error: "El audio no sirve." }, { status: 400 })
     const texto = await pasarATexto(new Blob([audio], { type: tipo }), request.signal)

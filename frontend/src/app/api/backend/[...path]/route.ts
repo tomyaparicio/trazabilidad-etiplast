@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+import { COOKIE_SESION, leerSesion } from "@/lib/api/sesion"
 
 export async function GET(
   request: NextRequest,
@@ -40,13 +40,12 @@ async function proxy(
   const pathStr = path.join("/")
   const url = new URL(request.url)
   const search = url.searchParams.toString()
-  const targetUrl = `${API_URL}/api/${pathStr}${search ? `?${search}` : ""}`
 
-  const cookieStore = await cookies()
-  const token = cookieStore.get("auth-token")?.value
-  if (!token) {
+  const sesion = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
+  if (!sesion) {
     return NextResponse.json({ detail: "No autorizado" }, { status: 401 })
   }
+  const targetUrl = `${sesion.api}/api/${pathStr}${search ? `?${search}` : ""}`
 
   // Una foto o un PDF (subida de la etiqueta) viaja en bytes, tal cual: leerlo
   // como texto lo rompería. Todo lo demás sigue siendo JSON, como siempre.
@@ -54,7 +53,7 @@ async function proxy(
   const esArchivo = tipoPedido.startsWith("image/") || tipoPedido === "application/pdf"
 
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${sesion.token}`,
     "Content-Type": esArchivo ? tipoPedido : "application/json",
   }
 

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk"
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
+import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
 import { herramientasDe, REGLAS, situacion } from "@/lib/asistente/instrucciones"
 import {
   abrirPantalla, abrirSesion, accionPedida, consultar, ErrorParaClaude, guardar, preparar, type Sesion,
@@ -200,8 +201,10 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
 }
 
 export async function POST(request: NextRequest) {
-  const token = (await cookies()).get("auth-token")?.value
-  if (!token) return NextResponse.json({ error: "Tu sesión venció. Volvé a ingresar." }, { status: 401 })
+  const web = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
+  if (!web) return NextResponse.json({ error: "Tu sesión venció. Volvé a ingresar." }, { status: 401 })
+  if (web.demo) return NextResponse.json({ error: SIN_IA_EN_DEMO }, { status: 403 })
+  const { token } = web
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error("[asistente] ANTHROPIC_API_KEY no configurada")
     return NextResponse.json({ error: SIN_SERVICIO }, { status: 503 })

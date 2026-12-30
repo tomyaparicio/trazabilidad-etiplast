@@ -3,6 +3,8 @@ import { betaJSONSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/beta/json-
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
+import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
 // Leer una hoja lleva varios segundos: Claude la mira entera antes de contestar.
@@ -132,11 +134,12 @@ async function verificarSesion(token: string): Promise<"ok" | "invalida" | "sin-
 }
 
 export async function POST(request: NextRequest) {
-  const cookieStore = await cookies()
-  const token = cookieStore.get("auth-token")?.value
-  if (!token) {
+  const web = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
+  if (!web) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 })
   }
+  if (web.demo) return NextResponse.json({ error: SIN_IA_EN_DEMO }, { status: 403 })
+  const { token } = web
 
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error("[escanear-orden] ANTHROPIC_API_KEY no configurada")
