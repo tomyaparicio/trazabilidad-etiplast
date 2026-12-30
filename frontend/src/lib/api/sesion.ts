@@ -13,7 +13,8 @@
 const REAL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 /** Sin esta variable no hay demostración y todo funciona como siempre. */
 const DEMO = process.env.DEMO_API_URL || ""
-const CUENTA_DEMO = "demo@etiplast.local"
+/** La del instructivo y la del operario del guion: las dos las crea `seed_demo.py`. */
+const CUENTAS_DEMO = ["demo@etiplast.local", "operario@etiplast.local"]
 /** Un JWT siempre empieza con «eyJ»: no se puede confundir con esto. */
 const MARCA = "demo_"
 
@@ -23,7 +24,7 @@ export type SesionWeb = { token: string; api: string; demo: boolean }
 
 /** Dónde se comprueba el correo y la contraseña, y cómo se guarda la sesión. */
 export function destinoDelLogin(email: unknown): { api: string; demo: boolean; cookie: (token: string) => string } {
-  const demo = !!DEMO && typeof email === "string" && email.trim().toLowerCase() === CUENTA_DEMO
+  const demo = !!DEMO && typeof email === "string" && CUENTAS_DEMO.includes(email.trim().toLowerCase())
   return demo
     ? { api: DEMO, demo, cookie: (t) => MARCA + t }
     : { api: REAL, demo, cookie: (t) => t }
