@@ -1056,20 +1056,27 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 />
               </div>
 
-              {/* ACÁ IBA «FECHA COMPROMETIDA CON EL CLIENTE», y se sacó de la
-                  pantalla a pedido.
+              {/* El plazo pactado con el cliente. Se había sacado el 18/11
+                  (88f6ae3) y volvió a pedido el 30/12: es el ÚNICO lugar donde
+                  se carga, y sin él no hay contra qué medir si el pedido sale
+                  en término.
 
-                  LO QUE SE SACÓ ES EL CAMPO, NO EL DATO. `fecha_comprometida`
-                  sigue en el estado del formulario y sigue viajando en el
-                  payload, así que editar una orden que ya tiene plazo cargado
-                  NO se lo borra. La columna, el reporte de cumplimiento de
-                  plazos y el «Entregar» de la ficha impresa quedan intactos.
-
-                  LO QUE SÍ CAMBIA: esta pantalla era el ÚNICO lugar donde el
-                  plazo se cargaba —el panel de la orden lo muestra, no lo
-                  edita—, así que las órdenes nuevas van a entrar sin plazo y
-                  el indicador de cumplimiento se queda sin datos frescos.
-                  Volver a ponerlo es descomentar un bloque. */}
+                  Opcional a propósito: hay pedidos que entran sin plazo
+                  acordado, y obligar a inventar uno arruinaría esa medición. */}
+              <label>
+                <span className={ROTULO}>Fecha comprometida con el cliente</span>
+                <Input
+                  type="date"
+                  value={form.fecha_comprometida}
+                  min={form.fecha}
+                  onChange={(e) => set("fecha_comprometida", e.target.value)}
+                />
+                <span className="mt-1.5 block text-[0.875rem] font-semibold text-foreground-2">
+                  {form.fecha_comprometida
+                    ? "Contra esta fecha se mide si el pedido salió en término."
+                    : "Sin esta fecha no se puede avisar si el pedido viene atrasado."}
+                </span>
+              </label>
             </div>
 
             <div className="mt-5">
@@ -1408,6 +1415,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                     sufijo="etiquetas"
                   />
                   <DatoResumen label="Fecha" valor={fechaLegible(form.fecha)} />
+                  <DatoResumen label="Comprometida con el cliente" valor={form.fecha_comprometida ? fechaLegible(form.fecha_comprometida) : null} />
                   <DatoResumen
                     label="Responsable"
                     valor={responsable ? (responsable.nombre_completo || responsable.email) : null}
