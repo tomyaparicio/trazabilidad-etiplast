@@ -169,6 +169,10 @@ export type Contexto = {
   nombres?: Record<string, string>
   /** Cómo se llama hoy lo que un cambio de id reemplaza. */
   nombresAntes?: Record<string, string>
+  /** Otro nombre para un dato, cuando la pantalla lo llama distinto. */
+  etiquetas?: Record<string, string>
+  /** Mostrar también lo que queda vacío: la persona pidió borrarlo. */
+  conVacios?: boolean
   /** Datos que completó el sistema. */
   automaticos?: ReadonlySet<string>
 }
@@ -186,9 +190,9 @@ export function filas(accion: Accion, cuerpo: Datos, ctx: Contexto = {}): FilaTa
   for (const k of [...orden.filter((k) => !auto(k)), ...orden.filter(auto)]) {
     const campo = campos[k]
     if (ctx.antes && igual(campo, ctx.antes[k], cuerpo[k])) continue
-    if (!ctx.antes && (vacio(cuerpo[k]) || (Array.isArray(cuerpo[k]) && !(cuerpo[k] as unknown[]).length))) continue
+    if (!ctx.antes && !ctx.conVacios && (vacio(cuerpo[k]) || (Array.isArray(cuerpo[k]) && !(cuerpo[k] as unknown[]).length))) continue
     salida.push({
-      etiqueta: campo.items?.type === "object" ? "Renglones" : (ETIQUETAS[k] ?? k),
+      etiqueta: campo.items?.type === "object" ? "Renglones" : (ctx.etiquetas?.[k] ?? ETIQUETAS[k] ?? k),
       ...(ctx.antes && { antes: ctx.nombresAntes?.[k] ?? mostrar(k, campo, ctx.antes[k]) }),
       despues: ctx.nombres?.[k] ?? mostrar(k, campo, cuerpo[k]),
       ...(auto(k) && { automatica: true }),

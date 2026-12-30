@@ -6,6 +6,8 @@
  * quedarse muda.
  */
 
+import type { LlenarOrden } from "@/lib/orden-en-pantalla"
+
 /**
  * Un dato de la tarjeta de confirmación. Con `antes`, es un cambio.
  * `automatica`: no lo dijo la persona, lo completó el sistema desde la ficha.
@@ -36,8 +38,10 @@ export type EventoAsistente =
   | { tipo: "confirmar"; tarjetas: Tarjeta[]; resultados: unknown[] }
   /** Cómo salió cada cambio confirmado. `ok: null` = no se sabe (se cortó en el medio). */
   | { tipo: "hecho"; id: string; ok: boolean | null; texto: string; enlace?: Enlace }
-  | { tipo: "ir"; ruta: string }
+  | { tipo: "ir"; enlace: Enlace }
   | { tipo: "enlace"; enlace: Enlace }
+  /** Llenar los casilleros de la orden que está en pantalla. No guarda nada. */
+  | { tipo: "rellenar"; llenar: LlenarOrden; filas: FilaTarjeta[]; completa: boolean }
   | { tipo: "error"; texto: string }
   | { tipo: "fin" }
 
@@ -50,6 +54,10 @@ export type PedidoAsistente = {
   /** Lo dijo por el micrófono y va a escuchar la respuesta: conviene corta. */
   hablado?: boolean
   pantalla?: string
+  /** Hay algo a medio cargar en esa pantalla: no se la cambia sin que la persona lo decida. */
+  sinGuardar?: boolean
+  /** Los casilleros de la orden que tiene abierta, como están ahora. Con `orden_id`, la está editando. */
+  orden?: Record<string, unknown>
   /** Respuesta a las tarjetas que estaban esperando. */
   pendiente?: {
     /** `null` = se cortó la conexión después de confirmar y no se sabe si se guardó. */

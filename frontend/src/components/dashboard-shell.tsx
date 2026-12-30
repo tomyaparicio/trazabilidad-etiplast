@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useState } from "react"
 import { Toaster } from "sonner"
 import { TopNav } from "@/components/top-nav"
 import { BotonAsistente } from "@/components/asistente/boton-asistente"
-import { hayFormulario, PanelAsistente } from "@/components/asistente/panel-asistente"
+import { PanelAsistente } from "@/components/asistente/panel-asistente"
+import { loQueSePierde } from "@/lib/sin-guardar"
 import { AccesorioSeguro } from "@/components/accesorio-seguro"
 import { useTheme } from "@/components/theme-provider"
 import { PermisosProvider } from "@/components/permisos-provider"
@@ -28,8 +29,8 @@ export function DashboardShell({ userEmail, userName, userRole, conAsistente = t
 
   const cerrarAsistente = useCallback(() => setAsistente(false), [])
   const alGuardar = useCallback(() => {
-    // Con un formulario a medio llenar no: recargar borraría lo que escribieron.
-    if (!hayFormulario(window.location.pathname)) setVersion((v) => v + 1)
+    // Con algo a medio cargar no: recargar borraría lo que escribieron.
+    if (!loQueSePierde()) setVersion((v) => v + 1)
   }, [])
 
   // Ctrl + Espacio abre y cierra el asistente desde cualquier pantalla.

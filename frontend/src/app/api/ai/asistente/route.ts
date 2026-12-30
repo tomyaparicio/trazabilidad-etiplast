@@ -5,7 +5,7 @@ import { cookies } from "next/headers"
 import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
 import { herramientasDe, REGLAS, situacion } from "@/lib/asistente/instrucciones"
 import {
-  abrirPantalla, abrirSesion, accionPedida, consultar, ErrorParaClaude, guardar, preparar, type Sesion,
+  abrirPantalla, abrirSesion, accionesDe, accionPedida, casillerosDe, consultar, ErrorParaClaude, guardar, preparar, rellenarOrden, type Sesion,
 } from "@/lib/asistente/servidor"
 import type { Datos } from "@/lib/asistente/tarjetas"
 import type { EventoAsistente, PedidoAsistente, Tarjeta } from "@/lib/asistente/tipos"
@@ -57,6 +57,7 @@ function pedidoValido(p: unknown): p is PedidoAsistente {
   if (!x.historial.every((m) => (m?.role === "user" || m?.role === "assistant") && (typeof m.content === "string" || Array.isArray(m.content)))) return false
   if (x.mensaje !== undefined && (typeof x.mensaje !== "string" || x.mensaje.length > 8000)) return false
   if (x.pendiente && !(Array.isArray(x.pendiente.resultados) && Array.isArray(x.pendiente.tarjetas))) return false
+  if (x.orden !== undefined && (typeof x.orden !== "object" || x.orden === null || Array.isArray(x.orden))) return false
   return !!x.mensaje?.trim() || !!x.pendiente
 }
 
@@ -82,7 +83,7 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
   }
 
   const dicho = p.mensaje?.trim()
-    ? [{ type: "text" as const, text: `${situacion(s, p.pantalla, p.hablado === true)}\n${p.mensaje.trim()}` }]
+    ? [{ type: "text" as const, text: `${situacion(s, p)}\n${p.mensaje.trim()}` }]
     : []
 
   // ── 1. Lo que la persona contestó a las tarjetas ───────────────────────────
@@ -111,6 +112,10 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
   } else {
     throw new ErrorParaClaude("No hay nada para confirmar.")
   }
+
+  /** Los casilleros de la orden que tiene en pantalla, con lo que se les va sumando. */
+  let orden: Datos | undefined = p.orden
+  const llena = accionesDe(s.permisos).some((a) => a.nombre === "ordenes_rellenar")
 
   // ── 2. La charla: Claude pide, el sistema contesta ─────────────────────────
   for (let vuelta = 0; vuelta < VUELTAS; vuelta++) {
@@ -161,18 +166,45 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
 
     const respuestas: Resultado[] = []
     const tarjetas: Tarjeta[] = []
-    await Promise.all(usos.map(async (uso) => {
+    const hacer = async (uso: Uso) => {
       try {
         if (uso.name === "abrir_pantalla") {
           const enlace = abrirPantalla(s, uso.input)
-          avisar(enlace.nuevaPestana ? { tipo: "enlace", enlace } : { tipo: "ir", ruta: enlace.ruta })
+          avisar({ tipo: enlace.nuevaPestana ? "enlace" : "ir", enlace })
+          if (!enlace.nuevaPestana && enlace.ruta !== p.pantalla && !p.sinGuardar) {
+            const { pantalla, id } = uso.input as { pantalla: string; id?: number }
+            orden = pantalla === "orden_nueva" ? {} : pantalla === "orden_editar" ? await casillerosDe(s, id) : undefined
+          }
           respuestas.push(resultado(uso.id, enlace.nuevaPestana
             ? "La persona tiene un botón en la charla para abrir la hoja. Decile que lo toque."
-            : "Pantalla abierta."))
+            : enlace.ruta === p.pantalla
+              ? "Ya está en esa pantalla."
+              : p.sinGuardar === true
+                ? `NO se abrió: tiene algo sin guardar en la pantalla y se perdería. En la charla ya le quedó ese aviso con un botón para salir igual. No digas que la abriste.${p.hablado === true ? " Contáselo, que te está escuchando." : " No repitas el aviso."}`
+                : "Pantalla abierta."))
           return
         }
         const datos = uso.input as Datos
         const accion = accionPedida(s, uso.name, datos)
+        // Guardarla por otro lado dejaría la pantalla abierta con los mismos datos: se cargaría dos veces, o se pisaría.
+        if (llena && orden && (orden.orden_id ? accion.nombre === "ordenes_modificar" && datos.id === orden.orden_id : accion.nombre === "ordenes_crear")) {
+          throw new ErrorParaClaude("Tiene esa orden abierta en la pantalla: llenala con ordenes_rellenar. La guarda la persona con el botón del último paso.")
+        }
+        if (accion.clase === "pantalla") {
+          if (!orden && p.sinGuardar === true) {
+            throw new ErrorParaClaude("No se puede abrir la carga de la orden: tiene otra cosa sin guardar en la pantalla. Pedile que la termine o la cierre.")
+          }
+          avisar({ tipo: "paso", texto: accion.titulo })
+          const lista = await rellenarOrden(s, accion, datos, orden ?? {})
+          if (!orden) avisar({ tipo: "ir", enlace: abrirPantalla(s, { pantalla: "orden_nueva" }) })
+          avisar(lista.evento)
+          orden = lista.queda
+          respuestas.push(resultado(uso.id, `Casilleros llenos, SIN guardar. En la charla ya ve qué se llenó. ${
+            lista.faltan.length
+              ? `Falta: ${lista.faltan.join(", ")}.`
+              : `No falta nada: que la revise y toque «${orden.orden_id ? "Guardar cambios" : "Crear orden"}» en el último paso.`}`))
+          return
+        }
         if (accion.clase === "lectura") {
           avisar({ tipo: "paso", texto: accion.titulo })
           respuestas.push(resultado(uso.id, await consultar(s, accion, datos)))
@@ -184,7 +216,11 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
         if (!(e instanceof ErrorParaClaude)) console.error(`[asistente] ${uso.name}:`, e)
         respuestas.push(resultado(uso.id, e instanceof Error ? e.message : "Falló", true))
       }
-    }))
+    }
+    // Primero las pantallas: llenar una orden depende de cuál quedó abierta.
+    const abre = (u: Uso) => u.name === "abrir_pantalla"
+    for (const u of usos.filter(abre)) await hacer(u)
+    await Promise.all(usos.filter((u) => !abre(u)).map(hacer))
 
     if (tarjetas.length) {
       entregar()

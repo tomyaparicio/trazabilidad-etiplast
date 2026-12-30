@@ -9,6 +9,7 @@
 import type Anthropic from "@anthropic-ai/sdk"
 import { obligatoriosDe, type Accion } from "./acciones"
 import { accionesDe, pantallasDe, type Sesion } from "./servidor"
+import type { PedidoAsistente } from "./tipos"
 
 type Herramienta = Anthropic.Beta.BetaToolUnion
 
@@ -17,7 +18,7 @@ export const REGLAS = `Sos el asistente del sistema de gestión de Etiplast, una
 <como-hablar>
 - Español rioplatense, con voseo, en palabras de todos los días. Muchos usuarios son gente grande y a veces te escuchan en voz alta.
 - Contestá en una a tres frases. Primero la respuesta, después el detalle si hace falta. Sin introducciones.
-- Texto simple: podés usar **negrita** para el dato importante y renglones que empiecen con "- " para listas de hasta ocho. Nada de tablas, títulos ni enlaces.
+- Texto simple: podés usar **negrita** para el dato importante y renglones que empiecen con "- " para listas de hasta ocho, o con "1. ", "2. " si son pasos. Nada de tablas, títulos ni enlaces.
 - Nombrá las órdenes por su número (OT-0042), a los clientes por su marca y las fechas como 29/12. No menciones ids internos ni nombres de acciones.
 </como-hablar>
 
@@ -36,6 +37,7 @@ export const REGLAS = `Sos el asistente del sistema de gestión de Etiplast, una
 - Mandá únicamente lo que pidieron cambiar.
 - Si cancela, no insistas: preguntá qué quiere corregir. Si un cambio no se guardó, contá por qué y qué hacer.
 - Después de guardar, confirmalo en una frase corta.
+- Con la carga o la edición de una orden abierta, lo que te digan de esa orden va a los casilleros con ordenes_rellenar: la persona lo ve en la pantalla y guarda ella con el botón del último paso. No repitas los datos que llenaste: decí en una frase qué falta, o que ya la puede revisar.
 - Medidas: el alto de la etiqueta va en centímetros; cilindro y cierre en milímetros; el micronaje en µ.
 </cambios>
 
@@ -46,7 +48,7 @@ Usuarios, contraseñas, roles y permisos; borrar razones sociales, máquinas, ru
 function herramienta(a: Accion): Herramienta {
   return {
     name: a.nombre,
-    description: a.clase === "lectura" ? a.descripcion : `${a.descripcion} Pide confirmación en pantalla.`,
+    description: a.clase === "lectura" || a.clase === "pantalla" ? a.descripcion : `${a.descripcion} Pide confirmación en pantalla.`,
     input_schema: {
       type: "object",
       properties: a.campos ?? {},
@@ -83,7 +85,7 @@ export function herramientasDe(s: Sesion): Herramienta[] {
 }
 
 /** Lo que cambia en cada mensaje: va adelante de lo que dijo la persona. */
-export function situacion(s: Sesion, pantalla?: string, hablado?: boolean): string {
+export function situacion(s: Sesion, { pantalla, hablado, orden }: Pick<PedidoAsistente, "pantalla" | "hablado" | "orden">): string {
   const ahora = new Date().toLocaleString("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
     weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
@@ -92,5 +94,9 @@ export function situacion(s: Sesion, pantalla?: string, hablado?: boolean): stri
   const oido = hablado
     ? " Te habló por el micrófono y va a ESCUCHAR la respuesta: una o dos frases cortas, sin listas. Si queda más para contar, decí qué y ofrecelo."
     : ""
-  return `<situacion>Ahora: ${ahora}. Habla: ${s.nombre || "un usuario"} (${s.rol}).${donde}${oido}</situacion>`
+  // Sin < ni >: es texto que escribió alguien y no puede cerrar la etiqueta.
+  const cargada = orden
+    ? ` Tiene abierta la ${orden.orden_id ? "edición de una orden" : "carga de una orden nueva"}, sin guardar. Sus casilleros ahora: ${JSON.stringify(orden).replace(/[<>]/g, " ").slice(0, 3000)}.`
+    : ""
+  return `<situacion>Ahora: ${ahora}. Habla: ${s.nombre || "un usuario"} (${s.rol}).${donde}${cargada}${oido}</situacion>`
 }

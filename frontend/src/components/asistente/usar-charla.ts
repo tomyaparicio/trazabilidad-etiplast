@@ -10,7 +10,9 @@
  */
 
 import { useCallback, useRef, useState } from "react"
-import type { Enlace, EventoAsistente, MensajeApi, PedidoAsistente, Tarjeta } from "@/lib/asistente/tipos"
+import type { Enlace, EventoAsistente, FilaTarjeta, MensajeApi, PedidoAsistente, Tarjeta } from "@/lib/asistente/tipos"
+import { llenarOrden, ordenEnPantalla } from "@/lib/orden-en-pantalla"
+import { loQueSePierde } from "@/lib/sin-guardar"
 
 export type Hecho = { ok: boolean | null; texto: string; enlace?: Enlace }
 
@@ -18,7 +20,10 @@ export type Renglon =
   | { id: number; de: "persona"; texto: string }
   | { id: number; de: "asistente"; texto: string }
   | { id: number; de: "tarjetas"; tarjetas: Tarjeta[]; estado: "espera" | "guardando" | "cancelada" | "lista"; hechos: Record<string, Hecho> }
-  | { id: number; de: "enlace"; enlace: Enlace }
+  /** `aviso`: qué se pierde si se toca. */
+  | { id: number; de: "enlace"; enlace: Enlace; aviso?: string }
+  /** Casilleros que llenó en la orden que está en pantalla. */
+  | { id: number; de: "llenado"; filas: FilaTarjeta[]; completa: boolean }
   | { id: number; de: "error"; texto: string; reintentar?: string }
 
 type Pendiente = { renglon: number; tarjetas: Tarjeta[]; resultados: unknown[]; confirma?: boolean | null }
@@ -40,8 +45,8 @@ interface Opciones {
   pantalla: string
   /** Se guardó algo: lo que está abajo puede haber quedado viejo. */
   alGuardar: () => void
-  /** Abrir una pantalla. Devuelve false si no conviene moverse (hay un formulario a medio llenar). */
-  irA: (ruta: string) => boolean
+  /** Abre una pantalla. Si hay algo a medio cargar no se mueve y devuelve qué se perdería. */
+  irA: (ruta: string) => string | null
   /** Terminó de contestar: para leerlo en voz alta. */
   alContestar: (texto: string) => void
 }
@@ -103,8 +108,16 @@ export function useCharla({ pantalla, alGuardar, irA, alContestar }: Opciones) {
           if (e.ok !== false) guardo = true
           if (p) enTarjetas(p.renglon, (r) => ({ estado: "lista", hechos: { ...r.hechos, [e.id]: { ok: e.ok, texto: e.texto, enlace: e.enlace } } }))
           break
-        case "ir": if (!irA(e.ruta)) agregar({ de: "enlace", enlace: { ruta: e.ruta, texto: "Abrir la pantalla" } }); break
+        case "ir": {
+          const aviso = irA(e.enlace.ruta)
+          if (aviso) agregar({ de: "enlace", enlace: { ruta: e.enlace.ruta, texto: `Salir y abrir ${e.enlace.texto}` }, aviso: `${aviso} Si salís, se pierde lo que cargaste.` })
+          break
+        }
         case "enlace": agregar({ de: "enlace", enlace: e.enlace }); break
+        case "rellenar":
+          llenarOrden(e.llenar)
+          agregar({ de: "llenado", filas: e.filas, completa: e.completa })
+          break
         case "error": agregar({ de: "error", texto: e.texto, reintentar: mensaje }); break
         case "fin": termino = true
       }
@@ -116,6 +129,8 @@ export function useCharla({ pantalla, alGuardar, irA, alContestar }: Opciones) {
         ...(mensaje && { mensaje }),
         ...(hablado && { hablado }),
         pantalla,
+        ...(loQueSePierde() && { sinGuardar: true }),
+        ...(ordenEnPantalla() && { orden: ordenEnPantalla()!.leer() }),
         ...(p && { pendiente: { confirma: p.confirma ?? null, tarjetas: p.tarjetas, resultados: p.resultados } }),
       }
       const res = await fetch("/api/ai/asistente", {
