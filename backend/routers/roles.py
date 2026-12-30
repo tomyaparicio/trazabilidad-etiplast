@@ -30,7 +30,7 @@ class RoleIn(BaseModel):
 
 def _validar(vistas: List[str], acciones: List[str]):
     """Filtra a lo que existe en el catálogo (evita basura/inyección de permisos)."""
-    vs = [v for v in (vistas or []) if v in rbac.VISTAS_CLAVES]
+    vs = [v for v in (vistas or []) if v in rbac.VISTAS_CLAVES and rbac.VISTA_DE.get(v, v) in vistas]
     ac = [a for a in (acciones or []) if a in rbac.ACCIONES_CLAVES]
     return vs, ac
 

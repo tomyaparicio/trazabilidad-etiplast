@@ -114,7 +114,8 @@ export interface OrdenResumen {
   responsable_nombre: string | null
 }
 
-export interface DashboardStats {
+/** Los números de la vista Comercial del panel. */
+export interface NumerosComerciales {
   total_clientes: number
   total_razones_sociales: number
   total_productos: number
@@ -122,12 +123,18 @@ export interface DashboardStats {
   marcas_con_productos: number
   rubros: Array<{ nombre: string; cantidad: number }>
   provincias: Array<{ nombre: string; cantidad: number }>
-  // Órdenes de trabajo
+}
+
+/** Los números de la vista Producción del panel. */
+export interface NumerosDeProduccion {
   ordenes_activas: number
   ordenes_por_estado: Record<string, number>
   ordenes_recientes: OrdenResumen[]
-  // Finanzas (facturación = valor de órdenes; no es dinero cobrado)
-  finanzas?: DashboardFinanzas
+}
+
+/** Del servidor llegan sólo los números de las vistas del panel que el rol ve. */
+export type DashboardStats = Partial<NumerosComerciales & NumerosDeProduccion> & {
+  finanzas?: DashboardFinanzas | null
 }
 
 export interface DashboardFinanzas {

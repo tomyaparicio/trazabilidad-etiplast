@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from core.config import SECRET_KEY, ALGORITHM
 from core.database import get_db
+from core.rbac import VISTA_DE
 from models import User, Role
 
 
@@ -87,6 +88,26 @@ def tiene_permiso(user: dict, accion: str, db: Session) -> bool:
     if rol.protegido:
         return True
     return accion in (rol.acciones or [])
+
+
+def ve_vista(user: dict, vista: str, db: Session) -> bool:
+    """¿El rol ve esta vista? Una vista de adentro de otra pide también la de afuera."""
+    rol = rol_permisos(user.get("role"), db)
+    if rol is None:
+        return user.get("role") == "admin"
+    if rol.protegido:
+        return True
+    suyas = rol.vistas or []
+    return vista in suyas and VISTA_DE.get(vista, vista) in suyas
+
+
+def require_vista(vista: str):
+    """Dependency factory: exige que el rol del usuario vea `vista`."""
+    def _dep(user: dict = Depends(verify_token), db: Session = Depends(get_db)) -> dict:
+        if not ve_vista(user, vista, db):
+            raise HTTPException(status_code=403, detail="Tu rol no ve esta parte del sistema")
+        return user
+    return _dep
 
 
 def es_admin(user: dict, db: Session) -> bool:

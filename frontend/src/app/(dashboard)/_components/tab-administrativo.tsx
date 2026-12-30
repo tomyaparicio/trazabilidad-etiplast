@@ -9,7 +9,7 @@
  * de aprobación. Columna 3: cuatro números. Abajo, de dónde sale «facturación».
  *
  * Todo sale de `DashboardFinanzas` (facturas y presupuestos), con el filtro de
- * año y mes del encabezado. Sólo la ve quien tiene `facturas:ver`.
+ * año y mes del encabezado. Sólo la ven los roles con la vista `panel_administrativo`.
  */
 import Link from "next/link"
 import { ArrowDownRight, ArrowUpRight, ClipboardList, Clock, FileText, Receipt, Users, Wallet } from "lucide-react"

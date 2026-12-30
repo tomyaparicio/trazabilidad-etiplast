@@ -16,7 +16,7 @@
 import Link from "next/link"
 import { MarcaAgua } from "@/components/marca-agua"
 import { ArrowUpRight, Building2, Check, Package, Tag, type LucideIcon } from "lucide-react"
-import type { DashboardStats } from "@/types/database"
+import type { NumerosComerciales } from "@/types/database"
 import { AvisoCargando, Skeleton, SkeletonTexto } from "@/components/ui/skeleton"
 import { NumAnim, nf } from "./piezas"
 import "./panel-admin.css"
@@ -34,7 +34,7 @@ function pct(parte: number, total: number) {
   return total ? Math.round((parte / total) * 100) : 0
 }
 
-export function TabComercial({ stats }: { stats: DashboardStats | null }) {
+export function TabComercial({ stats }: { stats: NumerosComerciales | null }) {
   const marcas = stats?.total_clientes ?? 0
 
   // «Sin rubro» no es un rubro: va a «Para completar». Los rubros sin marcas

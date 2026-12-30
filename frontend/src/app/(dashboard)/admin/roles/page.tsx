@@ -25,6 +25,11 @@ import { RolesSkeleton } from "./_components/roles-skeleton"
 const VISTAS_ADMIN = new Set(["usuarios", "roles", "razones_sociales", "rubros", "envases", "maquinas", "calidad", "auditoria"])
 const MODULOS_ADMIN = new Set(["usuarios", "roles", "catalogos", "auditoria"])
 
+// Lo que conviene saber antes de prender una vista.
+const AVISO_VISTA: Record<string, string> = { panel_administrativo: "Muestra la facturación" }
+// Las que se prenden solas al prender la de afuera: nunca la de la plata.
+const DE_ENTRADA = ["panel_produccion", "panel_comercial"]
+
 const ACCION_LABEL: Record<string, string> = {
   ver: "Ver", crear: "Crear", editar: "Editar", borrar: "Borrar", aprobar: "Aprobar",
 }
@@ -96,6 +101,19 @@ export default function RolesPage() {
       return n
     })
 
+  // La vista de afuera y las de adentro van juntas: al apagar la última se apaga la de afuera.
+  const toggleGrupo = (madre: string, hijas: string[], hija?: string) =>
+    setVistas((s) => {
+      const n = new Set(s)
+      if (!hija) {
+        const prender = !n.has(madre)
+        hijas.forEach((h) => (prender && DE_ENTRADA.includes(h) ? n.add(h) : n.delete(h)))
+      } else if (!n.delete(hija)) n.add(hija)
+      if (hijas.some((h) => n.has(h))) n.add(madre)
+      else n.delete(madre)
+      return n
+    })
+
   const toggleAccion = (key: string) =>
     setAcciones((s) => {
       const n = new Set(s)
@@ -137,6 +155,13 @@ export default function RolesPage() {
     setSelectedId(rol.id)
     setNuevoOpen(false)
   }
+
+  const isOn = (clave: string) => !!selected?.protegido || vistas.has(clave)
+  const deAdentro = catalogo?.vistas.filter((v) => v.de) ?? []
+  const grupos = catalogo?.vistas
+    .map((madre) => ({ madre, hijas: deAdentro.filter((v) => v.de === madre.clave) }))
+    .filter((g) => g.hijas.length > 0) ?? []
+  const sueltas = catalogo?.vistas.filter((v) => !v.de && !grupos.some((g) => g.madre.clave === v.clave)) ?? []
 
   return (
     <PageContainer>
@@ -199,7 +224,7 @@ export default function RolesPage() {
                         <span className="truncate font-mono text-sm text-foreground-2">{r.clave}</span>
                       </span>
                       <span className="mt-0.5 block text-sm text-foreground-2">
-                        {r.vistas.length} vistas · {r.acciones.length} acciones
+                        {r.vistas.filter((c) => !deAdentro.some((v) => v.clave === c)).length} vistas · {r.acciones.length} acciones
                       </span>
                     </span>
                   </button>
@@ -261,16 +286,25 @@ export default function RolesPage() {
                 titulo="Vistas"
                 descripcion="Secciones que el rol ve en el menú."
               >
+                {grupos.map(({ madre, hijas }) => {
+                  const claves = hijas.map((h) => h.clave)
+                  return (
+                    <GrupoVistas
+                      key={madre.clave} madre={madre} hijas={hijas} isOn={isOn} disabled={readOnly}
+                      onToggle={(hija) => toggleGrupo(madre.clave, claves, hija)}
+                    />
+                  )
+                })}
                 <VistasGrid
-                  vistas={catalogo.vistas.filter((v) => !VISTAS_ADMIN.has(v.clave))}
-                  isOn={(c) => (selected.protegido ? true : vistas.has(c))}
+                  vistas={sueltas.filter((v) => !VISTAS_ADMIN.has(v.clave))}
+                  isOn={isOn}
                   onToggle={toggleVista}
                   disabled={readOnly}
                 />
                 <GrupoAdmin>
                   <VistasGrid
-                    vistas={catalogo.vistas.filter((v) => VISTAS_ADMIN.has(v.clave))}
-                    isOn={(c) => (selected.protegido ? true : vistas.has(c))}
+                    vistas={sueltas.filter((v) => VISTAS_ADMIN.has(v.clave))}
+                    isOn={isOn}
                     onToggle={toggleVista}
                     disabled={readOnly}
                   />
@@ -355,6 +389,56 @@ function GrupoAdmin({ children }: { children: React.ReactNode }) {
         <Lock className="size-4" /> Administración (reservado)
       </p>
       {children}
+    </div>
+  )
+}
+
+type Vista = RoleCatalogo["vistas"][number]
+
+/** Una sección con vistas adentro (Panel de control): se elige cuáles ve el rol. */
+function GrupoVistas({ madre, hijas, isOn, onToggle, disabled }: {
+  madre: Vista
+  hijas: Vista[]
+  isOn: (clave: string) => boolean
+  /** Sin clave: toda la sección. */
+  onToggle: (hija?: string) => void
+  disabled: boolean
+}) {
+  return (
+    <div role="group" aria-label={madre.nombre} className="rounded-3xl bg-subtle p-2.5">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isOn(madre.clave)}
+        disabled={disabled}
+        onClick={() => onToggle()}
+        className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl px-4 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+      >
+        <span className="min-w-0">
+          <span className="block text-base font-bold text-foreground">{madre.nombre}</span>
+          <span className="block text-sm text-foreground-2">Elegí cuáles de sus vistas ve este rol</span>
+        </span>
+        <Switch on={isOn(madre.clave)} />
+      </button>
+      <div className="mt-2 grid gap-2 md:grid-cols-3">
+        {hijas.map((v) => (
+          <button
+            key={v.clave}
+            type="button"
+            role="switch"
+            aria-checked={isOn(v.clave)}
+            disabled={disabled}
+            onClick={() => onToggle(v.clave)}
+            className="flex min-h-16 items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2.5 text-left transition-colors hover:bg-card/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            <span className="min-w-0">
+              <span className="block text-base font-bold text-foreground">{v.nombre}</span>
+              {AVISO_VISTA[v.clave] && <span className="block text-sm text-foreground-2">{AVISO_VISTA[v.clave]}</span>}
+            </span>
+            <Switch on={isOn(v.clave)} />
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

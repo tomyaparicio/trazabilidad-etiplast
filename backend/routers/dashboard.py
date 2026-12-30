@@ -11,7 +11,7 @@ from sqlalchemy import extract, func
 from sqlalchemy.orm import Session, joinedload
 
 from core.database import get_db
-from core.security import require_permiso, tiene_permiso, verify_token
+from core.security import require_vista, ve_vista, verify_token
 from models import Cliente, ClienteProducto, ClienteUbicacion, Factura, OrdenTrabajo, Presupuesto, Provincia, RazonSocial, Rubro
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
@@ -174,7 +174,7 @@ def _metricas_financieras(db: Session, year: Optional[int] = None, month: Option
 def dashboard_finanzas(
     year: Optional[int] = Query(None, ge=2000, le=2100, description="Año a filtrar"),
     month: Optional[int] = Query(None, ge=1, le=12, description="Mes a filtrar (requiere year)"),
-    _user: dict = Depends(require_permiso("facturas:ver")),
+    _user: dict = Depends(require_vista("panel_administrativo")),
     db: Session = Depends(get_db),
 ):
     return _metricas_financieras(db, year=year, month=month)
@@ -184,11 +184,8 @@ def dashboard_finanzas(
 # GET /api/dashboard/stats
 # ──────────────────────────────────────────────────────────────────────────────
 
-@router.get("/dashboard/stats", summary="Estadísticas generales del sistema")
-def dashboard_stats(
-    _user: dict = Depends(verify_token),
-    db: Session = Depends(get_db),
-):
+def _numeros_comerciales(db: Session) -> dict:
+    """La cartera: marcas, razones sociales, productos, rubros y provincias."""
     # Total de marcas (= clientes)
     total_clientes = db.query(func.count(Cliente.id)).scalar()
 
@@ -247,7 +244,19 @@ def dashboard_stats(
     )
     provincias = [{"nombre": nombre, "cantidad": cantidad} for nombre, cantidad in provincias_query]
 
-    # ── Órdenes de Trabajo ────────────────────────────────────────────────────
+    return {
+        "total_clientes":        total_clientes,
+        "total_razones_sociales": total_razones_sociales,
+        "total_productos":        total_productos,
+        "marcas_sin_rs":          marcas_sin_rs,
+        "marcas_con_productos":   marcas_con_productos,
+        "rubros":                 rubros,
+        "provincias":             provincias,
+    }
+
+
+def _numeros_de_produccion(db: Session) -> dict:
+    """Las órdenes de trabajo: cuántas hay en cada estado y las últimas cargadas."""
     ESTADOS = ["borrador", "pendiente", "en_proceso", "completada", "cancelada"]
     ACTIVOS = ["pendiente", "en_proceso"]
 
@@ -289,21 +298,26 @@ def dashboard_stats(
     ]
 
     return {
-        "total_clientes":        total_clientes,
-        "total_razones_sociales": total_razones_sociales,
-        "total_productos":        total_productos,
-        "marcas_sin_rs":          marcas_sin_rs,
-        "marcas_con_productos":   marcas_con_productos,
-        "rubros":                 rubros,
-        "provincias":             provincias,
-        # OTs
         "ordenes_activas":      ordenes_activas,
         "ordenes_por_estado":   ordenes_por_estado,
         "ordenes_recientes":    ordenes_recientes,
-        # Finanzas (facturación = valor de órdenes; no es dinero cobrado)
-        # Sólo para roles con permiso de facturas (la plata es admin-only).
-        "finanzas":             _metricas_financieras(db) if tiene_permiso(_user, "facturas:ver", db) else None,
     }
+
+
+@router.get("/dashboard/stats", summary="Estadísticas generales del sistema")
+def dashboard_stats(
+    _user: dict = Depends(verify_token),
+    db: Session = Depends(get_db),
+):
+    """Los números del panel. Sólo viajan los de las vistas que el rol ve."""
+    datos = {}
+    if ve_vista(_user, "panel_comercial", db):
+        datos |= _numeros_comerciales(db)
+    if ve_vista(_user, "panel_produccion", db):
+        datos |= _numeros_de_produccion(db)
+    if ve_vista(_user, "panel_administrativo", db):
+        datos["finanzas"] = _metricas_financieras(db)
+    return datos
 
 
 # ──────────────────────────────────────────────────────────────────────────────
