@@ -20,8 +20,6 @@ export async function POST(request: NextRequest) {
   try {
     // Con la sesión comprobada contra el sistema: cada audio gasta crédito.
     const web = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
-    // La demostración no gasta la voz contratada: que dicte el navegador.
-    if (web?.demo) return new NextResponse(null, { status: 204 })
     if (!web || !(await abrirSesion(web))) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 })
     const audio = await request.arrayBuffer()
     if (!audio.byteLength || audio.byteLength > MAXIMO) return NextResponse.json({ error: "El audio no sirve." }, { status: 400 })
