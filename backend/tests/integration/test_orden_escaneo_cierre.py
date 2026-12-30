@@ -111,8 +111,23 @@ def _recargar(db, orden_id) -> OrdenTrabajo:
     return db.query(OrdenTrabajo).get(orden_id)
 
 
-def _finalizar(api, orden_id, **body):
+def _finalizar_crudo(api, orden_id, **body):
+    """El cierre tal cual, sin preparar nada."""
     return api.post(f"/api/ordenes/{orden_id}/etapa", json={"etapa": "finalizado", **body})
+
+
+def _finalizar(api, orden_id, **body):
+    """El cierre de una orden con TODO en regla (CU-04): las etapas que le
+    corresponden están hechas (con la `fecha_<etapa>` de la ficha, que cuenta
+    como registrada) y la cantidad producida coincide con la pedida. Los tests
+    de abajo que no son sobre esas reglas parten de acá."""
+    r = api.put(
+        f"/api/ordenes/{orden_id}",
+        json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12"},
+    )
+    assert r.status_code == 200, r.text
+    body.setdefault("cantidad_producida", 20000)
+    return _finalizar_crudo(api, orden_id, **body)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -174,7 +189,7 @@ def test_el_que_cierra_sale_del_token_y_no_del_body(api, db_session, orden):
     assert r.json()["operario"] == OPERARIO_DEL_TOKEN
 
 
-def test_en_las_etapas_de_planta_el_operario_del_body_si_manda(api, db_session, orden):
+def test_en_las_etapas_de_planta_el_operario_del_body_si_manda(api, db_session, orden, hechas):
     """El contraste que hace que el test de arriba signifique algo.
 
     `operario` NO es un campo muerto: en las tres etapas de planta pisa al
@@ -184,6 +199,7 @@ def test_en_las_etapas_de_planta_el_operario_del_body_si_manda(api, db_session, 
 
     Vive en este archivo justamente por eso: es la otra mitad de la regla.
     """
+    hechas(orden["id"], "extrusion")
     r = api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "troquelado", "operario": "Ramón de la Troqueladora"},
@@ -202,9 +218,11 @@ def test_el_cierre_no_toca_las_fechas_de_etapa(api, db_session, orden):
 
     ot = _recargar(db_session, orden["id"])
     assert ot.fecha_cierre is not None
-    assert ot.fecha_extrusion is None
+    # Las fechas de etapa son las que cargó `_finalizar` (2026-01-10 y -12): el
+    # cierre no las toca ni inventa las que faltan.
+    assert str(ot.fecha_extrusion) == "2026-01-10"
+    assert str(ot.fecha_troquelado) == "2026-01-12"
     assert ot.fecha_impresion is None
-    assert ot.fecha_troquelado is None
     assert ot.operador_troquelado is None
 
 
@@ -227,8 +245,9 @@ def test_una_orden_sin_cerrar_no_trae_fecha_de_cierre(api, orden):
 # El rastro en `plan_produccion`
 # ──────────────────────────────────────────────────────────────────────────────
 
-def test_el_cierre_saca_la_orden_de_la_maquina(api, db_session, orden, maquinas):
+def test_el_cierre_saca_la_orden_de_la_maquina(api, db_session, orden, maquinas, hechas):
     """La orden cerrada no puede seguir ocupando una impresora."""
+    hechas(orden["id"], "extrusion")
     assert api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-CI-VENUS"]},
@@ -287,25 +306,21 @@ def test_el_cierre_genera_el_lote_si_la_orden_no_lo_tenia(api, db_session, orden
 # Los casos de borde que hay que decidir
 # ──────────────────────────────────────────────────────────────────────────────
 
-def test_volver_a_escanear_una_completada_actualiza_el_cierre(api, db_session, orden):
-    """Se permite, y manda el último escaneo.
-
-    Escanear dos veces pasa en la planta —el segundo escaneo es un hecho real,
-    alguien pasó el QR— y rechazarlo con un error sería decirle «no» a algo que
-    el sistema puede explicar perfectamente. La orden ya está cerrada, así que
-    el segundo escaneo no cambia el estado: refresca cuándo y quién, y deja su
-    pase. Entre perder el rastro y guardarlo dos veces, se guarda.
-    """
+def test_una_completada_no_admite_mas_escaneos(api, db_session, orden):
+    """CU-03: una orden ya cerrada no se vuelve a escanear (ni el cierre ni
+    una etapa). Antes se permitía y el último escaneo pisaba el cierre."""
     assert _finalizar(api, orden["id"]).status_code == 201
     primero = _recargar(db_session, orden["id"]).fecha_cierre
 
-    r = _finalizar(api, orden["id"])
-    assert r.status_code == 201, r.text
+    for etapa in ("finalizado", "extrusion"):
+        r = api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": etapa})
+        assert r.status_code == 409, r.text
+        assert r.json()["codigo"] == "orden_completada"
 
     ot = _recargar(db_session, orden["id"])
     assert ot.estado == "completada"
-    assert ot.fecha_cierre >= primero
-    assert len(_pases(db_session, orden["id"])) == 2
+    assert ot.fecha_cierre == primero
+    assert len(_pases(db_session, orden["id"])) == 1
 
 
 def test_una_cancelada_sigue_sin_poder_escanearse(api, db_session, orden):
@@ -343,7 +358,7 @@ def test_se_puede_cerrar_una_orden_que_nunca_entro_a_la_planta(api, db_session, 
 
 
 def test_cerrar_una_orden_que_si_paso_por_la_planta_no_advierte_nada(
-    api, orden, maquinas, admin
+    api, orden, maquinas, admin, hechas
 ):
     """La orden lleva responsable y queda verificada antes del cierre: así no
     se dispara NINGUNA de las dos advertencias y se ve que la del escaneo de
@@ -356,6 +371,7 @@ def test_cerrar_una_orden_que_si_paso_por_la_planta_no_advierte_nada(
         f"/api/ordenes/{orden['id']}", json={"responsable_id": admin["id"]},
     ).status_code == 200
 
+    hechas(orden["id"], "extrusion", "troquelado")
     assert api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-CI-VENUS"]},
@@ -400,7 +416,7 @@ def test_el_recorrido_completo_de_punta_a_punta(api, db_session, orden, maquinas
         {"etapa": "extrusion"},
         {"etapa": "impresion", "maquina_id": maquinas["PYTEST-CI-VENUS"]},
         {"etapa": "troquelado"},
-        {"etapa": "finalizado"},
+        {"etapa": "finalizado", "cantidad_producida": 20000},
     ]
     for cuerpo in pasos:
         r = api.post(f"/api/ordenes/{orden['id']}/etapa", json=cuerpo)

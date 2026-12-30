@@ -95,15 +95,19 @@ def _cerrada_de_referencia(db, cliente_id, numero, *, extrusion=2, impresion=3, 
     return _orden(db, cliente_id, numero, estado="completada", pases=pases)
 
 
-def test_sin_ordenes_cerradas_no_hay_estimacion(api, db_session, cliente_id):
-    """No se inventa un promedio: si nunca se cerró nada, no hay con qué estimar."""
+def test_sin_ordenes_cerradas_se_estima_con_el_plazo_de_referencia(api, db_session, cliente_id):
+    """CU-11 alt.: sin historial no se descarta la orden, se usa el plazo de
+    referencia de la empresa y la estimación se marca como provisoria.
+    (Antes no se estimaba nada; la tesis pide lo contrario.)"""
     _orden(db_session, cliente_id, "OTESTIM-A", estado="en_proceso",
            pases=[("extrusion", 0)])
     r = api.get("/api/reportes/estimaciones", params=RANGO)
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["disponible"] is False
-    assert d["ordenes"] == []
+    assert d["hay_historial"] is False
+    fila = next(o for o in d["ordenes"] if o["numero"] == "OTESTIM-A")
+    assert fila["estimacion_provisoria"] is True
+    assert fila["fecha_estimada"] is not None
 
 
 def test_estima_la_fecha_sumando_lo_que_falta(api, db_session, cliente_id):
@@ -169,13 +173,17 @@ def test_sin_plazo_pactado_no_hay_atraso_que_proyectar(api, db_session, cliente_
     assert fila["atraso_proyectado_dias"] is None
 
 
-def test_la_orden_sin_ningun_escaneo_no_se_estima(api, db_session, cliente_id):
-    """Sin un solo pase no se sabe cuándo arrancó: estimar sería adivinar."""
+def test_la_orden_sin_ningun_escaneo_tambien_se_estima(api, db_session, cliente_id):
+    """CU-05 alt.: «la orden no ha iniciado su producción y se estima según la
+    carga de la planta». (Antes se omitía; la tesis pide lo contrario.)"""
     _cerrada_de_referencia(db_session, cliente_id, "OTESTIM-REF6")
     _orden(db_session, cliente_id, "OTESTIM-G", estado="pendiente", pases=[])
 
     d = api.get("/api/reportes/estimaciones", params=RANGO).json()
-    assert all(o["numero"] != "OTESTIM-G" for o in d["ordenes"])
+    fila = next(o for o in d["ordenes"] if o["numero"] == "OTESTIM-G")
+    assert fila["iniciada"] is False
+    assert fila["etapa_actual"] is None
+    assert fila["fecha_estimada"] is not None
 
 
 def test_las_cerradas_y_canceladas_no_se_estiman(api, db_session, cliente_id):

@@ -519,10 +519,8 @@ export default function AdminMaquinasPage() {
       />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_min(28.75rem,36%)]">
-        {/* ── Columna principal: parámetros, filtro y lista ── */}
+        {/* ── Columna principal: filtro, lista y, abajo, los parámetros ── */}
         <div className="flex min-w-0 flex-col gap-5">
-          <ParametrosProduccion />
-
           <div className="sin-barra max-w-full self-start overflow-x-auto rounded-full">
             <div role="tablist" aria-label="Filtrar por tipo" className="inline-flex gap-1 rounded-full bg-card p-[0.3125rem] shadow-card">
               {[{ value: "" as const, label: "Todas" }, ...TIPOS].map((t) => {
@@ -568,6 +566,8 @@ export default function AdminMaquinasPage() {
               }
             />
           )}
+
+          <ParametrosProduccion />
         </div>
 
         {/* ── Columna lateral: el formulario (en celular queda debajo de la lista) ── */}

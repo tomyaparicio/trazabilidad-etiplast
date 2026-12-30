@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   } catch { /* ignorar si el token es inválido */ }
 
   return (
-    <DashboardShell userEmail={userEmail} userRole={userRole} userName={userName} conAsistente={!sesion?.demo}>
+    <DashboardShell userEmail={userEmail} userRole={userRole} userName={userName}>
       <main className="flex-1 overflow-auto min-w-0">
         {children}
         {/* Aire al final, para que el botón del asistente no tape lo último de la página. */}

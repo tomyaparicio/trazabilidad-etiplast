@@ -159,6 +159,24 @@ class OrdenTrabajo(BorradoLogico, Base):
     verificado_por               = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     verificado_en                = Column(DateTime(timezone=True))
 
+    # — Control de cantidad al cerrar (CU-04) —
+    #
+    # El responsable contrasta lo producido con lo pedido. `cantidad` es lo
+    # pedido; esto es lo que dijo la planta al cerrar. Si no coinciden, el
+    # cierre exige `diferencia_constancia`: dejar asentado POR QUÉ difieren.
+    cantidad_producida           = Column(Integer)
+    diferencia_constancia        = Column(Text)
+
+    # — Devuelta al operario (CU-04, paso 3) —
+    #
+    # El responsable detecta un dato mal cargado y lo devuelve a quien lo
+    # registró. Marca QUÉ etapa hay que corregir y por qué; se limpia sola
+    # cuando esa etapa se vuelve a registrar.
+    devuelta_etapa               = Column(String(20))
+    devuelta_motivo              = Column(Text)
+    devuelta_en                  = Column(DateTime(timezone=True))
+    devuelta_por                 = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
     # — Fechas por etapa —
     fecha_diseno                 = Column(Date)
     fecha_preprensa              = Column(Date)
@@ -294,6 +312,11 @@ class OrdenTrabajo(BorradoLogico, Base):
             "verificado_por":            self.verificado_por,
             "verificado_por_nombre":     self.verificador.nombre_completo if self.verificador else None,
             "verificado_en":             self.verificado_en.isoformat() if self.verificado_en else None,
+            "cantidad_producida":        self.cantidad_producida,
+            "diferencia_constancia":     self.diferencia_constancia,
+            "devuelta_etapa":            self.devuelta_etapa,
+            "devuelta_motivo":           self.devuelta_motivo,
+            "devuelta_en":               self.devuelta_en.isoformat() if self.devuelta_en else None,
             # Fechas por etapa
             "fecha_diseno":              self.fecha_diseno.isoformat()     if self.fecha_diseno     else None,
             "fecha_preprensa":           self.fecha_preprensa.isoformat()  if self.fecha_preprensa  else None,
@@ -353,12 +376,18 @@ ETAPAS_PRODUCCION = ("extrusion", "impresion", "troquelado")
 #   terminada   → la máquina se liberó (la orden avanzó, o entró otra orden)
 ESTADOS_PASE = ("planificada", "en_curso", "terminada")
 
-# Las etapas donde IMPORTA en qué máquina se hizo.
-#
-# Sólo impresión: Venus, ReinaFlex, Taurus y la Autoadhesiva hacen cosas
-# distintas, así que el operario elige. En extrusión y troquelado las máquinas
-# son intercambiables — alcanza con saber que la etapa pasó.
+# Las etapas donde IMPORTA en qué máquina se hizo, para el TABLERO: Venus,
+# ReinaFlex, Taurus y la Autoadhesiva hacen cosas distintas. En extrusión y
+# troquelado las máquinas son intercambiables y el tablero no las separa en
+# columnas. (Lo que se REGISTRA en el escaneo es otra cosa: ver
+# `ETAPAS_REGISTRAN_MAQUINA`.)
 ETAPAS_CON_MAQUINA = ("impresion",)
+
+# Las etapas cuyo escaneo registra operario, máquina y fecha (RF-07, RF-08 y
+# RF-09: las TRES). La máquina es obligatoria sólo si el catálogo tiene al menos
+# una activa de ese tipo: si no la tiene, pedirla trabaría la planta por un dato
+# que nadie puede elegir. Ver `maquina_obligatoria` en services/escaneo.py.
+ETAPAS_REGISTRAN_MAQUINA = ETAPAS_PRODUCCION
 
 # El cierre: el 5to paso del recorrido, el escaneo que da la orden por
 # terminada. Se escanea con el MISMO QR —la ficha impresa no cambia, la etapa

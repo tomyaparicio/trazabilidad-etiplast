@@ -98,7 +98,8 @@ def _pases(db, orden_id):
 # Impresión: la única etapa que elige máquina
 # ──────────────────────────────────────────────────────────────────────────────
 
-def test_impresion_registra_en_que_maquina(api, db_session, orden, maquinas):
+def test_impresion_registra_en_que_maquina(api, db_session, orden, maquinas, hechas):
+    hechas(orden["id"], "extrusion")
     r = api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-QR-VENUS"]},
@@ -121,13 +122,14 @@ def test_impresion_sin_maquina_no_se_puede(api, orden, maquinas):
     assert "quina" in r.json()["detail"].lower()   # «máquina», sin depender del acento
 
 
-def test_no_se_imprime_en_una_troqueladora(api, orden, maquinas):
+def test_no_se_imprime_en_una_troqueladora(api, orden, maquinas, hechas):
+    hechas(orden["id"], "extrusion")
     r = api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-QR-TRO"]},
     )
     assert r.status_code == 400
-    assert "impresion" in r.json()["detail"].lower()
+    assert "impresi" in r.json()["detail"].lower()
 
 
 def test_no_se_imprime_en_una_maquina_dada_de_baja(api, orden, maquinas):
@@ -147,13 +149,14 @@ def test_maquina_inexistente(api, orden):
 
 
 def test_una_orden_nueva_libera_la_impresora_de_la_anterior(
-    api, db_session, cliente_id, maquinas
+    api, db_session, cliente_id, maquinas, hechas
 ):
     """Venus toma otro trabajo: el que estaba ahí deja de ocuparla."""
     primera = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
     segunda = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
 
     for ot in (primera, segunda):
+        hechas(ot["id"], "extrusion")
         r = api.post(
             f"/api/ordenes/{ot['id']}/etapa",
             json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-QR-VENUS"]},
@@ -176,9 +179,12 @@ def test_una_orden_nueva_libera_la_impresora_de_la_anterior(
 
 @pytest.mark.parametrize("etapa", ["extrusion", "troquelado"])
 def test_las_otras_etapas_se_escanean_sin_elegir_maquina(
-    api, db_session, orden, etapa
+    api, db_session, orden, etapa, hechas
 ):
-    """Las máquinas de estas etapas son intercambiables: no se elige ninguna."""
+    """Si el catálogo no tiene máquinas de la etapa (el conftest las da de baja),
+    la máquina es opcional: la planta nunca queda trabada por ese dato."""
+    if etapa == "troquelado":
+        hechas(orden["id"], "extrusion")
     r = api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": etapa})
     assert r.status_code == 201, r.text
     assert r.json()["maquina"] is None
@@ -190,17 +196,20 @@ def test_las_otras_etapas_se_escanean_sin_elegir_maquina(
     assert filas[0].estado == "en_curso"
 
 
-def test_si_mandan_maquina_en_una_etapa_que_no_la_usa_se_ignora(
-    api, db_session, orden, maquinas
+def test_troquelado_registra_la_maquina_que_se_uso(
+    api, db_session, orden, maquinas, hechas
 ):
-    """Guardarla sería inventar un dato que nadie eligió."""
+    """RF-09: el troquelado también registra en qué máquina se hizo."""
+    hechas(orden["id"], "extrusion")
     r = api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "troquelado", "maquina_id": maquinas["PYTEST-QR-TRO"]},
     )
     assert r.status_code == 201, r.text
-    assert r.json()["maquina"] is None
-    assert _pases(db_session, orden["id"])[0].maquina_id is None
+    assert r.json()["maquina"]["id"] == maquinas["PYTEST-QR-TRO"]
+    assert _pases(db_session, orden["id"])[0].maquina_id == maquinas["PYTEST-QR-TRO"]
+    db_session.expire_all()
+    assert db_session.query(OrdenTrabajo).get(orden["id"]).troquelado_maquina == "Troqueladora Pytest"
 
 
 def test_el_ultimo_escaneo_es_donde_esta_la_orden(api, db_session, orden, maquinas):
@@ -224,10 +233,11 @@ def test_el_ultimo_escaneo_es_donde_esta_la_orden(api, db_session, orden, maquin
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_el_escaneo_llena_los_campos_que_hoy_se_escriben_a_mano(
-    api, db_session, orden, maquinas
+    api, db_session, orden, maquinas, hechas
 ):
     """`fecha_*`, `operador_*` y `*_maquina` es lo que hoy se anota en el papel
     y nunca vuelve al sistema. El escaneo los completa solo."""
+    hechas(orden["id"], "extrusion")
     r = api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-QR-VENUS"]},
@@ -242,13 +252,14 @@ def test_el_escaneo_llena_los_campos_que_hoy_se_escriben_a_mano(
 
 
 def test_una_etapa_sin_maquina_no_pisa_el_campo_de_maquina(
-    api, db_session, orden
+    api, db_session, orden, hechas
 ):
     """Troquelar no elige máquina, así que no tiene por qué borrar lo que haya."""
     db_session.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden["id"]).update(
         {"troquelado_maquina": "Lo que cargó la oficina"}
     )
     db_session.commit()
+    hechas(orden["id"], "extrusion")
 
     api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "troquelado"})
 
@@ -275,9 +286,10 @@ def test_el_primer_escaneo_arranca_la_produccion_y_genera_el_lote(
     assert ot.lote and ot.lote.startswith("L-")
 
 
-def test_escanear_troquelado_no_da_la_orden_por_terminada(api, db_session, orden):
+def test_escanear_troquelado_no_da_la_orden_por_terminada(api, db_session, orden, hechas):
     """Empezar a troquelar no es haber terminado: cerrar la orden sigue siendo
     una decisión de la oficina, no se infiere del último escaneo."""
+    hechas(orden["id"], "extrusion")
     api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "troquelado"})
     db_session.expire_all()
     assert db_session.query(OrdenTrabajo).get(orden["id"]).estado == "en_proceso"
@@ -324,7 +336,8 @@ def test_quien_escaneo_sale_del_token_y_no_del_body(api, db_session, orden, admi
     assert _pases(db_session, orden["id"])[0].created_by == admin["id"]
 
 
-def test_el_escaneo_queda_auditado(api, db_session, orden, maquinas):
+def test_el_escaneo_queda_auditado(api, db_session, orden, maquinas, hechas):
+    hechas(orden["id"], "extrusion")
     api.post(
         f"/api/ordenes/{orden['id']}/etapa",
         json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-QR-VENUS"]},

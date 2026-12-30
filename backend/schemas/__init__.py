@@ -10,7 +10,7 @@ from .clientes import ClienteUpdateSchema, ClienteCreateSchema, RazonSocialUpdat
 from .produccion import (
     VolverEtapaSchema,
     OrdenBobinaSchema, OrdenUpdateSchema, OrdenCreateSchema, EscaneoEtapaSchema,
-    RehacerOrdenSchema,
+    RehacerOrdenSchema, DevolverOrdenSchema,
 )
 from .comercial import PresupuestoItemSchema, PresupuestoCreateSchema, PresupuestoUpdateSchema, FacturaCreateSchema, FacturaUpdateSchema, RemitoItemSchema, RemitoCreateSchema, RemitoUpdateSchema, CobranzaCreateSchema, CobranzaUpdateSchema
 from .stock import StockItemCreateSchema, StockItemUpdateSchema, StockMovimientoCreateSchema
@@ -28,6 +28,7 @@ __all__ = [
     "EscaneoEtapaSchema",
     "VolverEtapaSchema",
     "RehacerOrdenSchema",
+    "DevolverOrdenSchema",
     "PresupuestoItemSchema",
     "PresupuestoCreateSchema",
     "PresupuestoUpdateSchema",

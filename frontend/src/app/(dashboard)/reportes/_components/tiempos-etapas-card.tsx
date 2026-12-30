@@ -44,7 +44,7 @@ export function TiemposEtapasCard({
               className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:grid-cols-[minmax(0,11.875rem)_minmax(0,1fr)_3.625rem] md:gap-x-3.5"
               title={`${e.muestras} ${e.muestras === 1 ? "orden" : "órdenes"}`}
             >
-              <span className="min-w-0 text-base font-semibold text-foreground md:whitespace-nowrap">{e.etapa}</span>
+              <span className="min-w-0 text-base font-semibold text-foreground">{e.etapa}</span>
               <b className="text-right text-base font-bold tabular-nums text-foreground md:order-3">
                 {nf1.format(e.dias_promedio ?? 0)} d
               </b>

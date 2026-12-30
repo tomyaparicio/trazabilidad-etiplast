@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
-import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
+import { COOKIE_SESION, leerSesion } from "@/lib/api/sesion"
 import { abrirSesion } from "@/lib/asistente/servidor"
 import { hayVoz, pedirVoz } from "@/lib/asistente/voz"
 
@@ -16,8 +16,9 @@ export async function POST(request: NextRequest) {
   try {
     // Con la sesión comprobada contra el sistema: cada audio gasta crédito.
     const web = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
-    if (web?.demo) return NextResponse.json({ error: SIN_IA_EN_DEMO }, { status: 403 })
-    if (!web || !(await abrirSesion(web.token))) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 })
+    // La demostración no gasta la voz contratada: que lea el navegador.
+    if (web?.demo) return new NextResponse(null, { status: 204 })
+    if (!web || !(await abrirSesion(web))) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 })
     const audio = await pedirVoz(texto, request.signal)
     if (audio) return new NextResponse(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } })
   } catch (e) {

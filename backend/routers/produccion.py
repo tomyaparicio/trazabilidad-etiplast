@@ -389,7 +389,11 @@ def tablero(
     for pase, orden, cliente, producto in filas:
         resumen = _resumen_orden(orden, pase, cliente, producto)
         ubicadas.add(orden.id)
-        if pase.maquina_id is not None:
+        # Sólo las etapas con columna de máquina (impresión) ocupan la suya.
+        # Extrusión y troquelado también registran máquina (RF-07/RF-09), pero
+        # no tienen columna por máquina: van a la columna de su etapa, o la
+        # orden quedaría en ningún lado.
+        if pase.maquina_id is not None and pase.etapa in ETAPAS_CON_MAQUINA:
             por_maquina[pase.maquina_id] = resumen
         elif pase.etapa in por_etapa:
             por_etapa[pase.etapa].append(resumen)

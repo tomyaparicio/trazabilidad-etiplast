@@ -14,6 +14,7 @@ from core.database import get_db
 from models import (User, Rubro, Cliente, Envase, ClienteProducto, Maquina, AuditLog,
                     PlanProduccion, Role)
 from core.security import verify_admin
+from models.produccion import ETAPAS_PRODUCCION
 from schemas import MaquinaCreateSchema, MaquinaUpdateSchema
 from services import auditoria
 
@@ -50,6 +51,8 @@ class CreateUserRequest(BaseModel):
     nombre: Optional[str] = None
     apellido: Optional[str] = None
     role: str = "user"
+    # RF-10: etapa que ejecuta un operario (extrusion | impresion | troquelado).
+    etapa_asignada: Optional[str] = None
 
 
 class UpdateUserRequest(BaseModel):
@@ -57,6 +60,21 @@ class UpdateUserRequest(BaseModel):
     apellido: Optional[str] = None
     role: Optional[str] = None
     is_active: Optional[bool] = None
+    # Se distingue "no vino" de "vino null / vacío" (= quitar la asignación).
+    etapa_asignada: Optional[str] = None
+
+
+def _validar_etapa(etapa: Optional[str]) -> Optional[str]:
+    """RF-10: devuelve la etapa normalizada o None (= cualquiera)."""
+    etapa = (etapa or "").strip().lower()
+    if not etapa:
+        return None
+    if etapa not in ETAPAS_PRODUCCION:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Etapa inválida: '{etapa}'. Son {', '.join(ETAPAS_PRODUCCION)}",
+        )
+    return etapa
 
 
 def _hash_password(password: str) -> str:
@@ -109,6 +127,7 @@ def crear_usuario(
         nombre=(data.nombre or "").strip() or None,
         apellido=(data.apellido or "").strip() or None,
         role=data.role,
+        etapa_asignada=_validar_etapa(data.etapa_asignada),
     )
     db.add(user)
     db.flush()  # obtener user.id para auditar
@@ -162,6 +181,8 @@ def actualizar_usuario(
         user.apellido = data.apellido.strip() or None
     if data.role is not None:
         user.role = data.role
+    if "etapa_asignada" in data.model_fields_set:
+        user.etapa_asignada = _validar_etapa(data.etapa_asignada)
     if data.is_active is not None:
         user.is_active = data.is_active
 

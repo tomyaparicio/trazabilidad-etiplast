@@ -22,6 +22,13 @@ interface Rubro {
   cantidad_clientes: number
 }
 
+interface Provincia {
+  id: number
+  nombre: string
+  /** Razones sociales y clientes que la usan. */
+  cantidad_usos: number
+}
+
 interface Envase {
   id: number
   nombre: string
@@ -38,17 +45,18 @@ const RUBRO_VARIANT: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> 
 }
 const rubroVariant = (nombre: string) => RUBRO_VARIANT[nombre] ?? "neutral"
 
-// ─── Crear / Renombrar dialog ─────────────────────────────────────────────────
-function RubroFormDialog({
-  rubro,
-  onClose,
-  onSaved,
-}: {
-  rubro: Rubro | null   // null = crear nuevo
+// ─── Crear / Renombrar (los tres catálogos son un nombre) ────────────────────
+function NombreDialog({ titulo, detalle, placeholder, inicial = "", onGuardar, onClose }: {
+  titulo: string
+  detalle: string
+  placeholder: string
+  /** El nombre actual al renombrar; vacío al crear. */
+  inicial?: string
+  /** Guarda y avisa. Si lanza, el diálogo muestra el error y queda abierto. */
+  onGuardar: (nombre: string) => Promise<void>
   onClose: () => void
-  onSaved: () => void
 }) {
-  const [nombre, setNombre] = useState(rubro?.nombre ?? "")
+  const [nombre, setNombre] = useState(inicial)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
@@ -59,13 +67,7 @@ function RubroFormDialog({
     setLoading(true)
     setError("")
     try {
-      if (rubro) {
-        await api.admin.rubros.rename(rubro.id, n)
-      } else {
-        await api.admin.rubros.create(n)
-      }
-      toast.success(rubro ? "Rubro actualizado" : "Rubro creado")
-      onSaved()
+      await onGuardar(n)
       onClose()
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Error al guardar"
@@ -80,24 +82,17 @@ function RubroFormDialog({
     <Dialog open onOpenChange={(open) => { if (!open && !loading) onClose() }}>
       <DialogContent showCloseButton={!loading} className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>{rubro ? "Renombrar rubro" : "Nuevo rubro"}</DialogTitle>
-          <DialogDescription>
-            {rubro ? `Renombrando "${rubro.nombre}"` : "Ingresá el nombre del nuevo rubro."}
-          </DialogDescription>
+          <DialogTitle>{titulo}</DialogTitle>
+          <DialogDescription>{detalle}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            autoFocus
-            placeholder="Nombre del rubro"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-          />
+          <Input autoFocus placeholder={placeholder} value={nombre} onChange={(e) => setNombre(e.target.value)} />
           {error && <p role="alert" className="text-sm font-semibold text-bad">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={loading}>Cancelar</Button>
             <Button type="submit" disabled={loading || !nombre.trim()}>
               {loading && <Loader2 className="animate-spin" />}
-              {rubro ? "Guardar" : "Crear"}
+              {inicial ? "Guardar" : "Crear"}
             </Button>
           </DialogFooter>
         </form>
@@ -189,74 +184,6 @@ function EliminarRubroDialog({
             Eliminar
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ─── Crear / Renombrar dialog ─────────────────────────────────────────────────
-function EnvaseFormDialog({
-  envase,
-  onClose,
-  onSaved,
-}: {
-  envase: Envase | null
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const [nombre, setNombre] = useState(envase?.nombre ?? "")
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState("")
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const n = nombre.trim()
-    if (!n) return
-    setLoading(true)
-    setError("")
-    try {
-      if (envase) {
-        await api.admin.envases.rename(envase.id, n)
-      } else {
-        await api.admin.envases.create(n)
-      }
-      toast.success(envase ? "Envase actualizado" : "Envase creado")
-      onSaved()
-      onClose()
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Error al guardar"
-      setError(msg)
-      toast.error(msg)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open && !loading) onClose() }}>
-      <DialogContent showCloseButton={!loading} className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{envase ? "Renombrar envase" : "Nuevo envase"}</DialogTitle>
-          <DialogDescription>
-            {envase ? `Renombrando "${envase.nombre}"` : "Ingresá el nombre del nuevo tipo de envase."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            autoFocus
-            placeholder="Nombre del envase"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-          />
-          {error && <p role="alert" className="text-sm font-semibold text-bad">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={loading}>Cancelar</Button>
-            <Button type="submit" disabled={loading || !nombre.trim()}>
-              {loading && <Loader2 className="animate-spin" />}
-              {envase ? "Guardar" : "Crear"}
-            </Button>
-          </DialogFooter>
-        </form>
       </DialogContent>
     </Dialog>
   )
@@ -433,7 +360,18 @@ function RubrosCard() {
       </TarjetaCatalogo>
 
       {formRubro !== undefined && (
-        <RubroFormDialog rubro={formRubro} onClose={() => setFormRubro(undefined)} onSaved={fetchRubros} />
+        <NombreDialog
+          titulo={formRubro ? "Renombrar rubro" : "Nuevo rubro"}
+          detalle={formRubro ? `Renombrando "${formRubro.nombre}"` : "Ingresá el nombre del nuevo rubro."}
+          placeholder="Nombre del rubro"
+          inicial={formRubro?.nombre}
+          onClose={() => setFormRubro(undefined)}
+          onGuardar={async (n) => {
+            await (formRubro ? api.admin.rubros.rename(formRubro.id, n) : api.admin.rubros.create(n))
+            toast.success(formRubro ? "Rubro actualizado" : "Rubro creado")
+            fetchRubros()
+          }}
+        />
       )}
       {deleteRubro && (
         <EliminarRubroDialog rubro={deleteRubro} rubros={rubros} onClose={() => setDeleteRubro(null)} onDeleted={fetchRubros} />
@@ -489,7 +427,18 @@ function EnvasesCard() {
       </TarjetaCatalogo>
 
       {formEnvase !== undefined && (
-        <EnvaseFormDialog envase={formEnvase} onClose={() => setFormEnvase(undefined)} onSaved={fetchEnvases} />
+        <NombreDialog
+          titulo={formEnvase ? "Renombrar envase" : "Nuevo envase"}
+          detalle={formEnvase ? `Renombrando "${formEnvase.nombre}"` : "Ingresá el nombre del nuevo tipo de envase."}
+          placeholder="Nombre del envase"
+          inicial={formEnvase?.nombre}
+          onClose={() => setFormEnvase(undefined)}
+          onGuardar={async (n) => {
+            await (formEnvase ? api.admin.envases.rename(formEnvase.id, n) : api.admin.envases.create(n))
+            toast.success(formEnvase ? "Envase actualizado" : "Envase creado")
+            fetchEnvases()
+          }}
+        />
       )}
       {deleteEnvase && (
         <EliminarEnvaseDialog envase={deleteEnvase} onClose={() => setDeleteEnvase(null)} onDeleted={fetchEnvases} />
@@ -498,14 +447,104 @@ function EnvasesCard() {
   )
 }
 
+function ProvinciasCard() {
+  const [provincias, setProvincias] = useState<Provincia[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [form, setForm] = useState<Provincia | null | undefined>(undefined)
+  const [borrar, setBorrar] = useState<Provincia | null>(null)
+
+  const cargar = useCallback(async () => {
+    setLoading(true)
+    setError("")
+    try {
+      setProvincias(await api.admin.provincias.list())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al cargar provincias")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  return (
+    <>
+      <TarjetaCatalogo
+        titulo="Provincias"
+        subtitulo={`${provincias.length} provincias en el sistema`}
+        nuevo="Nueva provincia"
+        onNuevo={() => setForm(null)}
+        columna="En uso"
+        loading={loading}
+        error={error}
+        onReintentar={cargar}
+        vacio='No hay provincias cargadas. Creá la primera con "Nueva provincia".'
+      >
+        {provincias.map((p) => (
+          <FilaCatalogo
+            key={p.id}
+            nombre={p.nombre}
+            uso={p.cantidad_usos}
+            aria="provincia"
+            onEditar={() => setForm(p)}
+            onEliminar={() => setBorrar(p)}
+          />
+        ))}
+      </TarjetaCatalogo>
+
+      {form !== undefined && (
+        <NombreDialog
+          titulo={form ? "Renombrar provincia" : "Nueva provincia"}
+          detalle={form ? `Renombrando "${form.nombre}"` : "Ingresá el nombre de la nueva provincia."}
+          placeholder="Nombre de la provincia"
+          inicial={form?.nombre}
+          onClose={() => setForm(undefined)}
+          onGuardar={async (n) => {
+            await (form ? api.admin.provincias.rename(form.id, n) : api.admin.provincias.create(n))
+            toast.success(form ? "Provincia actualizada" : "Provincia creada")
+            cargar()
+          }}
+        />
+      )}
+      {borrar && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => { if (!open) setBorrar(null) }}
+          title="Eliminar provincia"
+          description={
+            <>
+              Estás por eliminar <span className="font-semibold text-foreground">«{borrar.nombre}»</span>
+              {borrar.cantidad_usos > 0 && (
+                <> — la usan <span className="font-semibold text-foreground">{borrar.cantidad_usos} cliente(s) o razón(es) social(es)</span>. Cambiásela a ellos primero y después se puede borrar</>
+              )}.
+            </>
+          }
+          confirmLabel="Eliminar"
+          variant="destructive"
+          confirmDisabled={borrar.cantidad_usos > 0}
+          onConfirm={async () => {
+            await api.admin.provincias.delete(borrar.id)
+            toast.success("Provincia eliminada")
+            cargar()
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 /** Las listas chicas que el administrador mantiene, una al lado de la otra.
- *  Rubros y Envases comparten pantalla (la ruta /admin/rubros y /admin/envases
- *  muestran lo mismo). */
+ *  Comparten pantalla: /admin/rubros, /admin/envases y /admin/provincias
+ *  muestran lo mismo. */
 export function CatalogosVista() {
   return (
-    <div className="grid items-start gap-5 md:grid-cols-2">
+    <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
       <RubrosCard />
-      <EnvasesCard />
+      <div className="grid gap-5 xl:contents">
+        <EnvasesCard />
+        <ProvinciasCard />
+      </div>
     </div>
   )
 }

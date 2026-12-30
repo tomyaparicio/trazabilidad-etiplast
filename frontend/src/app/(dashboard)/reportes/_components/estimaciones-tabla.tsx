@@ -5,8 +5,11 @@
  *
  * Lo que se muestra es una ESTIMACIÓN y la pantalla lo dice: sobre este número
  * la oficina le contesta al cliente, así que tiene que quedar claro de dónde
- * sale (promedios de las órdenes ya cerradas) y cuándo no alcanza para estimar
- * (se muestra «sin datos», nunca una fecha inventada).
+ * sale (promedios de las órdenes ya cerradas, o el plazo de referencia de la
+ * empresa donde todavía no hay historial: ahí se marca «provisoria»).
+ *
+ * Índice de riesgo (OE-3) = días estimados que faltan ÷ días hasta la fecha
+ * comprometida. 100 % o más: demorada. Desde el umbral del admin: en riesgo.
  *
  * Las órdenes vienen ya ordenadas por atraso del backend: lo que hay que mirar
  * primero queda arriba.
@@ -16,11 +19,11 @@
  * cada orden pasa a una tarjetita con sus datos rotulados.
  */
 
-import { AlertTriangle, CalendarClock, Layers, Printer, Scissors, type LucideIcon } from "lucide-react"
+import { AlertTriangle, CalendarClock, Clock, Layers, Printer, Scissors, type LucideIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { fechaCorta } from "@/lib/fechas"
-import type { ReporteEstimaciones } from "@/lib/api/types"
+import type { EstadoPlazo, ReporteEstimaciones } from "@/lib/api/types"
 import { Avatar, TARJETA, TarjetaCabecera } from "./estados"
 
 type OrdenEstimada = ReporteEstimaciones["ordenes"][number]
@@ -53,20 +56,37 @@ function EtapaPildora({ clave }: { clave: string }) {
   )
 }
 
-/** El atraso, con el color del semáforo y el texto que lo explica. */
-function Atraso({ dias }: { dias: number | null }) {
-  if (dias == null) return <Badge variant="neutral">Sin plazo pactado</Badge>
-  if (dias === 0) return <Badge variant="ok">En término</Badge>
+const PLAZO: Record<EstadoPlazo, { texto: string; color: "ok" | "warn" | "bad" | "neutral" }> = {
+  en_termino: { texto: "En término", color: "ok" },
+  en_riesgo: { texto: "En riesgo", color: "warn" },
+  demorada: { texto: "Demorada", color: "bad" },
+  sin_plazo: { texto: "Sin plazo pactado", color: "neutral" },
+}
+
+/** Cómo viene con el plazo: texto y color, nunca sólo color. */
+function Plazo({ o }: { o: OrdenEstimada }) {
+  const { texto, color } = PLAZO[o.estado_plazo]
+  const tarde = o.atraso_proyectado_dias
   return (
-    <Badge variant="bad">
-      <AlertTriangle strokeWidth={2.5} />
-      {dias} {dias === 1 ? "día tarde" : "días tarde"}
-    </Badge>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:block">
+      <Badge variant={color}>
+        {(color === "bad" || color === "warn") && <AlertTriangle strokeWidth={2.5} />}
+        {texto}
+      </Badge>
+      {!!tarde && (
+        <span className="text-sm font-semibold text-foreground-2 lg:mt-1 lg:block">
+          {tarde} {tarde === 1 ? "día tarde" : "días tarde"}
+        </span>
+      )}
+    </div>
   )
 }
 
+/** El índice como porcentaje: 0,8 → «80 %». */
+const porcentaje = (indice: number | null) => (indice == null ? "—" : `${Math.round(indice * 100)} %`)
+
 const COLS =
-  "lg:grid-cols-[minmax(0,6.25rem)_minmax(0,1.5fr)_9.375rem_minmax(0,1fr)_7.375rem_7rem_9.5rem]"
+  "lg:grid-cols-[5.5rem_minmax(0,1.3fr)_9.375rem_minmax(0,1fr)_7.25rem_6.5rem_4.25rem_9.5rem]"
 
 /** Celda: en celular lleva su rótulo arriba; desde `lg` el rótulo vive en el encabezado. */
 function Celda({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -86,24 +106,27 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
     <section className={TARJETA}>
       <TarjetaCabecera
         titulo="Cuándo termina cada orden"
-        subtitulo="Fecha estimada y estado del plazo de cada orden abierta, con los tiempos reales de las órdenes ya cerradas"
+        subtitulo="Fecha estimada, índice de riesgo y estado del plazo de cada orden abierta"
       />
 
       {!datos.disponible ? (
-        /* Sin órdenes cerradas no hay promedios, y sin promedios no hay
-           estimación posible. Se dice por qué, no sólo que no hay datos: así
-           el que mira sabe que esto se llena solo cuando la planta cierre
-           órdenes con el QR. */
         <p className="mt-5 rounded-2xl bg-subtle px-5 py-4 text-base font-semibold text-foreground-2">
-          Todavía no hay órdenes cerradas en el rango, así que no hay tiempos
-          reales de los que sacar un promedio. La estimación aparece sola en
-          cuanto se cierre la primera.
+          No hay órdenes abiertas en el rango.
         </p>
       ) : (
         <>
           {/* Los promedios que alimentan la estimación, con su muestra. Van
               arriba y a la vista: una estimación cuyo origen no se puede ver
               es un número que nadie va a querer firmar frente al cliente. */}
+          {!datos.hay_historial && (
+            <div className="mt-[1.125rem] flex gap-2.5 rounded-[1.25rem] bg-warn-soft px-4 py-3.5">
+              <Clock className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={2} />
+              <p className="text-base font-semibold leading-snug text-foreground">
+                Todavía no hay órdenes cerradas con escaneos: las fechas son provisorias y usan el
+                plazo de referencia de cada etapa. Se afinan solas a medida que la planta cierra órdenes.
+              </p>
+            </div>
+          )}
           <div className="mb-2 mt-[1.125rem] grid grid-cols-1 gap-3 md:grid-cols-3">
             {etapas.map((e) => {
               const Icono = ICONO_ETAPA[e] ?? CalendarClock
@@ -116,7 +139,7 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
                   <div className="min-w-0">
                     <small className="block text-sm text-muted-foreground">{etiquetaEtapa(e)}</small>
                     <b className="block text-xl font-bold leading-tight tabular-nums text-foreground">
-                      {datos.promedios_etapa[e]} {datos.promedios_etapa[e] === 1 ? "día" : "días"}
+                      {datos.promedios_etapa[e]?.toLocaleString("es-AR")} {datos.promedios_etapa[e] === 1 ? "día" : "días"}
                     </b>
                     <small className="block text-sm tabular-nums text-muted-foreground">
                       {n} {n === 1 ? "medición" : "mediciones"}
@@ -129,7 +152,7 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
 
           {datos.ordenes.length === 0 && (
             <p className="mt-3 rounded-2xl bg-subtle px-5 py-4 text-base font-semibold text-foreground-2">
-              No hay órdenes abiertas con escaneos en el rango.
+              No hay órdenes abiertas en el rango.
             </p>
           )}
         </>
@@ -144,6 +167,7 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
             <span>Falta</span>
             <span>Comprometida</span>
             <span>Estimada</span>
+            <span>Riesgo</span>
             <span>Plazo</span>
           </div>
           <ul>
@@ -160,7 +184,16 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
                   <b className="min-w-0 truncate text-base font-semibold text-foreground">{o.cliente_nombre ?? "—"}</b>
                 </div>
                 <Celda rotulo="Dónde está">
-                  <EtapaPildora clave={o.etapa_actual} />
+                  {o.etapa_actual ? (
+                    <EtapaPildora clave={o.etapa_actual} />
+                  ) : (
+                    <span className="text-[0.9375rem] font-semibold text-foreground">
+                      Sin empezar
+                      {o.posicion_cola != null && (
+                        <span className="block text-sm font-medium text-foreground-2">{o.posicion_cola}.ª en la fila</span>
+                      )}
+                    </span>
+                  )}
                 </Celda>
                 <Celda rotulo="Falta">
                   <span className="text-[0.9375rem] text-foreground-2">
@@ -175,20 +208,24 @@ export function EstimacionesTabla({ datos }: { datos: ReporteEstimaciones }) {
                   </span>
                 </Celda>
                 <Celda rotulo="Estimada">
-                  {o.fecha_estimada ? (
-                    <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-foreground">
-                      {fechaCorta(o.fecha_estimada)}
+                  <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-foreground">
+                    {o.fecha_estimada ? fechaCorta(o.fecha_estimada) : "—"}
+                  </span>
+                  {o.estimacion_provisoria && (
+                    <span
+                      title={`Con el plazo de referencia de: ${o.etapas_provisorias.map(etiquetaEtapa).join(", ")}`}
+                      className="block text-sm font-semibold text-warn"
+                    >
+                      Provisoria
                     </span>
-                  ) : (
-                    /* Falta el promedio de alguna etapa que esta orden todavía
-                       tiene por delante. Decir «sin datos» es lo honesto; poner
-                       una fecha igual sería inventarla. */
-                    <span className="text-[0.9375rem] text-muted-foreground">Sin datos</span>
                   )}
                 </Celda>
-                <div className="col-span-2 lg:col-span-1">
-                  <Atraso dias={o.atraso_proyectado_dias} />
-                </div>
+                <Celda rotulo="Riesgo">
+                  <span className="text-[1.0625rem] font-bold tabular-nums text-foreground">{porcentaje(o.indice_riesgo)}</span>
+                </Celda>
+                <Celda rotulo="Plazo">
+                  <Plazo o={o} />
+                </Celda>
               </li>
             ))}
           </ul>

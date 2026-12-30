@@ -10,21 +10,23 @@ from datetime import date, datetime, timezone
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
 from core.security import es_admin, require_permiso, verify_token
 from models import (
-    ETAPA_CIERRE, ETAPAS_CON_MAQUINA, ETAPAS_ESCANEABLES, Cliente, ClienteProducto, Maquina,
+    ETAPA_CIERRE, ETAPAS_ESCANEABLES, ETAPAS_PRODUCCION, Cliente, ClienteProducto, Maquina,
     OrdenExtrusionBobina, OrdenTrabajo, PlanProduccion, User,
 )
 from schemas import (
     VolverEtapaSchema,
     EscaneoEtapaSchema, OrdenCreateSchema, OrdenUpdateSchema,
-    RehacerOrdenSchema,
+    RehacerOrdenSchema, DevolverOrdenSchema,
 )
-from services import auditoria, parametros
+from services import auditoria, escaneo, parametros
+from services import notificaciones as notificaciones_service
 from services.borrado import borrar
 from services.extrusion import calcular_metros_extrusion
 from services.numeracion import generar_numero
@@ -279,7 +281,7 @@ def listar_ordenes(
 @router.get("/ordenes/{orden_id}", summary="Obtener orden de trabajo por ID")
 def obtener_orden(
     orden_id: int,
-    _user: dict = Depends(verify_token),
+    user: dict = Depends(verify_token),
     db: Session = Depends(get_db),
 ):
     orden = (
@@ -290,19 +292,34 @@ def obtener_orden(
     )
     if not orden:
         raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
-    return orden.to_dict()
+    # Qué etapas le corresponden y si quien mira la puede cerrar: la pantalla del
+    # QR y el cambio de paso avisan ANTES de tocar, con la misma regla que después
+    # aplica el escaneo. Sólo acá y no en el listado: hace consultas por orden.
+    return {
+        **orden.to_dict(),
+        "etapas_aplicables": escaneo.etapas_aplicables(db, orden),
+        "puede_cerrar": _puede_cerrar(db, user, orden),
+    }
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # POST /api/ordenes
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _solo_admin_cierra(db: Session, user: dict) -> None:
-    """Cerrar una orden es decisión de un administrador, por cualquiera de los
-    caminos: el escaneo de `finalizado`, el alta y la edición del estado. Las
-    etapas de planta las sigue registrando cualquier operario."""
-    if not es_admin(user, db):
-        raise HTTPException(status_code=403, detail="Sólo un administrador puede cerrar la orden.")
+def _puede_cerrar(db: Session, user: dict, orden: OrdenTrabajo) -> bool:
+    """Cierra el responsable de producción de la orden (CU-04) o un administrador."""
+    return es_admin(user, db) or (
+        orden.responsable_id is not None and orden.responsable_id == user.get("id"))
+
+
+def _exigir_que_pueda_cerrar(db: Session, user: dict, orden: OrdenTrabajo) -> None:
+    """Vale para los tres caminos que cierran: el escaneo de `finalizado`, el alta
+    y la edición del estado. Las etapas las sigue registrando cada operario."""
+    if not _puede_cerrar(db, user, orden):
+        raise HTTPException(
+            status_code=403,
+            detail="Sólo el responsable de la orden o un administrador puede cerrarla.",
+        )
 
 
 @router.post("/ordenes", status_code=201, summary="Crear nueva orden de trabajo")
@@ -333,8 +350,8 @@ def crear_orden(
     estado = datos.get("estado", "borrador")
     if estado not in ESTADOS_ORDEN:
         raise HTTPException(status_code=400, detail=f"Estado inválido: {estado}")
-    if estado == "completada":
-        _solo_admin_cierra(db, user)
+    if estado == "completada" and not es_admin(user, db):
+        raise HTTPException(status_code=403, detail="Sólo un administrador puede cargar una orden ya cerrada.")
 
     numero = generar_numero(db, OrdenTrabajo, "OT")
 
@@ -444,6 +461,12 @@ def crear_orden(
                "impresion_maquina": orden.impresion_maquina,
                "cantidad": orden.cantidad, "extrusion_metros": extrusion_metros},
     )
+    # CU-02: avisa al responsable de producción (o a los admins).
+    escaneo.notificar_orden(
+        db, orden, user.get("id"), "orden_creada",
+        f"Nueva orden {orden.numero}",
+        f"Se creó la orden {orden.numero} y está disponible para iniciar su producción.",
+    )
     db.commit()
 
     orden = (
@@ -488,7 +511,7 @@ def actualizar_orden(
         # Sólo si la CIERRA: el formulario siempre manda el estado actual, y
         # corregir un dato de una orden ya cerrada no es cerrarla.
         if datos["estado"] == "completada" and orden.estado != "completada":
-            _solo_admin_cierra(db, user)
+            _exigir_que_pueda_cerrar(db, user, orden)
         orden.estado = datos["estado"]
         # Trazabilidad: al pasar a producción, autogenerar lote si no tiene
         if orden.estado == "en_proceso" and not orden.lote:
@@ -630,6 +653,11 @@ def eliminar_orden(
 # POST /api/ordenes/{orden_id}/etapa  — el escaneo del QR
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _conflicto(mensaje: str, codigo: str, **extra) -> JSONResponse:
+    """409 con `detail` (texto, como siempre) y `codigo` legible por máquina."""
+    return JSONResponse(status_code=409, content={"detail": mensaje, "codigo": codigo, **extra})
+
+
 def _nombre_de(db: Session, user: dict) -> str:
     """Nombre y apellido del usuario del token, para firmar el paso."""
     u = db.query(User).filter(User.id == user.get("id")).first()
@@ -667,7 +695,7 @@ CAMPOS_ESPECIFICACION = (
 def rehacer_orden(
     orden_id: int,
     payload: RehacerOrdenSchema,
-    user: dict = Depends(require_permiso("ordenes:crear")),
+    user: dict = Depends(require_permiso("ordenes:editar")),
     db: Session = Depends(get_db),
 ):
     """
@@ -682,7 +710,8 @@ def rehacer_orden(
     Quedan entonces dos órdenes y dos hechos separados: la original, marcada con
     su motivo, y el rehecho, que hereda la especificación y apunta a ella.
 
-    Pide permiso de ALTA y no de edición: lo que hace es crear una orden.
+    Pide permiso de EDICIÓN (CU-10: lo registra el operario, que no tiene el
+    de alta). Sólo este endpoint lo relaja: crear órdenes sigue pidiendo `crear`.
     """
     motivo = (payload.motivo or "").strip()
     if not motivo:
@@ -729,6 +758,11 @@ def rehacer_orden(
         datos={"motivo": motivo, "orden_nueva_id": nueva.id,
                "orden_nueva_numero": nueva.numero},
     )
+    escaneo.notificar_orden(
+        db, orden, user.get("id"), "orden_rehacer",
+        f"Hay que rehacer {orden.numero}",
+        f"{orden.numero} se marcó para rehacer ({motivo}). Nueva orden: {nueva.numero}.",
+    )
     db.commit()
     db.refresh(orden)
     db.refresh(nueva)
@@ -746,6 +780,25 @@ _FALTA_VERIFICAR = (
     "La orden no está verificada: el responsable de producción tiene que "
     "revisar las etapas cargadas antes de darla por terminada."
 )
+
+
+_SOLO_EL_RESPONSABLE = (
+    "Sólo el responsable de la orden (o un administrador) puede verificarla."
+)
+
+
+def _puede_firmar_la_verificacion(orden: OrdenTrabajo, user: dict) -> bool:
+    """RF-11: verifica EL RESPONSABLE de producción de la orden.
+
+    La constancia vale porque la firma quien está a cargo: si cualquiera con
+    `ordenes:editar` pudiera verificar, un operario firmaría la orden de otro.
+    El admin puede siempre (cubre al encargado que falta). Sin responsable
+    asignado no hay a quién reservarle la firma —y el cierre tampoco la exige—,
+    así que verifica cualquiera con el permiso.
+    """
+    if user.get("role") == "admin" or orden.responsable_id is None:
+        return True
+    return orden.responsable_id == user.get("id")
 
 
 @router.post("/ordenes/{orden_id}/verificar",
@@ -766,6 +819,8 @@ def verificar_orden(
     orden = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
     if not orden:
         raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
+    if not _puede_firmar_la_verificacion(orden, user):
+        raise HTTPException(status_code=403, detail=_SOLO_EL_RESPONSABLE)
     if orden.estado == "cancelada":
         raise HTTPException(
             status_code=409,
@@ -799,6 +854,8 @@ def desverificar_orden(
     orden = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
     if not orden:
         raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
+    if not _puede_firmar_la_verificacion(orden, user):
+        raise HTTPException(status_code=403, detail=_SOLO_EL_RESPONSABLE)
 
     orden.verificado_por = None
     orden.verificado_en = None
@@ -997,9 +1054,16 @@ def volver_etapa(
         if e == ETAPA_CIERRE:
             orden.fecha_cierre = None
             orden.operador_cierre = None
+            # Lo contado al cerrar era de ese cierre: el próximo se cuenta de nuevo.
+            orden.cantidad_producida = None
+            orden.diferencia_constancia = None
         else:
             setattr(orden, f"fecha_{e}", None)
             setattr(orden, f"operador_{e}", None)
+    # Pedir que se corrija una etapa que ya no está hecha no tiene sentido.
+    if orden.devuelta_etapa in posteriores:
+        orden.devuelta_etapa = orden.devuelta_motivo = None
+        orden.devuelta_en = orden.devuelta_por = None
 
     # — X vuelve a ser donde está la orden —
     # Un pase abierto significa «la orden ESTÁ ahí ahora» (ver ESTADOS_PASE), y
@@ -1087,7 +1151,7 @@ def registrar_etapa(
     la pone en `completada` y firma el cierre. No es una etapa de planta (ver
     `ETAPA_CIERRE` en models/produccion.py), así que no pide máquina y no
     escribe en las columnas por etapa de la ficha, sino en `fecha_cierre` y
-    `operador_cierre`. Y cierra sólo un administrador (`_solo_admin_cierra`).
+    `operador_cierre`. Y cierra sólo quien puede (`_puede_cerrar`).
     """
     etapa = (payload.etapa or "").strip().lower()
     if etapa not in ETAPAS_ESCANEABLES:
@@ -1096,48 +1160,94 @@ def registrar_etapa(
             detail=f"Etapa inválida: {payload.etapa}. Son {', '.join(ETAPAS_ESCANEABLES)}",
         )
     cierre = etapa == ETAPA_CIERRE
-    if cierre:
-        _solo_admin_cierra(db, user)
 
     orden = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
     if not orden:
         raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
     if orden.estado == "cancelada":
         raise HTTPException(status_code=409, detail="La orden está cancelada: no se puede escanear")
+    # CU-03: una orden ya cerrada no admite más registros de etapa.
+    if orden.estado == "completada":
+        return _conflicto(
+            f"La orden {orden.numero} ya está completada: no se pueden registrar más etapas.",
+            "orden_completada",
+        )
+    if cierre:
+        _exigir_que_pueda_cerrar(db, user, orden)
 
-    # Sólo impresión elige máquina. Venus, ReinaFlex, Taurus y la Autoadhesiva
-    # hacen cosas distintas; en extrusión y troquelado son intercambiables y lo
-    # único que importa es que la etapa pasó. Si mandan una máquina en una etapa
-    # que no la usa, se ignora: guardarla sería inventar un dato que nadie eligió.
+    # RF-10: cada operario completa ÚNICAMENTE su etapa. Se lee de la base y no
+    # del token: si el admin le cambia la etapa, aplica en el acto.
+    actor = db.query(User).filter(User.id == user.get("id")).first()
+    if (actor is not None and actor.role == "operario" and actor.etapa_asignada
+            and actor.etapa_asignada != etapa):
+        raise HTTPException(
+            status_code=403,
+            detail=(f"Tu usuario sólo registra {escaneo.ETIQUETA.get(actor.etapa_asignada, actor.etapa_asignada)}: "
+                    f"no podés registrar {escaneo.ETIQUETA.get(etapa, etapa)}."),
+        )
+
+    # RF-07/08/09: las tres etapas registran la máquina. Obligatoria sólo si el
+    # catálogo tiene alguna activa de ese tipo (si no, la planta quedaría
+    # trabada por un dato que nadie puede elegir).
     maquina = None
-    if etapa in ETAPAS_CON_MAQUINA:
+    if not cierre:
         if payload.maquina_id is None:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Falta la máquina: en {etapa} hay que elegir en cuál se hace",
-            )
-        maquina = db.query(Maquina).filter(Maquina.id == payload.maquina_id).first()
-        if not maquina or not maquina.activa:
-            raise HTTPException(status_code=400, detail="Máquina inexistente o dada de baja")
-        if (maquina.tipo or "").strip().lower() != etapa:
-            raise HTTPException(
-                status_code=400,
-                detail=f"La máquina «{maquina.nombre}» no es de {etapa}",
-            )
+            if escaneo.maquina_obligatoria(db, etapa):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Falta la máquina: en {escaneo.ETIQUETA[etapa]} hay que elegir en cuál se hace",
+                )
+        else:
+            maquina = db.query(Maquina).filter(Maquina.id == payload.maquina_id).first()
+            if not maquina or not maquina.activa:
+                raise HTTPException(status_code=400, detail="Máquina inexistente o dada de baja")
+            if (maquina.tipo or "").strip().lower() != etapa:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"La máquina «{maquina.nombre}» no es de {escaneo.ETIQUETA[etapa]}",
+                )
 
     hoy = date.today()
 
-    # Cerrar una orden que no tiene UN SOLO pase significa una de dos cosas, y
-    # las dos importan: o los operarios nunca escanearon —y entonces el tablero
-    # estuvo mintiendo todo el pedido— o la orden nunca se produjo. Se permite
-    # igual (la oficina puede cerrar una entrega hecha con stock), pero vuelve
-    # como `advertencia` para que la pantalla del escaneo lo diga EN EL MOMENTO,
-    # que es cuando se puede averiguar. Después nadie distingue esa orden de una
-    # que recorrió la planta entera. Se mira antes de agregar el pase del cierre.
+    if cierre:
+        # CU-04: no se cierra con una etapa sin registrar.
+        faltan = escaneo.etapas_faltantes(db, orden)
+        if faltan:
+            nombres = [escaneo.ETIQUETA[e] for e in faltan]
+            return _conflicto(
+                "No se puede cerrar la orden: falta registrar " + ", ".join(nombres) + ".",
+                "etapas_faltantes", faltantes=faltan,
+            )
+    else:
+        # CU-03: la transición tiene que ser admisible.
+        previa = escaneo.etapa_previa_pendiente(db, orden, etapa)
+        if previa:
+            return _conflicto(
+                f"Falta registrar {escaneo.ETIQUETA[previa]} antes de {escaneo.ETIQUETA[etapa]}.",
+                "etapa_previa_pendiente", faltantes=[previa],
+            )
+        # CU-03: si la etapa ya estaba registrada, se muestra el registro
+        # anterior y se pide confirmación antes de sobrescribirlo.
+        anterior = (
+            db.query(PlanProduccion)
+            .filter(PlanProduccion.orden_trabajo_id == orden.id, PlanProduccion.etapa == etapa)
+            .order_by(PlanProduccion.id.desc()).first()
+        )
+        if anterior is not None and not payload.confirmar:
+            return _conflicto(
+                f"La etapa de {escaneo.ETIQUETA[etapa]} ya fue registrada. ¿Querés sobrescribirla?",
+                "requiere_confirmacion",
+                registro_anterior={
+                    "operario": getattr(orden, f"operador_{etapa}", None),
+                    "maquina": getattr(orden, f"{etapa}_maquina", None),
+                    "fecha": anterior.fecha_inicio.isoformat() if anterior.fecha_inicio else None,
+                },
+            )
+
     # El cierre exige la verificación del responsable (RF-11), y el límite es
     # tener responsable asignado: si la orden no tiene, no hay quién verifique
     # y trabar el cierre la dejaría muerta para siempre. En ese caso se cierra
-    # igual y se avisa, con el mismo criterio que la advertencia de abajo.
+    # igual y se avisa.
     if cierre and orden.responsable_id and not orden.verificado_en:
         raise HTTPException(status_code=409, detail=_FALTA_VERIFICAR)
 
@@ -1148,6 +1258,10 @@ def registrar_etapa(
             "de producción asignado: nadie revisó las etapas cargadas."
         )
 
+    # Cerrar una orden SIN UN SOLO pase significa que sus etapas sólo constan
+    # por la ficha (órdenes que ya estaban en producción antes del escaneo) o
+    # que nunca se escaneó: se permite, pero vuelve como advertencia para que
+    # la pantalla lo diga en el momento.
     if cierre and advertencia is None and not db.query(
         db.query(PlanProduccion)
         .filter(PlanProduccion.orden_trabajo_id == orden.id)
@@ -1157,6 +1271,23 @@ def registrar_etapa(
             "Se cierra sin ningún escaneo de planta: esta orden no registra "
             "paso por extrusión, impresión ni troquelado."
         )
+
+    # CU-04: se contrasta lo producido con lo pedido; si difieren, hace falta
+    # dejar constancia de la diferencia antes de cerrar.
+    constancia = (payload.diferencia_constancia or "").strip() or None
+    if cierre and orden.cantidad:
+        if payload.cantidad_producida is None:
+            return _conflicto(
+                f"Falta la cantidad producida: se pidieron {orden.cantidad} y hay que informar cuántas se hicieron.",
+                "falta_cantidad_producida", cantidad_pedida=orden.cantidad,
+            )
+        if payload.cantidad_producida != orden.cantidad and not constancia:
+            return _conflicto(
+                f"La cantidad producida ({payload.cantidad_producida}) no coincide con la pedida "
+                f"({orden.cantidad}). Dejá constancia de la diferencia para poder cerrar.",
+                "diferencia_cantidad",
+                cantidad_pedida=orden.cantidad, cantidad_producida=payload.cantidad_producida,
+            )
 
     # Dos liberaciones, y las dos van ANTES de crear el pase nuevo:
     #   - la orden suelta donde estaba (avanzó de etapa, o se cerró),
@@ -1206,6 +1337,11 @@ def registrar_etapa(
         operario = _nombre_de(db, user)
         orden.fecha_cierre = datetime.now(timezone.utc)
         orden.operador_cierre = operario[:150] or None
+        if payload.cantidad_producida is not None:
+            orden.cantidad_producida = payload.cantidad_producida
+            orden.diferencia_constancia = (
+                constancia if payload.cantidad_producida != orden.cantidad else None
+            )
     else:
         # La ficha de siempre se sigue llenando: `fecha_*`, `operador_*` y
         # `*_maquina` son los campos que hoy se escriben a mano en el papel y
@@ -1218,6 +1354,17 @@ def registrar_etapa(
         # que haya cargado la oficina (el paso 0 ya elige la impresora).
         if maquina is not None:
             setattr(orden, f"{etapa}_maquina", (maquina.nombre or "")[:100] or None)
+        # RF-07: bobinas producidas (reemplazan las cargadas).
+        if etapa == "extrusion" and payload.bobinas is not None:
+            _sync_bobinas(db, orden, [b.model_dump() for b in payload.bobinas])
+        # RF-08: colores empleados, uno por renglón.
+        if etapa == "impresion" and payload.colores is not None:
+            colores = [c.strip() for c in payload.colores if c and c.strip()]
+            orden.impresion_colores = json.dumps(colores) if colores else None
+        # Si el responsable la había devuelto, registrarla de nuevo la limpia.
+        if orden.devuelta_etapa == etapa:
+            orden.devuelta_etapa = orden.devuelta_motivo = None
+            orden.devuelta_en = orden.devuelta_por = None
 
     # El escaneo del cierre es el ÚNICO que mueve la orden a `completada`: hasta
     # ahora sólo se podía editándola a mano, así que el paso 5 del tablero
@@ -1244,6 +1391,13 @@ def registrar_etapa(
                # orden no tiene escaneos?») se contesta por acá.
                "advertencia": advertencia},
     )
+    # CU-03: avisa al responsable de la orden.
+    escaneo.notificar_orden(
+        db, orden, user.get("id"), "orden_cerrada" if cierre else "etapa_registrada",
+        f"{orden.numero}: " + ("orden cerrada" if cierre else f"{escaneo.ETIQUETA[etapa]} registrada"),
+        f"{operario} " + ("cerró la orden." if cierre else f"registró {escaneo.ETIQUETA[etapa]}")
+        + (f" en {maquina.nombre}." if maquina else "."),
+    )
     db.commit()
     db.refresh(pase)
 
@@ -1259,3 +1413,58 @@ def registrar_etapa(
         # Nula salvo en el cierre de una orden sin ningún pase de planta.
         "advertencia":  advertencia,
     }
+
+
+@router.post("/ordenes/{orden_id}/devolver",
+             summary="Devolver una etapa al operario que la cargó (CU-04)")
+def devolver_etapa(
+    orden_id: int,
+    payload: DevolverOrdenSchema,
+    user: dict = Depends(require_permiso("ordenes:editar")),
+    db: Session = Depends(get_db),
+):
+    """
+    El responsable detecta un dato mal cargado y lo devuelve al operario que lo
+    registró: marca la etapa a corregir, deshace la verificación (hay que
+    volver a verificar) y le avisa al operario. Registrar de nuevo esa etapa
+    limpia la marca.
+    """
+    etapa = (payload.etapa or "").strip().lower()
+    if etapa not in ETAPAS_PRODUCCION:
+        raise HTTPException(status_code=400, detail=f"Etapa inválida: {payload.etapa}")
+    orden = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+    if not orden:
+        raise HTTPException(status_code=404, detail="Orden de trabajo no encontrada")
+    if orden.estado in ("cancelada", "completada"):
+        raise HTTPException(status_code=409, detail=f"La orden está {orden.estado}: no se puede devolver una etapa")
+    if not escaneo.etapa_hecha(db, orden, etapa):
+        raise HTTPException(status_code=409, detail=f"{escaneo.ETIQUETA[etapa].capitalize()} no está registrada: no hay nada que devolver")
+
+    orden.devuelta_etapa = etapa
+    orden.devuelta_motivo = payload.motivo.strip()
+    orden.devuelta_en = datetime.now(timezone.utc)
+    orden.devuelta_por = user.get("id")
+    orden.verificado_por = None
+    orden.verificado_en = None
+
+    pase = (
+        db.query(PlanProduccion)
+        .filter(PlanProduccion.orden_trabajo_id == orden.id, PlanProduccion.etapa == etapa)
+        .order_by(PlanProduccion.id.desc()).first()
+    )
+    operario_id = pase.created_by if pase else None
+    if operario_id and operario_id != user.get("id"):
+        notificaciones_service.notificar(
+            db, tipo="etapa_devuelta",
+            titulo=f"{orden.numero}: corregí {escaneo.ETIQUETA[etapa]}",
+            mensaje=f"Se te devolvió {escaneo.ETIQUETA[etapa]}: {orden.devuelta_motivo}",
+            link=f"/ordenes?search={orden.numero}", user_ids=[operario_id],
+        )
+    auditoria.registrar(
+        db, user, "devolver", "orden_trabajo", orden.id,
+        f"Se devolvió {etapa} de {orden.numero} al operario",
+        datos={"etapa": etapa, "motivo": orden.devuelta_motivo, "operario_id": operario_id},
+    )
+    db.commit()
+    db.refresh(orden)
+    return orden.to_dict()

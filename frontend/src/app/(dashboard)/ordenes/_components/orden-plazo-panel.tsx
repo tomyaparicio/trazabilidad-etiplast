@@ -15,9 +15,17 @@ import { toast } from "sonner"
 
 import { api } from "@/lib/api"
 import { fechaCorta } from "@/lib/fechas"
-import type { OrdenTrabajo } from "@/lib/api/types"
+import type { EtapaProduccion, OrdenTrabajo } from "@/lib/api/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Select } from "@/components/ui/select"
+
+const ETAPAS: { valor: EtapaProduccion; nombre: string }[] = [
+  { valor: "extrusion", nombre: "Extrusión" },
+  { valor: "impresion", nombre: "Impresión" },
+  { valor: "troquelado", nombre: "Troquelado" },
+]
+const nombreDeEtapa = (e: string) => ETAPAS.find((x) => x.valor === e)?.nombre ?? e
 
 function mensaje(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback
@@ -34,6 +42,9 @@ export function OrdenPlazoPanel({
   const [trabajando, setTrabajando] = useState(false)
   const [pidiendoMotivo, setPidiendoMotivo] = useState(false)
   const [motivo, setMotivo] = useState("")
+  // CU-04: devolver una etapa al operario que la cargó. `null` = no se está devolviendo.
+  const [etapaDev, setEtapaDev] = useState<EtapaProduccion | null>(null)
+  const [motivoDev, setMotivoDev] = useState("")
 
   const cancelada = orden.estado === "cancelada"
   const verificada = !!orden.verificado_en
@@ -65,6 +76,21 @@ export function OrdenPlazoPanel({
     setMotivo("")
   }
 
+  async function confirmarDevolver() {
+    const texto = motivoDev.trim()
+    if (!etapaDev) return
+    if (!texto) {
+      toast.error("Contale al operario qué hay que corregir")
+      return
+    }
+    await correr(
+      () => api.ordenes.devolver(orden.id, { etapa: etapaDev, motivo: texto }),
+      "Etapa devuelta al operario. Cuando la corrija, hay que verificar de nuevo.",
+    )
+    setEtapaDev(null)
+    setMotivoDev("")
+  }
+
   const enTermino =
     orden.fecha_comprometida && orden.fecha_entrega
       ? orden.fecha_entrega <= orden.fecha_comprometida
@@ -73,6 +99,9 @@ export function OrdenPlazoPanel({
   // Las dos acciones que cuelgan del plazo comparten renglón (maqueta): verificar
   // y marcar para rehacer. Cada una aparece sólo cuando tiene sentido.
   const puedeVerificar = !verificada && !cancelada
+  // Sólo se devuelve lo que ya se registró: un pase del QR o la fecha de la ficha.
+  const registradas = ETAPAS.filter((e) => orden[`fecha_${e.valor}`])
+  const puedeDevolver = !cancelada && orden.estado !== "completada" && registradas.length > 0 && !etapaDev
   const puedeRehacer = !orden.rehacer && !orden.rehace_a_id && !pidiendoMotivo && !cancelada
 
   return (
@@ -148,7 +177,17 @@ export function OrdenPlazoPanel({
         </div>
       )}
 
-      {(puedeVerificar || puedeRehacer) && (
+      {orden.devuelta_etapa && (
+        <div className="rounded-2xl bg-warn-soft px-4 py-3">
+          <p className="inline-flex items-center gap-2 text-base font-bold text-foreground">
+            <Undo2 className="size-5 shrink-0 text-warn" strokeWidth={2.5} />
+            {nombreDeEtapa(orden.devuelta_etapa)}: devuelta para corregir
+          </p>
+          <p className="mt-1 text-[0.9375rem] font-semibold text-foreground">{orden.devuelta_motivo}</p>
+        </div>
+      )}
+
+      {(puedeVerificar || puedeDevolver || puedeRehacer) && (
         <div className="flex flex-wrap gap-2">
           {puedeVerificar && (
             <Button
@@ -163,15 +202,63 @@ export function OrdenPlazoPanel({
               Verificar
             </Button>
           )}
+          {puedeDevolver && (
+            <Button
+              size="sm" variant="outline"
+              onClick={() => { setPidiendoMotivo(false); setEtapaDev(registradas[registradas.length - 1].valor) }}
+              className="gap-1.5"
+            >
+              <Undo2 className="size-4" /> Devolver una etapa
+            </Button>
+          )}
           {puedeRehacer && (
             <Button
               size="sm" variant="outline"
-              onClick={() => setPidiendoMotivo(true)}
+              onClick={() => { setEtapaDev(null); setPidiendoMotivo(true) }}
               className="gap-1.5"
             >
               <RotateCcw className="size-4" /> Hay que rehacerla
             </Button>
           )}
+        </div>
+      )}
+
+      {/* ── Devolver al operario (CU-04) ── */}
+      {etapaDev && (
+        <div className="space-y-3">
+          <div>
+            <span className="mb-1 block text-sm font-semibold text-foreground-2">Qué etapa hay que corregir</span>
+            <Select
+              aria-label="Etapa a devolver" value={etapaDev}
+              onChange={(e) => setEtapaDev(e.target.value as EtapaProduccion)}
+            >
+              {registradas.map((e) => <option key={e.valor} value={e.valor}>{e.nombre}</option>)}
+            </Select>
+          </div>
+          <label className="block">
+            <span className="text-sm font-semibold text-foreground-2">Qué hay que corregir</span>
+            <textarea
+              autoFocus rows={2} value={motivoDev}
+              onChange={(e) => setMotivoDev(e.target.value)}
+              placeholder="Ej: falta el peso de la bobina 3."
+              className="mt-1 w-full rounded-2xl border border-input bg-input px-4 py-3 text-base font-medium text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-lila/50 focus-visible:ring-2 focus-visible:ring-lila/20"
+            />
+          </label>
+          <p className="text-sm font-semibold text-foreground-2">
+            Le llega un aviso a quien la registró, y la orden vuelve a quedar sin verificar.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={trabajando} onClick={confirmarDevolver} className="gap-1.5">
+              {trabajando ? <Loader2 className="size-4 animate-spin" /> : <Undo2 className="size-4" />}
+              Devolver al operario
+            </Button>
+            <Button
+              size="sm" variant="outline" disabled={trabajando}
+              onClick={() => { setEtapaDev(null); setMotivoDev("") }}
+            >
+              Cancelar
+            </Button>
+          </div>
         </div>
       )}
 

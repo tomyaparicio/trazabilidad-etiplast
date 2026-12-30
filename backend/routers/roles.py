@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import verify_token, verify_admin, rol_permisos
+from core.security import verify_token, rol_permisos, require_permiso
 from models import Role, User
 from services import auditoria
 from core import rbac
@@ -61,12 +61,12 @@ def mis_permisos(user: dict = Depends(verify_token), db: Session = Depends(get_d
 
 
 @router.get("/admin/roles", summary="Listar roles")
-def listar_roles(_admin: dict = Depends(verify_admin), db: Session = Depends(get_db)):
+def listar_roles(_user: dict = Depends(require_permiso("roles:ver")), db: Session = Depends(get_db)):
     return {"data": [r.to_dict() for r in db.query(Role).order_by(Role.id).all()]}
 
 
 @router.post("/admin/roles", status_code=201, summary="Crear rol")
-def crear_rol(data: RoleIn, admin: dict = Depends(verify_admin), db: Session = Depends(get_db)):
+def crear_rol(data: RoleIn, admin: dict = Depends(require_permiso("roles:crear")), db: Session = Depends(get_db)):
     clave = re.sub(r"[^a-z0-9]+", "_", (data.clave or data.nombre or "").strip().lower()).strip("_")
     if not clave:
         raise HTTPException(status_code=400, detail="Nombre inválido")
@@ -87,7 +87,7 @@ def crear_rol(data: RoleIn, admin: dict = Depends(verify_admin), db: Session = D
 
 
 @router.put("/admin/roles/{role_id}", summary="Editar rol (nombre/vistas/acciones)")
-def actualizar_rol(role_id: int, data: RoleIn, admin: dict = Depends(verify_admin), db: Session = Depends(get_db)):
+def actualizar_rol(role_id: int, data: RoleIn, admin: dict = Depends(require_permiso("roles:editar")), db: Session = Depends(get_db)):
     rol = db.query(Role).filter(Role.id == role_id).first()
     if not rol:
         raise HTTPException(status_code=404, detail="Rol no encontrado")
@@ -110,7 +110,7 @@ def actualizar_rol(role_id: int, data: RoleIn, admin: dict = Depends(verify_admi
 
 
 @router.delete("/admin/roles/{role_id}", status_code=204, summary="Borrar rol")
-def borrar_rol(role_id: int, admin: dict = Depends(verify_admin), db: Session = Depends(get_db)):
+def borrar_rol(role_id: int, admin: dict = Depends(require_permiso("roles:borrar")), db: Session = Depends(get_db)):
     rol = db.query(Role).filter(Role.id == role_id).first()
     if not rol:
         raise HTTPException(status_code=404, detail="Rol no encontrado")

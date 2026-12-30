@@ -1,10 +1,10 @@
 "use client"
 
-import { useRouter, usePathname } from "next/navigation"
+import { usePathname } from "next/navigation"
 import {
   LayoutDashboard, Users, Shield, ShieldCheck, ClipboardList, Building2, Tag, Package, Cog,
   FileText, Boxes, Truck, BarChart3, ClipboardCheck, ScrollText, Receipt, HandCoins,
-  Briefcase, Factory, Warehouse, Library, Activity,
+  Briefcase, Factory, Warehouse, Library, Activity, MapPin,
 } from "lucide-react"
 import { api } from "@/lib/api"
 import { usePermisos } from "@/components/permisos-provider"
@@ -44,6 +44,7 @@ export const adminMenu: NavEntry[] = [
     { name: "Razones Sociales", href: "/admin/razones-sociales", icon: Building2 },
     { name: "Rubros", href: "/admin/rubros", icon: Tag },
     { name: "Envases", href: "/admin/envases", icon: Package },
+    { name: "Provincias", href: "/admin/provincias", icon: MapPin },
     { name: "Máquinas", href: "/admin/maquinas", icon: Cog },
   ] },
   { name: "Calidad", href: "/admin/calidad", icon: ClipboardCheck },
@@ -83,7 +84,8 @@ export const isActivePath = (pathname: string, href: string) =>
  * Visibilidad del menú — MISMAS reglas que el sidebar anterior:
  *  - hoja con `vista` → sólo si `canVer(vista)`; sin `vista` → siempre.
  *  - carpetas del menú → se filtran sus hojas; si queda vacía no se muestra.
- *  - Administración → sólo si `isAdmin`, sin filtrar por vista.
+ *  - Administración → sólo si `isAdmin`, sin filtrar por vista. Menos «Roles y
+ *    permisos», que se concede por permiso: un rol con esa vista ve esa entrada.
  */
 export function useNavVisible() {
   const { canVer, isAdmin } = usePermisos()
@@ -100,30 +102,30 @@ export function useNavVisible() {
 
   const pill = pillItems.filter(canSee)
   const mas = masItems.filter(canSee)
-  const admin = isAdmin ? flatten(adminMenu) : []
+  const adminSections = isAdmin ? adminMenu
+    : canVer("roles") ? adminMenu.filter((e) => !isGroup(e) && e.href === "/admin/roles") : []
   return {
     isAdmin,
     pill,
     mas,
-    admin,
+    admin: flatten(adminSections),
     /** Menú agrupado visible (para el panel lateral). */
     sections: filterEntries(menu),
-    /** Administración agrupada (sólo admin). */
-    adminSections: isAdmin ? adminMenu : [],
+    /** Administración agrupada. */
+    adminSections,
   }
 }
 
 /** Cierre de sesión: igual que el pie del sidebar anterior. */
 export function useSignOut() {
-  const router = useRouter()
   return async () => {
     try {
       await api.auth.logout()
     } catch {
       // Si el servidor no responde, igual cerramos la sesión en el cliente
     }
-    router.push("/login")
-    router.refresh()
+    // Recarga completa: la pantalla de entrada es del sistema real, otra versión.
+    window.location.assign("/login")
   }
 }
 

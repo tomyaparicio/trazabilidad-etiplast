@@ -90,6 +90,21 @@ class EscaneoEtapaSchema(_Schema):
     # usuario logueado es una cuenta de oficina y no el operario.
     operario:   Optional[str] = Field(None, max_length=150)
     notas:      Optional[str] = None
+    # Extrusión (RF-07): las bobinas producidas. Reemplazan las ya cargadas.
+    bobinas:    Optional[List[OrdenBobinaSchema]] = None
+    # Impresión (RF-08): los colores empleados, uno por renglón.
+    colores:    Optional[List[str]] = None
+    # CU-03: pisar una etapa ya registrada exige confirmarlo.
+    confirmar:  bool = False
+    # CU-04 (sólo en el cierre): lo producido, y por qué difiere de lo pedido.
+    cantidad_producida:    Optional[int] = Field(None, ge=0)
+    diferencia_constancia: Optional[str] = None
+
+
+class DevolverOrdenSchema(_Schema):
+    """CU-04: el responsable devuelve una etapa al operario que la cargó."""
+    etapa:  str = Field(..., max_length=20)
+    motivo: str = Field(..., min_length=1)
 
 
 class RehacerOrdenSchema(_Schema):

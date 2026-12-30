@@ -242,7 +242,7 @@ def test_impresora_sin_trabajo_aparece_libre(api, maquinas):
 
 
 def test_la_impresora_muestra_el_trabajo_que_tiene_encima(api, cliente_id, maquinas):
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id, "cantidad": 5000}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id, "cantidad": 5000}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
 
@@ -275,8 +275,14 @@ def test_las_maquinas_que_no_se_eligen_no_son_columnas(api, maquinas):
 
 @pytest.mark.parametrize("etapa", ["extrusion", "troquelado"])
 def test_la_etapa_sin_maquina_junta_sus_trabajos(api, cliente_id, maquinas, etapa):
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
-    api.post(f"/api/ordenes/{ot['id']}/etapa", json={"etapa": etapa})
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
+    # El fixture `maquinas` trae una troqueladora ACTIVA: con una en el
+    # catálogo, la máquina es obligatoria (RF-09).
+    cuerpo_scan = {"etapa": etapa}
+    if etapa == "troquelado":
+        cuerpo_scan["maquina_id"] = maquinas["PYTEST-TB-TRO"]
+    rr = api.post(f"/api/ordenes/{ot['id']}/etapa", json=cuerpo_scan)
+    assert rr.status_code == 201, rr.text
 
     col = _etapa(api.get("/api/produccion/tablero").json(), etapa)
     assert ot["id"] in [o["id"] for o in col["ordenes"]]
@@ -356,7 +362,7 @@ def test_el_tablero_pide_sesion(client):
 
 def test_recuento_para_el_dashboard(api, cliente_id, maquinas):
     """El dashboard necesita los números de un vistazo, sin recorrer la lista."""
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id, "fecha_extrusion": "2026-01-10"}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
 
@@ -418,8 +424,9 @@ def test_la_orden_en_curso_no_esta_en_finalizadas(api, cliente_id, maquinas):
     El escaneo de la última etapa no cierra nada: la orden sigue en planta
     hasta que la oficina la marca completada.
     """
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
-    api.post(f"/api/ordenes/{ot['id']}/etapa", json={"etapa": "troquelado"})
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
+    api.post(f"/api/ordenes/{ot['id']}/etapa",
+             json={"etapa": "troquelado", "maquina_id": maquinas["PYTEST-TB-TRO"]})
 
     cuerpo = api.get("/api/produccion/tablero").json()
     assert ot["id"] not in [f["id"] for f in cuerpo["finalizadas"]]
@@ -627,7 +634,7 @@ def test_la_orden_finalizada_por_escaneo_cae_en_el_paso_cinco(
 ):
     """El paso 5 estaba vacío desde siempre porque nada lo llenaba: no había
     forma de cerrar una orden que no fuera editarla a mano."""
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
 
@@ -650,7 +657,7 @@ def test_el_invariante_cierra_despues_de_finalizar_por_escaneo(
     que es exactamente la clase de fila que puede hacer caer una orden fuera de
     los cinco pasos. `pasos_total + canceladas` tiene que seguir dando el total.
     """
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
     cierre = api.post(f"/api/ordenes/{ot['id']}/etapa", json={"etapa": "finalizado"})
@@ -1048,7 +1055,7 @@ def test_la_orden_con_el_pase_cerrado_sigue_en_su_paso(api, cliente_id, maquinas
     paso. Dejarla ahí marcada como «no está en la máquina» es la verdad
     disponible; borrarla de la pantalla, no.
     """
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id, "cantidad": 20000}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id, "cantidad": 20000}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-REINA"]})
     _cerrar_pases(db_session, ot["id"])
@@ -1067,7 +1074,7 @@ def test_la_orden_con_el_pase_cerrado_sigue_en_su_paso(api, cliente_id, maquinas
 
 def test_la_orden_con_el_pase_abierto_figura_en_la_maquina(api, cliente_id, maquinas):
     """Pase abierto = la orden está ARRIBA de la máquina ahora mismo."""
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-REINA"]})
 
@@ -1087,10 +1094,10 @@ def test_cuando_entra_otra_orden_la_anterior_no_desaparece(api, cliente_id, maqu
     dos trabajos). Las dos tienen que seguir en el paso 3, y la columna de la
     máquina tiene que mostrar sólo a la que está encima.
     """
-    vieja = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    vieja = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     api.post(f"/api/ordenes/{vieja['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
-    nueva = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    nueva = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     api.post(f"/api/ordenes/{nueva['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
 
@@ -1414,7 +1421,7 @@ def test_la_version_cambia_al_borrar_una_orden(api, cliente_id):
 
 def test_la_version_cambia_al_escanear(api, cliente_id, maquinas):
     """El pedido textual del usuario: que escanear mueva el tablero."""
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     antes = _version(api)
 
     api.post(f"/api/ordenes/{ot['id']}/etapa",
@@ -1429,7 +1436,7 @@ def test_la_version_cambia_cuando_se_cierra_un_pase(api, cliente_id, db_session,
     Es el caso más fácil de perder: no se crea ninguna fila, sólo cambia el
     estado de una que ya estaba, así que un contador de filas no lo nota.
     """
-    ot = api.post("/api/ordenes", json={"cliente_id": cliente_id}).json()
+    ot = api.post("/api/ordenes", json={"fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12", "cliente_id": cliente_id}).json()
     api.post(f"/api/ordenes/{ot['id']}/etapa",
              json={"etapa": "impresion", "maquina_id": maquinas["PYTEST-TB-VENUS"]})
     antes = _version(api)

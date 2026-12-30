@@ -3,15 +3,16 @@
 /**
  * El escaneo, paso a paso: qué orden es → qué paso → listo.
  *
- * Sólo IMPRESIÓN pregunta en qué máquina: Venus, ReinaFlex, Taurus y la
- * Autoadhesiva hacen cosas distintas. En extrusión y troquelado las máquinas
- * son intercambiables, así que se confirma y listo — un toque menos.
+ * Cada etapa pregunta en qué máquina se hace y, si corresponde, qué salió:
+ * los kilos de cada bobina en extrusión, los colores en impresión. Lo que se
+ * carga además de la máquina es opcional: la planta no se traba por un dato.
  *
- * Abajo de las tres etapas está el CIERRE, que no es un paso más: las tres
- * primeras dicen «arranco esto» y se pueden volver a escanear sin consecuencia,
- * el cierre termina el pedido y lo saca de la planta. Por eso va separado, con
- * un rótulo propio y con una confirmación de por medio: la tablet vive apoyada
- * en una máquina y un roce no puede cerrar un pedido.
+ * Abajo de las tres etapas está el CIERRE, que no es un paso más: termina el
+ * pedido y lo saca de la planta. Por eso va separado, con un rótulo propio, con
+ * una confirmación de por medio y contando cuántas se hicieron.
+ *
+ * Las reglas (qué falta antes de cada paso) las decide el servidor. Acá se
+ * avisan de antemano para que nadie llegue a un error que ya se veía venir.
  *
  * Pensada para un celular en la planta, con las manos ocupadas: texto grande,
  * negrita, mucho contraste y botones que se aciertan sin apuntar.
@@ -22,19 +23,20 @@
  * cumplen contraste en claro y oscuro: el texto va siempre en `foreground`
  * o en el token del estado, nunca en un color suelto.
  */
-import { api } from "@/lib/api/client"
+import { api, ApiError } from "@/lib/api/client"
 import { MarcaAgua } from "@/components/marca-agua"
-import { VolverPasoDialog, destinosVolver, type PasoElegible } from "@/components/volver-paso-dialog"
-import {
-  ETAPAS_CON_MAQUINA,
-  type EtapaEscaneable, type EtapaProduccion, type Maquina, type OrdenTrabajo,
-} from "@/lib/api/types"
+import { VolverPasoDialog } from "@/components/volver-paso-dialog"
+import { destinosVolver, faltaAntesDe, leCorresponde, type PasoElegible } from "@/lib/pasos-orden"
+import { AREA, CamposCierre, useCierre } from "@/components/cierre-orden"
+import type { EscaneoEtapaRequest, EtapaEscaneable, EtapaProduccion, Maquina, OrdenTrabajo } from "@/lib/api/types"
 import { fechaCorta } from "@/lib/fechas"
 import { refrescarTablero } from "@/lib/use-tablero"
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, ListChecks, Loader2, PackageCheck, ScanLine, Wrench } from "lucide-react"
 import { AvisoCargando, Skeleton } from "@/components/ui/skeleton"
+import { Input } from "@/components/ui/input"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { LogoMark } from "@/components/logo-mark"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 const ESTADO_LABEL: Record<string, string> = {
   borrador: "Borrador", pendiente: "Pendiente", en_proceso: "En producción",
@@ -59,9 +61,22 @@ const CIERRE = "finalizado" as const
 const etiqueta = (e: EtapaEscaneable) =>
   e === CIERRE ? "Finalizado" : ETAPAS.find((x) => x.valor === e)?.label ?? e
 
-/** El cierre nunca elige máquina: la orden sale de la planta, no entra a una. */
-const eligeMaquina = (e: EtapaEscaneable) =>
-  e !== CIERRE && ETAPAS_CON_MAQUINA.includes(e)
+/** «extrusión», «extrusión e impresión», «extrusión, impresión y troquelado». */
+const enLista = (etapas: EtapaProduccion[]) =>
+  etapas.map((e) => etiqueta(e).toLowerCase()).join(", ")
+    .replace(/, ([^,]*)$/, (_, u: string) => ` ${u.startsWith("i") ? "e" : "y"} ${u}`)
+
+/**
+ * «21,5 20 22» → [21.5, 20, 22]. La coma es el decimal, como se escribe acá: las
+ * bobinas se separan con espacio. Devuelve lo que no se entendió, si algo no.
+ */
+function leerKilos(texto: string): { kg: number[]; malo?: string } {
+  const trozos = texto.trim().split(/[;\s]+/).filter(Boolean)
+  const kg = trozos.map((x) => Number(x.replace(",", ".")))
+  return { kg, malo: trozos.find((_, i) => !(kg[i] > 0)) }
+}
+
+type RegistroAnterior = { operario?: string | null; maquina?: string | null; fecha?: string | null }
 
 /**
  * Si esa etapa ya se escaneó, devuelve quién y cuándo. Si no, null.
@@ -127,14 +142,18 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
   const [guardando, setGuardando] = useState(false)
   const [error, setError]         = useState<string | null>(null)
   const [listo, setListo]         = useState<Registrado | null>(null)
-  // Sobre una orden YA CERRADA las etapas no se ofrecen solas: hay que pedirlas.
-  // Ver el bloque «Orden cerrada» más abajo.
-  const [reproceso, setReproceso] = useState(false)
+  // Lo que se carga además de la máquina: kilos (RF-07), colores (RF-08) y, al
+  // cerrar, cuántas se hicieron (CU-04).
+  const [kilos, setKilos]     = useState("")
+  const [colores, setColores] = useState<string | null>(null)
+  const cierre = useCierre(orden?.cantidad)
+  // CU-03: la etapa ya estaba registrada y hay que confirmar antes de pisarla.
+  const [pisar, setPisar] = useState<{ maquina: Maquina | null; anterior: RegistroAnterior } | null>(null)
   // «Me equivoqué de paso»: el diálogo abierto, y el aviso de lo que se corrigió.
   const [corrigiendo, setCorrigiendo] = useState(false)
   const [corregido, setCorregido]     = useState<string | null>(null)
-  // Cerrar el pedido es sólo de los administradores.
-  const [puedeCerrar, setPuedeCerrar] = useState(false)
+  // Cierra el responsable de la orden o un administrador. Lo dice el servidor.
+  const puedeCerrar = orden?.puede_cerrar !== false
 
   // La orden de nuevo, sin tapar la pantalla: después de escanear (para saber
   // qué se puede deshacer en la pantalla de «listo») y después de corregir.
@@ -144,13 +163,9 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
 
   useEffect(() => {
     let vivo = true
-    // Si no se pudo saber el rol se ofrece el cierre igual: el servidor lo
-    // rechaza si no corresponde, y así un administrador nunca queda trabado.
-    const cierra = api.roles.mias().then((r) => r.protegido || r.clave === "admin").catch(() => true)
-    Promise.all([api.ordenes.get(ordenId), api.maquinas.list(), cierra])
-      .then(([o, m, c]) => {
+    Promise.all([api.ordenes.get(ordenId), api.maquinas.list()])
+      .then(([o, m]) => {
         if (!vivo) return
-        setPuedeCerrar(c)
         setOrden(o)
         setMaquinas(m)
       })
@@ -159,15 +174,30 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
     return () => { vivo = false }
   }, [ordenId])
 
-  const registrar = useCallback(async (maquina: Maquina | null) => {
+  const registrar = async (maquina: Maquina | null, confirmar = false) => {
     if (!etapa) return
+    const pedido: EscaneoEtapaRequest = {
+      etapa,
+      ...(maquina && { maquina_id: maquina.id }),
+      ...(confirmar && { confirmar: true }),
+      ...(etapa === CIERRE && cierre.datos),
+    }
+    if (etapa === "extrusion") {
+      const { kg, malo } = leerKilos(kilos)
+      if (malo !== undefined) {
+        setError(`No entendí «${malo}». Escribí los kilos separados por un espacio. Ej.: 21,5 20 22`)
+        return
+      }
+      if (kg.length) pedido.bobinas = kg.map((k) => ({ kg_bob: k }))
+    }
+    // Sólo si los tocó: si no, quedan los que cargó la oficina.
+    if (etapa === "impresion" && colores !== null) {
+      pedido.colores = colores.split(",").map((c) => c.trim()).filter(Boolean)
+    }
     setGuardando(true)
     setError(null)
     try {
-      const r = await api.ordenes.escanearEtapa(ordenId, {
-        etapa,
-        ...(maquina ? { maquina_id: maquina.id } : {}),
-      })
+      const r = await api.ordenes.escanearEtapa(ordenId, pedido)
       // El tablero tiene que mostrar este movimiento sin esperar un tick.
       //
       // Ojo con lo que esto hace y lo que NO: el store es del navegador, así
@@ -179,6 +209,9 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
       refrescarTablero()
       recargar()
       setCorregido(null)
+      setPisar(null)
+      setKilos("")
+      setColores(null)
       setListo({
         maquina: r.maquina?.nombre ?? null,
         etapa: etiqueta(r.etapa),
@@ -189,17 +222,21 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
         advertencia: r.advertencia ?? null,
       })
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo registrar el escaneo")
+      if (e instanceof ApiError && e.body?.codigo === "requiere_confirmacion") {
+        setPisar({ maquina, anterior: (e.body.registro_anterior ?? {}) as RegistroAnterior })
+      } else {
+        setPisar(null)
+        setError(e instanceof Error ? e.message : "No se pudo registrar el escaneo")
+      }
     } finally {
       setGuardando(false)
     }
-  }, [etapa, ordenId, recargar])
+  }
 
   /** Ya se volvió atrás en el servidor: de vuelta a la lista de pasos, con la orden nueva. */
   const alVolver = useCallback((paso: PasoElegible) => {
     setListo(null)
     setEtapa(null)
-    setReproceso(false)
     setError(null)
     setCorregido(paso === "sin_arrancar"
       ? "Listo: la orden quedó sin arrancar."
@@ -218,21 +255,6 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
     setEtapa(null)
     setError(null)
   }, [])
-
-  /**
-   * Las etapas que se pueden escanear ahora.
-   *
-   * Las que no eligen máquina están siempre: no dependen del catálogo. La que
-   * sí (impresión) aparece solamente si hay alguna impresora cargada. El cierre
-   * no entra en esta lista: va aparte, debajo de las tres.
-   */
-  const etapasDisponibles = useMemo(
-    () => ETAPAS.filter((e) =>
-      !eligeMaquina(e.valor) ||
-      maquinas.some((m) => (m.tipo ?? "").toLowerCase() === e.valor),
-    ),
-    [maquinas],
-  )
 
   /* ── Pantallas completas ─────────────────────────────────────────────── */
 
@@ -324,24 +346,20 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
     )
   }
 
-  const impresoras = etapa
-    ? maquinas.filter((m) => (m.tipo ?? "").toLowerCase() === etapa)
-    : []
+  // Si el catálogo no tiene ninguna de esa etapa, la máquina es opcional.
+  const deLaEtapa = maquinas.filter((m) => (m.tipo ?? "").toLowerCase() === etapa)
 
   // Cómo está la orden para el cierre: ya cerrada, cancelada, o se puede cerrar.
   const cerrada = textoCierre(orden)
   const cancelada = orden.estado === "cancelada"
-  // Para avisar en la confirmación: cerrar algo que nunca pasó por una máquina
-  // es válido —la oficina cierra pedidos que no pasaron por planta— pero el que
-  // escanea tiene que saber que eso es lo que está haciendo.
-  const sinNingunaEtapa = !ETAPAS.some((e) => yaEscaneada(orden, e.valor))
+  // Lo que traba el paso elegido, dicho antes de que lo diga un error.
+  const falta = etapa ? faltaAntesDe(orden, etapa) : []
+  const sinVerificar = etapa === CIERRE && !!orden.responsable_id && !orden.verificado_en
 
   // La primera etapa pendiente es la que se resalta: es la que sigue.
-  const siguiente = etapasDisponibles.find((e) => !yaEscaneada(orden, e.valor))?.valor
+  const siguiente = ETAPAS.find((e) => !yaEscaneada(orden, e.valor) && leCorresponde(orden, e.valor))?.valor
 
-  // Las tres tarjetas de etapa. Se arman una sola vez porque se usan en los dos
-  // caminos del selector: el normal y el de reproceso de una orden cerrada.
-  const tarjetasEtapa = etapasDisponibles.map((e) => {
+  const tarjetasEtapa = ETAPAS.map((e) => {
     // Un solo QR para toda la orden, así que la pantalla tiene que decir qué
     // pasos ya pasaron: si no, el que llega al final no sabe si lo suyo ya lo
     // hizo otro.
@@ -364,7 +382,7 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="text-[1.375rem] font-bold leading-tight text-foreground">{e.label}</b>
           <small className={`text-[0.9375rem] ${hecha ? "font-semibold text-ok" : "font-medium text-foreground-2"}`}>
-            {hecha ? `Ya escaneada · ${hecha}` : "Pendiente"}
+            {hecha ? `Ya escaneada · ${hecha}` : leCorresponde(orden, e.valor) ? "Pendiente" : "Esta orden no la lleva"}
           </small>
         </span>
         <ChevronRight className="size-[1.625rem] shrink-0 text-muted-foreground" strokeWidth={2.4} />
@@ -375,7 +393,21 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
   return (
     <Marco orden={orden}>
       {dialogoVolver}
-      {!etapa ? (
+      <Dialog open={pisar !== null} onOpenChange={(si) => { if (!si && !guardando) setPisar(null) }}>
+        <DialogContent showCloseButton={false} className="max-w-md rounded-3xl">
+          <DialogTitle className="text-2xl leading-tight">{etapa && etiqueta(etapa)} ya estaba registrada</DialogTitle>
+          <DialogDescription className="text-lg text-foreground">
+            {[pisar?.anterior.operario, pisar?.anterior.maquina, pisar?.anterior.fecha && fechaCorta(pisar.anterior.fecha)]
+              .filter(Boolean).join(" · ") || "No dice quién la registró."}
+            <span className="mt-2 block font-semibold">¿La reemplazás por la tuya?</span>
+          </DialogDescription>
+          <div className="mt-2 flex flex-col gap-3">
+            <BotonGrande texto="Sí, reemplazar" cargando={guardando} tono="cierre" onClick={() => registrar(pisar!.maquina, true)} />
+            <BotonBorde texto="No, dejarla como estaba" disabled={guardando} onClick={() => setPisar(null)} />
+          </div>
+        </DialogContent>
+      </Dialog>
+      {!etapa || cerrada ? (
         <>
           {corregido && (
             <p role="status" className="flex items-center gap-3 rounded-[1.5rem] bg-ok-soft px-5 py-4 text-[1.125rem] font-bold text-foreground">
@@ -385,12 +417,9 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
           )}
           {cerrada ? (
             /* ── Orden YA CERRADA ────────────────────────────────────────
-               No se bloquea del todo —un reproceso REAL existe: un pedido
-               vuelve a la extrusora y el backend lo acepta, y con razón—,
-               pero deja de ofrecerse solo. Primero el hecho (está cerrada,
-               quién y cuándo) y después, si el que escanea igual quiere pasar
-               una etapa, lo pide él. El toque de más es la diferencia entre
-               «me equivoqué de QR» y «sé lo que estoy haciendo». */
+               No admite más escaneos (CU-03): el servidor los rechaza. Si se
+               cerró por error está «Me equivoqué de paso», abajo; si el trabajo
+               salió mal, la oficina abre el retrabajo con «Hay que rehacerla». */
             <>
               <div className="rounded-[1.5rem] bg-ok-soft p-5">
                 <span className="flex items-center justify-between gap-3">
@@ -404,40 +433,16 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
                 </span>
               </div>
 
-              {reproceso ? (
-                <>
-                  <Aviso>
-                    Esta orden ya está cerrada. Lo que escanees ahora queda
-                    registrado como reproceso y la orden sigue finalizada.
-                  </Aviso>
-                  <Titulo>¿Qué vas a reprocesar?</Titulo>
-                  {tarjetasEtapa}
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setReproceso(true)}
-                  className="min-h-[5.5rem] rounded-[1.5rem] bg-card p-5 text-left shadow-card ring-[1.5px] ring-inset ring-border transition active:scale-[0.98]"
-                >
-                  <span className="block text-[1.375rem] font-bold text-foreground">
-                    Volver a pasar una etapa
-                  </span>
-                  <span className="mt-1 block text-[0.9375rem] font-medium text-foreground-2">
-                    Este pedido ya salió de la planta. Si hay que reprocesarlo,
-                    tocá acá y elegí qué etapa.
-                  </span>
-                </button>
-              )}
+              <p className="mx-1 text-[1.0625rem] font-medium leading-snug text-foreground-2">
+                Ya no se registran más etapas. Si el trabajo salió mal y hay que hacerlo de
+                nuevo, avisá en la oficina.
+              </p>
             </>
           ) : (
             <>
-              {/* En una orden CANCELADA no se ofrece ninguna etapa, y la
-                  diferencia con una orden cerrada es de fondo: el backend
-                  rechaza el escaneo de una cancelada con 409 SIN EXCEPCIÓN
-                  (routers/ordenes.py), mientras que sobre una cerrada lo
-                  acepta porque un reproceso real existe. Ofrecer acá las tres
-                  tarjetas sería ofrecer un error garantizado. El panel de
-                  abajo dice qué pasa y qué hacer, y es lo único que se muestra. */}
+              {/* En una orden CANCELADA no se ofrece ninguna etapa: el servidor
+                  las rechaza a todas. El panel de abajo dice qué pasa y qué
+                  hacer, y es lo único que se muestra. */}
               {!cancelada && (
                 <>
                   <Titulo>¿Qué vas a hacer?</Titulo>
@@ -468,7 +473,7 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
                 </div>
               ) : !puedeCerrar ? (
                 <p className="px-1 text-[1.0625rem] font-semibold leading-snug text-foreground-2">
-                  Cuando el trabajo esté terminado, la orden la finaliza un administrador.
+                  Cuando el trabajo esté terminado, la orden la finaliza su responsable o un administrador.
                 </p>
               ) : (
                 <button
@@ -504,10 +509,9 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
         </>
       ) : etapa === CIERRE ? (
         /* ── Confirmación del cierre ──────────────────────────────────────
-           Las otras tres etapas confirman con un botón y listo porque se
-           pueden volver a escanear. Ésta termina el pedido, así que primero
-           se dice en palabras QUÉ orden se va a cerrar y qué implica, y el
-           botón que cierra está abajo de todo eso. */
+           Termina el pedido: primero se dice en palabras QUÉ orden se va a
+           cerrar y qué implica, después se cuenta lo que se hizo, y el botón
+           que cierra está abajo de todo eso. */
         <>
           <Titulo>¿Cerramos esta orden?</Titulo>
 
@@ -520,15 +524,18 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
             <p className="text-[1.0625rem] leading-snug text-foreground-2">
               Queda terminada y sale de la planta. No hay que escanear nada más.
             </p>
-
-            {sinNingunaEtapa && (
-              <Aviso>
-                Ojo: esta orden no tiene ninguna etapa escaneada — no pasó por
-                extrusión, impresión ni troquelado. Si la cerrás igual, queda
-                finalizada sin paso por planta.
-              </Aviso>
-            )}
           </div>
+
+          {falta.length > 0 ? (
+            <Aviso>Todavía no se puede cerrar: falta registrar {enLista(falta)}.</Aviso>
+          ) : sinVerificar ? (
+            <Aviso>
+              Todavía no se puede cerrar: falta que {orden.responsable_nombre ?? "el responsable"} revise
+              la orden y la verifique.
+            </Aviso>
+          ) : (
+            <CamposCierre orden={orden} cierre={cierre} disabled={guardando} />
+          )}
 
           {/* El error va ACÁ, pegado al botón que lo provocó, y no arriba de
               todo: si el cierre falla mientras el operario mira «Sí,
@@ -536,81 +543,93 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
               scroll — toca, no pasa nada visible, vuelve a tocar. */}
           {error && <CartelError texto={error} />}
 
-          <BotonGrande
-            texto={`Sí, finalizar ${orden.numero}`}
-            cargando={guardando}
-            onClick={() => registrar(null)}
-            tono="cierre"
-          />
+          {!falta.length && !sinVerificar && (
+            <BotonGrande
+              texto={`Sí, finalizar ${orden.numero}`}
+              cargando={guardando}
+              disabled={!cierre.completo}
+              onClick={() => registrar(null)}
+              tono="cierre"
+            />
+          )}
 
           {/* Volver tiene que ser tan fácil de acertar como confirmar: el que
               llegó acá sin querer sale de un toque, no buscando un enlace. */}
-          <button
-            type="button"
-            disabled={guardando}
-            onClick={volver}
-            className="flex min-h-[4.25rem] w-full items-center justify-center rounded-full px-5 text-xl font-bold text-foreground ring-2 ring-inset ring-border transition active:scale-[0.98] disabled:opacity-50"
-          >
-            No, volver
-          </button>
+          <BotonBorde texto="No, volver" disabled={guardando} onClick={volver} />
         </>
       ) : (
         <>
-          <Titulo>
-            {eligeMaquina(etapa) ? `${etiqueta(etapa)} · ¿en qué máquina?` : etiqueta(etapa)}
-          </Titulo>
-
-          {/* Se puede caer acá sin pasar por el selector (QR con `?etapa=`),
-              así que el aviso de que la orden está cerrada tiene que estar
-              también en esta pantalla y no sólo en la de los pasos. */}
-          {cerrada && (
-            <Aviso>
-              Esta orden ya está cerrada — {cerrada}. Si escaneás igual, queda
-              registrado como reproceso y la orden sigue finalizada.
-            </Aviso>
-          )}
+          <Titulo>{etiqueta(etapa)}</Titulo>
 
           {/* El aviso va acá y no sólo en la lista de pasos: si dos operarios
-              escanean lo mismo, el segundo tiene que enterarse. No se
-              bloquea — a veces se vuelve a pasar y es legítimo —, se avisa. */}
+              escanean lo mismo, el segundo tiene que enterarse. Se avisa y se
+              pide confirmar: a veces se vuelve a pasar y es legítimo. */}
           {yaEscaneada(orden, etapa) && (
             <Aviso>
               Esta etapa ya la escanearon: {yaEscaneada(orden, etapa)}. Si
-              volvés a escanear, queda registrado tu paso también.
+              seguís, te vamos a preguntar antes de reemplazarla.
             </Aviso>
           )}
 
-          {/* Igual que en el cierre: el error, al lado del botón que falló. */}
-          {error && <CartelError texto={error} />}
-
-          {eligeMaquina(etapa) ? (
-            impresoras.length === 0 ? (
-              <Aviso>
-                No hay máquinas de {etiqueta(etapa).toLowerCase()} cargadas. Hay
-                que darlas de alta en Administración antes de poder escanear.
-              </Aviso>
-            ) : (
-              impresoras.map((m) => (
-                <BotonGrande
-                  key={m.id}
-                  texto={m.nombre}
-                  cargando={guardando}
-                  onClick={() => registrar(m)}
-                />
-              ))
-            )
+          {falta.length > 0 ? (
+            <Aviso>
+              Antes hay que registrar {enLista(falta)}. Tocá «Cambiar de paso» y empezá por ahí.
+            </Aviso>
           ) : (
             <>
-              {/* Sin elección de máquina: un solo botón y afuera. */}
-              <p className="mx-1 text-[1.0625rem] text-foreground-2">
-                Esta etapa no elige máquina. Confirmá y arrancá.
-              </p>
-              <BotonGrande
-                texto={`Empezar ${etiqueta(etapa).toLowerCase()}`}
-                cargando={guardando}
-                onClick={() => registrar(null)}
-                icono="escaneo"
-              />
+              {etapa === "extrusion" && (
+                <label className="flex flex-col gap-2 rounded-[1.5rem] bg-card p-5 shadow-card">
+                  <span className="text-lg font-bold text-foreground">
+                    Kilos de cada bobina <span className="font-medium text-foreground-2">(opcional)</span>
+                  </span>
+                  <Input
+                    value={kilos}
+                    autoComplete="off"
+                    disabled={guardando}
+                    onChange={(e) => { setKilos(e.target.value); setError(null) }}
+                    placeholder="Ej.: 21,5 20 22"
+                    className="h-16 text-xl font-bold"
+                  />
+                  <span className="text-base font-medium text-foreground-2">Separalos con un espacio.</span>
+                </label>
+              )}
+
+              {etapa === "impresion" && (
+                <label className="flex flex-col gap-2 rounded-[1.5rem] bg-card p-5 shadow-card">
+                  <span className="text-lg font-bold text-foreground">
+                    Colores que usaste <span className="font-medium text-foreground-2">(opcional)</span>
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={colores ?? (orden.impresion_colores ?? []).filter(Boolean).join(", ")}
+                    autoComplete="off"
+                    disabled={guardando}
+                    onChange={(e) => setColores(e.target.value)}
+                    placeholder="Ej.: rojo, azul, negro"
+                    className={AREA}
+                  />
+                  <span className="text-base font-medium text-foreground-2">Separalos con una coma.</span>
+                </label>
+              )}
+
+              {/* Igual que en el cierre: el error, al lado del botón que falló. */}
+              {error && <CartelError texto={error} />}
+
+              {deLaEtapa.length > 0 ? (
+                <>
+                  <h3 className="mx-1 mt-1 text-[1.375rem] font-bold text-foreground">¿En qué máquina?</h3>
+                  {deLaEtapa.map((m) => (
+                    <BotonGrande key={m.id} texto={m.nombre} cargando={guardando} onClick={() => registrar(m)} />
+                  ))}
+                </>
+              ) : (
+                <BotonGrande
+                  texto={`Empezar ${etiqueta(etapa).toLowerCase()}`}
+                  cargando={guardando}
+                  onClick={() => registrar(null)}
+                  icono="escaneo"
+                />
+              )}
             </>
           )}
 
@@ -738,9 +757,26 @@ function CartelError({ texto }: { texto: string }) {
   )
 }
 
+/** El «no» de una confirmación: tan fácil de acertar como el «sí». */
+function BotonBorde({ texto, disabled, onClick }: { texto: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex min-h-[4.25rem] w-full items-center justify-center rounded-full px-5 text-xl font-bold text-foreground ring-2 ring-inset ring-border transition active:scale-[0.98] disabled:opacity-50"
+    >
+      {texto}
+    </button>
+  )
+}
+
 function BotonGrande(
-  { texto, cargando, onClick, tono = "paso", icono = "maquina" }:
-  { texto: string; cargando: boolean; onClick: () => void; tono?: "paso" | "cierre"; icono?: "maquina" | "escaneo" },
+  { texto, cargando, disabled = false, onClick, tono = "paso", icono = "maquina" }:
+  {
+    texto: string; cargando: boolean; disabled?: boolean; onClick: () => void
+    tono?: "paso" | "cierre"; icono?: "maquina" | "escaneo"
+  },
 ) {
   // El del cierre va relleno y centrado: es el único botón de la pantalla que
   // hace algo que no se puede «desescanear», y no puede verse igual que el
@@ -749,7 +785,7 @@ function BotonGrande(
     return (
       <button
         type="button"
-        disabled={cargando}
+        disabled={cargando || disabled}
         onClick={onClick}
         className="flex min-h-[4.25rem] w-full items-center justify-center gap-2.5 rounded-full bg-primary px-5 text-xl font-bold text-primary-foreground transition active:scale-[0.98] disabled:opacity-60"
       >
@@ -763,7 +799,7 @@ function BotonGrande(
   return (
     <button
       type="button"
-      disabled={cargando}
+      disabled={cargando || disabled}
       onClick={onClick}
       className="flex min-h-20 w-full items-center justify-between gap-3.5 rounded-[1.5rem] bg-card py-3 pl-7 pr-6 text-left text-[1.4375rem] font-bold text-foreground shadow-card transition active:scale-[0.98] disabled:opacity-60"
     >

@@ -927,11 +927,10 @@ export default async function PrintOrdenPage({ params }: Props) {
                     ))}
                   </div>
                   {/* En qué extrusora se hizo. El papel lo resuelve con dos
-                      círculos para marcar con lapicera, y el sistema no lo
-                      guarda: `ETAPAS_CON_MAQUINA` es sólo impresión, porque en
-                      extrusión las máquinas son intercambiables para el
-                      tablero. Para el que está en planta sí importa, así que
-                      la ficha lo pregunta como lo preguntaba el papel. */}
+                      círculos para marcar con lapicera, y la ficha lo pregunta
+                      igual: se imprime ANTES de que la orden pase por la
+                      máquina, así que al salir de la impresora todavía no se
+                      sabe. Después lo registra el escaneo del QR. */}
                   <div className="ot-bob-maquina">
                     <span className="ot-bob-maquina-rot">Máquina</span>
                     <span className="ot-bob-opcion">1</span>
@@ -1017,7 +1016,7 @@ export default async function PrintOrdenPage({ params }: Props) {
                 {/* CUATRO TROQUELADORAS, con los circulitos para marcar a mano.
                     Esto estuvo sacado un tiempo con el argumento de que en
                     troquelado las maquinas son intercambiables y el sistema no
-                    guarda cual se uso —`ETAPAS_CON_MAQUINA` es solo impresion—,
+                    guardaba cual se uso (hoy lo registra el escaneo del QR),
                     asi que era una raya que nadie completaba. El argumento era
                     del SISTEMA, no de la planta: el formulario de papel las
                     tiene, numeradas del 1 al 4, y el que esta parado en la

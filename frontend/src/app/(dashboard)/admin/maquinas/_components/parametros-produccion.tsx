@@ -12,8 +12,8 @@ import { Button } from "@/components/ui/button"
 /**
  * Los parámetros de producción que el administrador cambia sin tocar código.
  *
- * Hoy es uno: con qué micronaje arranca una orden nueva (antes era un 60 fijo
- * en el formulario). Se dibuja a partir de lo que devuelve el backend, así que
+ * Micronaje de la orden nueva, turnos de planta, umbral de riesgo y plazos de
+ * referencia por etapa. Se dibuja a partir de lo que devuelve el backend, así que
  * un parámetro nuevo aparece acá solo, sin tocar esta pantalla.
  *
  * Los límites y si admite decimales vienen del backend: la pantalla valida con
@@ -130,7 +130,7 @@ function FilaParametro({ parametro, onGuardado }: {
             />
             <span className="text-base font-bold text-foreground">{parametro.unidad}</span>
           </div>
-          <p id={`${id}-aviso`} className="mt-1 min-h-[1.25rem] text-sm font-semibold text-bad">
+          <p id={`${id}-aviso`} className="mt-1 text-sm font-semibold text-bad empty:hidden">
             {problema || errorServidor}
           </p>
         </div>

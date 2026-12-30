@@ -325,16 +325,20 @@ export const ACCIONES: readonly Accion[] = [
   {
     nombre: "ordenes_modificar", clase: "cambio", metodo: "PUT", ruta: "/ordenes/{id}",
     requiere: { accion: "ordenes:editar" }, titulo: "Cambiar la orden", boton: "Guardar cambios",
-    descripcion: "Cambia datos de una orden de trabajo: cantidad, estado, plazo, colores, impresora, observaciones. Mandá sólo lo que cambia. Pasarla a completada sólo lo puede un administrador. Para mover la orden entre pasos de la planta usá ordenes_registrar_paso u ordenes_volver_paso.",
+    descripcion: "Cambia datos de una orden de trabajo: cantidad, estado, plazo, colores, impresora, observaciones. Mandá sólo lo que cambia. Pasarla a completada sólo lo puede el responsable de la orden o un administrador. Para mover la orden entre pasos de la planta usá ordenes_registrar_paso u ordenes_volver_paso.",
     campos: { id: idOrden, ...ORDEN }, registro: { ruta: "/ordenes/{id}" }, pantalla: VER_ORDEN,
   },
   {
     nombre: "ordenes_registrar_paso", clase: "cambio", metodo: "POST", ruta: "/ordenes/{id}/etapa",
     requiere: { accion: "ordenes:editar" }, titulo: "Pasar la orden de paso", boton: "Registrar paso",
-    descripcion: "Registra que una orden entró a un paso de la planta (extrusión, impresión, troquelado) o que se terminó (finalizado, que sólo lo puede un administrador). Es lo mismo que escanear el QR. En impresión hace falta la máquina.",
+    descripcion: "Registra que una orden entró a un paso de la planta (extrusión, impresión, troquelado) o que se terminó (finalizado, que sólo lo puede el responsable de la orden o un administrador). Es lo mismo que escanear el QR. En los tres pasos hace falta la máquina. Para terminarla hay que decir cuántas etiquetas se hicieron; si no son las pedidas, por qué. No se puede saltear un paso ni registrar en una orden ya terminada.",
     campos: {
       id: idOrden, etapa: uno([...ETAPAS, "finalizado"], "A qué paso entra"),
-      maquina_id: entero("id de la impresora (maquinas_listar). Sólo en impresión, y ahí es obligatoria"),
+      maquina_id: entero("id de la máquina (maquinas_listar) del mismo tipo que el paso: extrusora, impresora o troqueladora. No va en finalizado"),
+      bobinas: lista({ kg_bob: numero("Kilos de la bobina") }, "Sólo en extrusión, si lo dijo: una por cada bobina que salió", ["kg_bob"]),
+      colores: { type: "array", items: { type: "string" }, description: "Sólo en impresión, si los dijo: colores que se usaron" },
+      cantidad_producida: entero("Sólo en finalizado: cuántas etiquetas se hicieron. Preguntalo, no lo supongas"),
+      diferencia_constancia: texto("Sólo en finalizado, si se hicieron más o menos que las pedidas: por qué"),
       operario: texto("Quién lo hace, si no es quien está usando el sistema"), notas: texto(),
     },
     obligatorios: ["etapa"], registro: { ruta: "/ordenes/{id}" }, pantalla: VER_ORDEN,
@@ -348,8 +352,16 @@ export const ACCIONES: readonly Accion[] = [
     aviso: "Se borran los pasos registrados después de ese.",
   },
   {
+    nombre: "ordenes_devolver", clase: "cambio", metodo: "POST", ruta: "/ordenes/{id}/devolver",
+    requiere: { accion: "ordenes:editar" }, titulo: "Devolver una etapa para corregir", boton: "Devolver etapa",
+    descripcion: "Le devuelve al operario una etapa que cargó mal, con lo que tiene que corregir. No borra nada: le llega un aviso y la registra de nuevo.",
+    campos: { id: idOrden, etapa: uno(ETAPAS, "La etapa mal cargada"), motivo: texto("Qué hay que corregir") },
+    obligatorios: ["etapa", "motivo"], registro: { ruta: "/ordenes/{id}" }, pantalla: VER_ORDEN,
+    aviso: "Le llega un aviso a quien la registró, y hay que volver a verificar la orden.",
+  },
+  {
     nombre: "ordenes_rehacer", clase: "cambio", metodo: "POST", ruta: "/ordenes/{id}/rehacer",
-    requiere: { accion: "ordenes:crear" }, titulo: "Rehacer la orden", boton: "Rehacer orden",
+    requiere: { accion: "ordenes:editar" }, titulo: "Rehacer la orden", boton: "Rehacer orden",
     descripcion: "Marca que una orden salió mal y abre una orden nueva para rehacerla. Pide el motivo.",
     campos: { id: idOrden, motivo: texto("Qué salió mal") }, obligatorios: ["motivo"],
     registro: { ruta: "/ordenes/{id}" }, pantalla: VER_ORDEN_NUEVA, aviso: "Se abre una orden nueva de retrabajo.",
@@ -357,7 +369,7 @@ export const ACCIONES: readonly Accion[] = [
   {
     nombre: "ordenes_verificar", clase: "cambio", metodo: "POST", ruta: "/ordenes/{id}/verificar",
     requiere: { accion: "ordenes:editar" }, titulo: "Verificar la orden", boton: "Verificar",
-    descripcion: "El responsable da por revisadas las etapas cargadas de una orden. Queda firmado a nombre de quien usa el sistema.",
+    descripcion: "El responsable de la orden (o un administrador) da por revisadas las etapas cargadas. Queda firmado a nombre de quien usa el sistema.",
     campos: { id: idOrden }, registro: { ruta: "/ordenes/{id}" }, pantalla: VER_ORDEN,
     aviso: "Queda firmada a tu nombre.",
   },
@@ -610,12 +622,13 @@ export const ACCIONES: readonly Accion[] = [
   {
     nombre: "reportes_atrasos", clase: "lectura", metodo: "GET", ruta: "/reportes/estimaciones",
     requiere: { vista: "reportes" }, titulo: "Buscando atrasos",
-    descripcion: "Fecha estimada de fin de las órdenes abiertas y cuáles van a llegar tarde (atrasadas).", campos: RANGO,
+    descripcion: "Fecha estimada de fin de cada orden abierta, índice de riesgo (1 o más: demorada) y estado del plazo: en término, en riesgo o demorada.", campos: RANGO,
   },
   {
     nombre: "reportes_esperas", clase: "lectura", metodo: "GET", ruta: "/reportes/esperas",
     requiere: { vista: "reportes" }, titulo: "Buscando cuellos de botella",
-    descripcion: "Dónde esperan más las órdenes (cuellos de botella).", campos: RANGO,
+    descripcion: "Dónde esperan más las órdenes (cuellos de botella).",
+    campos: { ...RANGO, agrupar: uno(["etapa", "maquina", "turno", "mes"], "Cómo juntarlas. Si no, por etapa") },
   },
   {
     nombre: "reportes_ordenes_por_mes", clase: "lectura", metodo: "GET", ruta: "/reportes/ordenes-series",
@@ -713,6 +726,21 @@ export const ACCIONES: readonly Accion[] = [
     requiere: { admin: true }, titulo: "Cambiar el envase", boton: "Guardar cambios",
     descripcion: "Le cambia el nombre a un envase.", campos: { id: entero("id del envase"), nombre: texto() }, obligatorios: ["nombre"],
     registro: { lista: "/admin/envases" },
+  },
+  {
+    nombre: "provincias_listar", clase: "lectura", metodo: "GET", ruta: "/provincias",
+    requiere: { admin: true }, titulo: "Mirando las provincias", descripcion: "Provincias con cuántos clientes y razones sociales usan cada una.",
+  },
+  {
+    nombre: "provincias_crear", clase: "cambio", metodo: "POST", ruta: "/provincias",
+    requiere: { admin: true }, titulo: "Provincia nueva", boton: "Crear provincia",
+    descripcion: "Agrega una provincia al catálogo.", campos: { nombre: texto() }, obligatorios: ["nombre"],
+  },
+  {
+    nombre: "provincias_renombrar", clase: "cambio", metodo: "PUT", ruta: "/provincias/{id}",
+    requiere: { admin: true }, titulo: "Cambiar la provincia", boton: "Guardar cambios",
+    descripcion: "Le cambia el nombre a una provincia.", campos: { id: entero("id de la provincia"), nombre: texto() }, obligatorios: ["nombre"],
+    registro: { lista: "/provincias" },
   },
   {
     nombre: "auditoria_buscar", clase: "lectura", metodo: "GET", ruta: "/admin/auditoria",

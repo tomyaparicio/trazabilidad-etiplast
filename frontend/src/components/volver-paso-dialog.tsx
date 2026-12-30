@@ -7,21 +7,18 @@ import { api } from "@/lib/api/client"
 import type {
   DestinoVolver, EtapaEscaneable, EtapaProduccion, OrdenTrabajo,
 } from "@/lib/api/types"
+import {
+  ORDEN, destinosAdelante, destinosVolver, fechaDe, pasoActual, pasosHechos, type PasoElegible,
+} from "@/lib/pasos-orden"
 import type { Maquina } from "@/types/database"
 import { fechaCorta } from "@/lib/fechas"
 import { refrescarTablero } from "@/lib/use-tablero"
+import { CamposCierre, useCierre } from "@/components/cierre-orden"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
-
-/** Cualquiera de los cinco lugares donde puede estar una orden. */
-export type PasoElegible = DestinoVolver | "finalizado"
-
-/** El orden de la planta. «Dejarla en X» borra lo que está DESPUÉS de X acá. */
-const ORDEN: PasoElegible[] = ["sin_arrancar", "extrusion", "impresion", "troquelado", "finalizado"]
-const PLANTA: EtapaProduccion[] = ["extrusion", "impresion", "troquelado"]
 
 const NOMBRE: Record<PasoElegible, string> = {
   sin_arrancar: "Sin arrancar",
@@ -31,8 +28,6 @@ const NOMBRE: Record<PasoElegible, string> = {
   finalizado: "Finalizado",
 }
 
-const fechaDe = (o: OrdenTrabajo, e: EtapaProduccion) =>
-  e === "extrusion" ? o.fecha_extrusion : e === "impresion" ? o.fecha_impresion : o.fecha_troquelado
 const operadorDe = (o: OrdenTrabajo, e: EtapaProduccion) =>
   e === "extrusion" ? o.operador_extrusion : e === "impresion" ? o.operador_impresion : o.operador_troquelado
 
@@ -40,46 +35,8 @@ const operadorDe = (o: OrdenTrabajo, e: EtapaProduccion) =>
 const enLista = (pasos: PasoElegible[]) =>
   pasos.map((p) => NOMBRE[p]).join(", ").replace(/, ([^,]*)$/, " y $1")
 
-/**
- * Los pasos que la orden YA hizo, en orden de planta.
- *
- * Mismo criterio que el backend: una etapa está hecha si tiene su fecha (el
- * escaneo siempre la escribe, y las órdenes viejas cargadas a mano también la
- * tienen); el cierre, si la orden está completada.
- */
-export function pasosHechos(orden: OrdenTrabajo): EtapaEscaneable[] {
-  const hechos: EtapaEscaneable[] = PLANTA.filter((e) => !!fechaDe(orden, e))
-  if (orden.estado === "completada" || orden.fecha_cierre) hechos.push("finalizado")
-  return hechos
-}
-
-/** Dónde está la orden ahora: el último paso hecho, o «sin arrancar». */
-export function pasoActual(orden: OrdenTrabajo): PasoElegible {
-  const hechos = pasosHechos(orden)
-  return hechos[hechos.length - 1] ?? "sin_arrancar"
-}
-
-/**
- * A qué pasos se puede llevar para ATRÁS, del más cercano al más viejo: todos
- * los que están antes del actual, también los que quedaron sin cargar porque
- * la orden se salteó (escanearon Troquelado sin pasar por Extrusión, por
- * ejemplo). Vacío si la orden está cancelada o todavía no arrancó.
- */
-export function destinosVolver(orden: OrdenTrabajo): DestinoVolver[] {
-  if (orden.estado === "cancelada") return []
-  return (ORDEN.slice(0, ORDEN.indexOf(pasoActual(orden))) as DestinoVolver[]).reverse()
-}
-
-/**
- * A qué pasos se puede llevar para ADELANTE: los que vienen después del
- * actual. Es lo mismo que escanearlos (mismo endpoint, mismas reglas). Vacío
- * si la orden ya está cerrada o cancelada. «Finalizado» sólo si `puedeCerrar`:
- * cerrar un pedido es de los administradores.
- */
-export function destinosAdelante(orden: OrdenTrabajo, puedeCerrar: boolean): EtapaEscaneable[] {
-  if (orden.estado === "cancelada" || orden.estado === "completada" || orden.fecha_cierre) return []
-  return (ORDEN.slice(ORDEN.indexOf(pasoActual(orden)) + 1) as EtapaEscaneable[])
-    .filter((p) => puedeCerrar || p !== "finalizado")
+const CUAL_MAQUINA: Record<EtapaProduccion, string> = {
+  extrusion: "¿En qué extrusora?", impresion: "¿En qué impresora?", troquelado: "¿En qué troqueladora?",
 }
 
 interface Props {
@@ -110,8 +67,8 @@ interface Props {
  *   escaneo: primero se vuelve al último paso hecho antes de él y después se
  *   escanea.
  * - Para ADELANTE (sólo con `conAdelante`): se marca ese paso hoy, a nombre de
- *   quien lo hace, igual que si lo escaneara. Los pasos del medio no se
- *   inventan: quedan sin cargar.
+ *   quien lo hace, igual que si lo escaneara. Para cerrar pide cuántas se
+ *   hicieron.
  *
  * El error se muestra ADENTRO del diálogo y no con un toast: la pantalla del
  * escaneo vive fuera del panel y no tiene dónde mostrar toasts.
@@ -127,6 +84,7 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
   const [motivo, setMotivo] = useState("")
   const [maquinaId, setMaquinaId] = useState<number | null>(null)
   const [maquinas, setMaquinas] = useState<Maquina[] | null>(null)
+  const cierre = useCierre(orden.cantidad)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -149,14 +107,20 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
   const salteados = avanza && elegido
     ? ORDEN.slice(ORDEN.indexOf(ahora) + 1, ORDEN.indexOf(elegido)).filter((p) => p !== "finalizado")
     : []
-  const pideMaquina = marca && elegido === "impresion"
+  // La máquina se elige si el catálogo tiene alguna de esa etapa (el servidor la
+  // exige sólo en ese caso). Se piden recién cuando hacen falta.
+  const etapaMarcada = marca && elegido !== "finalizado" ? (elegido as EtapaProduccion) : null
+  const pideMaquina = etapaMarcada !== null
+  const opciones = (maquinas ?? []).filter((m) => (m.tipo ?? "").toLowerCase() === etapaMarcada)
+  const maquina = opciones.find((m) => m.id === maquinaId) ?? null
+  const faltaAlgo = !elegido
+    || (pideMaquina && (maquinas === null || (opciones.length > 0 && !maquina)))
+    || (elegido === "finalizado" && !cierre.completo)
 
-  // Las impresoras se piden sólo cuando hacen falta: el escaneo exige elegir
-  // en cuál se imprime.
   useEffect(() => {
     if (!open || !pideMaquina || maquinas !== null) return
     api.maquinas.list()
-      .then((ms) => setMaquinas(ms.filter((m) => m.activa && (m.tipo ?? "").toLowerCase() === "impresion")))
+      .then((ms) => setMaquinas(ms.filter((m) => m.activa)))
       .catch(() => setMaquinas([]))
   }, [open, pideMaquina, maquinas])
 
@@ -164,6 +128,8 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
     setDestino(null)
     setMotivo("")
     setMaquinaId(null)
+    cierre.setHechas("")
+    cierre.setMotivo("")
     setError(null)
   }
 
@@ -176,11 +142,11 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
   const escanear = (paso: EtapaEscaneable) =>
     api.ordenes.escanearEtapa(orden.id, {
       etapa: paso,
-      ...(paso === "impresion" && maquinaId !== null ? { maquina_id: maquinaId } : {}),
+      ...(paso === "finalizado" ? cierre.datos : maquina ? { maquina_id: maquina.id } : {}),
     })
 
   const confirmar = async () => {
-    if (!elegido || guardando || (pideMaquina && maquinaId === null)) return
+    if (!elegido || guardando || faltaAlgo) return
     setGuardando(true)
     setError(null)
     // Si se vuelve y después falla el escaneo, la orden ya cambió: hay que
@@ -302,19 +268,17 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
           </div>
           )}
 
-          {pideMaquina && (
+          {etapaMarcada && (maquinas === null || opciones.length > 0) && (
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1.5 text-base font-semibold text-foreground">¿En qué impresora?</legend>
+              <legend className="mb-1.5 text-base font-semibold text-foreground">{CUAL_MAQUINA[etapaMarcada]}</legend>
               {maquinas === null ? (
                 <div className="flex flex-wrap gap-2">
-                  <AvisoCargando>Buscando las impresoras…</AvisoCargando>
+                  <AvisoCargando>Buscando las máquinas…</AvisoCargando>
                   {["w-28", "w-28", "w-24"].map((ancho, i) => <Skeleton key={i} className={`h-11 ${ancho} rounded-full`} />)}
                 </div>
-              ) : maquinas.length === 0 ? (
-                <p className="text-base text-foreground-2">No hay impresoras activas cargadas.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {maquinas.map((m) => (
+                  {opciones.map((m) => (
                     <button
                       key={m.id}
                       type="button"
@@ -334,6 +298,8 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
               )}
             </fieldset>
           )}
+
+          {elegido === "finalizado" && avanza && <CamposCierre orden={orden} cierre={cierre} disabled={guardando} />}
 
           {seBorran.length > 0 && (
             <div className="flex gap-3 rounded-2xl bg-warn-soft px-4 py-3.5 text-base text-foreground">
@@ -387,7 +353,7 @@ export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCer
             variant={seBorran.length > 0 ? "destructive" : "default"}
             className="w-full sm:w-auto"
             onClick={confirmar}
-            disabled={!elegido || guardando || (pideMaquina && maquinaId === null)}
+            disabled={guardando || faltaAlgo}
           >
             {guardando && <Loader2 className="size-5 animate-spin" />}
             {textoBoton}

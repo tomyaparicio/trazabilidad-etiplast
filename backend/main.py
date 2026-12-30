@@ -9,8 +9,8 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from core.middleware import SecurityHeadersMiddleware, limiter
 from routers import (
-    admin, auth, calidad, catalogos, clientes, cobranzas, dashboard, notificaciones,
-    facturas, fotos, ordenes, parametros, presupuestos, produccion, razones_sociales, remitos,
+    admin, auth, calidad, catalogos, clientes, cobranzas, cupo_ia, dashboard, notificaciones,
+    facturas, fotos, ordenes, parametros, presupuestos, produccion, provincias, razones_sociales, remitos,
     reportes, roles, stock,
 )
 
@@ -35,6 +35,7 @@ app = FastAPI(
         {"name": "calidad", "description": "Control de calidad"},
         {"name": "reportes", "description": "Reportes y KPIs"},
         {"name": "notificaciones", "description": "Notificaciones internas"},
+        {"name": "ia", "description": "Tope de gasto en IA de la demostración"},
         {"name": "catalogos", "description": "Catálogos de solo lectura"},
     ],
 )
@@ -105,4 +106,6 @@ app.include_router(calidad.router)
 app.include_router(reportes.router)
 app.include_router(notificaciones.router)
 app.include_router(catalogos.router)
+app.include_router(provincias.router)
 app.include_router(parametros.router)
+app.include_router(cupo_ia.router)

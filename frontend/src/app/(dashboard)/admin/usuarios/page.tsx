@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react"
 import { PageContainer } from "@/components/ui/page-container"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
-import type { UserAdmin, RolePermisos } from "@/lib/api/types"
+import type { EtapaProduccion, UserAdmin, RolePermisos } from "@/lib/api/types"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -105,6 +105,17 @@ export default function AdminUsuariosPage() {
     }
   }
 
+  // RF-10: la etapa que ejecuta un operario. Vacío = puede registrar cualquiera.
+  const handleEtapaChange = async (user: UserAdmin, etapa: string) => {
+    try {
+      const updated = await api.admin.updateUser(user.id, { etapa_asignada: etapa as EtapaProduccion | "" })
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
+      toast.success(etapa ? "Listo: sólo puede registrar esa etapa" : "Listo: puede registrar cualquier etapa")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cambiar la etapa")
+    }
+  }
+
   const handleUserCreated = (newUser: UserAdmin) => {
     setUsers((prev) => [...prev, newUser])
     setNuevoOpen(false)
@@ -143,17 +154,32 @@ export default function AdminUsuariosPage() {
       key: "rol", movil: "ancho",
       header: "Rol",
       cell: (u) => (
-        <Select
-          aria-label={`Rol de ${u.nombre_completo}`}
-          value={u.role}
-          onChange={(e) => handleRoleChange(u, e.target.value)}
-          className="h-11 min-w-40 rounded-[0.875rem] bg-subtle text-base font-semibold"
-        >
-          {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
-          {/* Si el usuario tiene un rol que ya no existe en el catálogo, se
-              muestra igual para no perder el valor actual del select. */}
-          {!roles.some((r) => r.clave === u.role) && <option value={u.role}>{u.role}</option>}
-        </Select>
+        <div className="flex flex-col gap-1.5">
+          <Select
+            aria-label={`Rol de ${u.nombre_completo}`}
+            value={u.role}
+            onChange={(e) => handleRoleChange(u, e.target.value)}
+            className="h-11 min-w-40 rounded-[0.875rem] bg-subtle text-base font-semibold"
+          >
+            {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
+            {/* Si el usuario tiene un rol que ya no existe en el catálogo, se
+                muestra igual para no perder el valor actual del select. */}
+            {!roles.some((r) => r.clave === u.role) && <option value={u.role}>{u.role}</option>}
+          </Select>
+        {u.role === "operario" && (
+          <Select
+            aria-label={`Etapa que registra ${u.nombre_completo}`}
+            value={u.etapa_asignada ?? ""}
+            onChange={(e) => handleEtapaChange(u, e.target.value)}
+            className="h-11 min-w-40 rounded-[0.875rem] bg-subtle text-base font-semibold"
+          >
+            <option value="">Todas las etapas</option>
+            <option value="extrusion">Sólo extrusión</option>
+            <option value="impresion">Sólo impresión</option>
+            <option value="troquelado">Sólo troquelado</option>
+          </Select>
+        )}
+        </div>
       ),
     },
     {

@@ -1,10 +1,10 @@
-"""Integración: cerrar una orden es sólo de los administradores.
+"""Integración: cierra el responsable de la orden o un administrador (CU-04).
 
-Pedido del dueño (30/12/2026): cualquier operario registra cualquier etapa, pero
-dar el pedido por terminado lo decide un administrador. La regla vale para los
-tres caminos que dejan una orden en `completada`: el escaneo de `finalizado`, el
-alta y la edición del estado.
+La regla vale para los tres caminos que dejan una orden en `completada`: el
+escaneo de `finalizado`, el alta y la edición del estado.
 """
+from datetime import date, datetime, timezone
+
 import pytest
 
 from models import Cliente, OrdenTrabajo, PlanProduccion, Role, User
@@ -75,10 +75,35 @@ def test_quien_no_es_admin_no_puede_finalizar(como, db_session, orden, rol):
     assert _estado(db_session, orden["id"]) == "en_proceso"
 
 
-@pytest.mark.parametrize("etapa", ["extrusion", "troquelado"])
-def test_el_operario_sigue_registrando_cualquier_etapa(como, orden, etapa):
-    r = como("operario").post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": etapa})
+def _con_todo_registrado(db, orden_id, responsable_id=None):
+    """Las tres etapas hechas y verificadas: lo único que falta es cerrarla."""
+    o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).one()
+    o.fecha_extrusion = o.fecha_impresion = o.fecha_troquelado = date(2026, 12, 29)
+    o.verificado_en = datetime.now(timezone.utc)
+    o.responsable_id = responsable_id
+    db.commit()
+
+
+def _ficha(cliente, orden_id):
+    return cliente.get(f"/api/ordenes/{orden_id}").json()
+
+
+def test_el_responsable_de_la_orden_la_cierra_sin_ser_admin(como, db_session, orden):
+    api = como("user")
+    yo = db_session.query(User).filter(User.email == CORREO).one().id
+    _con_todo_registrado(db_session, orden["id"], responsable_id=yo)
+    assert _ficha(api, orden["id"])["puede_cerrar"] is True
+    r = api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "finalizado"})
     assert r.status_code == 201, r.text
+    assert _estado(db_session, orden["id"]) == "completada"
+
+
+def test_el_responsable_de_otra_orden_no(como, admin, db_session, orden):
+    api = como("user")
+    _con_todo_registrado(db_session, orden["id"], responsable_id=admin["id"])
+    assert _ficha(api, orden["id"])["puede_cerrar"] is False
+    r = api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "finalizado"})
+    assert r.status_code == 403, r.text
 
 
 def test_tampoco_la_cierra_editando_el_estado(como, db_session, orden):
@@ -92,21 +117,24 @@ def test_ni_creandola_ya_cerrada(como, cliente_id):
     assert r.status_code == 403, r.text
 
 
-def test_corregir_un_dato_de_una_orden_cerrada_no_es_cerrarla(api, como, orden):
+def test_corregir_un_dato_de_una_orden_cerrada_no_es_cerrarla(api, como, db_session, orden):
     """El formulario siempre manda el estado actual: no puede trabar la edición."""
+    _con_todo_registrado(db_session, orden["id"])
     assert api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "finalizado"}).status_code == 201
     r = como("user").put(f"/api/ordenes/{orden['id']}", json={"estado": "completada", "observaciones": "retiran el lunes"})
     assert r.status_code == 200, r.text
     assert r.json()["observaciones"] == "retiran el lunes"
 
 
-def test_el_admin_la_cierra_aunque_falten_etapas(api, db_session, orden):
+def test_el_admin_la_cierra(api, db_session, orden):
+    _con_todo_registrado(db_session, orden["id"])
     r = api.post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "finalizado"})
     assert r.status_code == 201, r.text
     assert _estado(db_session, orden["id"]) == "completada"
 
 
 def test_un_rol_protegido_tambien_es_admin(como, db_session, orden):
+    _con_todo_registrado(db_session, orden["id"])
     db_session.add(Role(clave=ROL_PROTEGIDO, nombre="Protegido", protegido=True, vistas=[], acciones=[]))
     db_session.commit()
     r = como(ROL_PROTEGIDO).post(f"/api/ordenes/{orden['id']}/etapa", json={"etapa": "finalizado"})

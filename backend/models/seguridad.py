@@ -24,6 +24,10 @@ class User(Base):
     apellido        = Column(String(100), nullable=True)
     is_active       = Column(Boolean, default=True)
     role            = Column(String(20), default="user")
+    # RF-10: la etapa que ejecuta este operario (extrusion | impresion |
+    # troquelado). NULL = puede registrar cualquiera (como siempre). Sólo se
+    # aplica a usuarios con rol `operario`.
+    etapa_asignada  = Column(String(20), nullable=True)
 
     @property
     def nombre_completo(self) -> str:
@@ -42,6 +46,7 @@ class User(Base):
             "nombre_completo": self.nombre_completo,
             "is_active":       self.is_active,
             "role":            self.role,
+            "etapa_asignada":  self.etapa_asignada,
         }
 
 class Role(Base):

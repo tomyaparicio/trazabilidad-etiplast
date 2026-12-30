@@ -29,6 +29,11 @@ from models import (
     PlanProduccion, StockItem,
 )
 from models.produccion import ETAPAS_PRODUCCION
+from services import parametros as params
+from services.plazos import (
+    ETIQUETA_TURNO, ZONA_PLANTA, calcular_riesgo, espera_de_cola,
+    turno_de_instante,
+)
 
 router = APIRouter(prefix="/api", tags=["reportes"])
 
@@ -420,20 +425,20 @@ def reporte_stock_resumen(
 # GET /api/reportes/esperas
 # ──────────────────────────────────────────────────────────────────────────────
 
-AGRUPACIONES_ESPERA = ("etapa", "maquina", "mes")
+AGRUPACIONES_ESPERA = ("etapa", "maquina", "turno", "mes")
 
 
 @router.get("/reportes/esperas", summary="Esperas acumuladas y cuellos de botella")
 def reporte_esperas(
-    agrupar: str = Query("etapa", description="etapa | maquina | mes"),
+    agrupar: str = Query("etapa", description="etapa | maquina | turno | mes"),
     desde: Optional[str] = Query(None, description="YYYY-MM-DD (filtra por fecha de OT)"),
     hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     _user: dict = Depends(verify_token),
     db: Session = Depends(get_db),
 ):
     """
-    Tiempos acumulados por etapa, máquina o mes, para encontrar el cuello de
-    botella (RF-15). La fila que más acumula viene primero y además se nombra
+    Tiempos acumulados por etapa, máquina, turno o mes, para encontrar el cuello
+    de botella (RF-15 · OE-3). La fila que más acumula viene primero y además se nombra
     aparte, en `cuello`.
 
     QUÉ MIDE, con precisión: el tiempo que la orden PASÓ en cada etapa, no la
@@ -448,6 +453,10 @@ def reporte_esperas(
     máquina (ver ETAPAS_CON_MAQUINA). En extrusión y troquelado las máquinas
     son intercambiables y el escaneo no registra cuál, así que esos pases se
     informan sin máquina en vez de repartirse a la fuerza.
+
+    Por turno (mañana | tarde | noche) un pase pertenece al turno de la hora en
+    que se registró su escaneo, en hora de la planta. Los límites los fija el
+    admin en los parámetros `turno_*_desde`; la noche cruza la medianoche.
 
     El último pase de una orden que sigue abierta no aporta: todavía no
     terminó, así que no tiene duración.
@@ -486,6 +495,13 @@ def reporte_esperas(
             m.id: m.nombre for m in db.query(Maquina).all()
         }
 
+        # Los límites de turno se leen una sola vez, no por cada pase.
+        inicios_turno = (
+            int(params.leer(db, "turno_manana_desde")),
+            int(params.leer(db, "turno_tarde_desde")),
+            int(params.leer(db, "turno_noche_desde")),
+        ) if agrupar == "turno" else None
+
         # clave → (dias acumulados, cantidad de pases, etiqueta para mostrar)
         acum: dict[str, list] = {}
 
@@ -514,6 +530,9 @@ def reporte_esperas(
                         _sumar(str(actual.maquina_id),
                                nombres_maquina.get(actual.maquina_id) or f"Máquina {actual.maquina_id}",
                                dias)
+                elif agrupar == "turno":
+                    turno = turno_de_instante(actual.created_at, *inicios_turno)
+                    _sumar(turno, ETIQUETA_TURNO[turno], dias)
                 else:  # mes
                     clave = actual.created_at.strftime("%Y-%m")
                     _sumar(clave, clave, dias)
@@ -533,10 +552,10 @@ def reporte_esperas(
         else:
             filas.sort(key=lambda f: -f["dias_acumulados"])
 
-        # El cuello sólo tiene sentido cuando se agrupa por etapa o máquina: un
-        # mes no es un recurso que se pueda destrabar.
+        # El cuello sólo tiene sentido cuando se agrupa por etapa, máquina o
+        # turno: un mes no es un recurso que se pueda destrabar.
         cuello = None
-        if agrupar in ("etapa", "maquina") and filas:
+        if agrupar in ("etapa", "maquina", "turno") and filas:
             cuello = filas[0]["clave"]
 
         return {
@@ -581,7 +600,15 @@ def _duraciones_por_etapa(pases: list) -> dict[str, list[float]]:
     return out
 
 
-@router.get("/reportes/estimaciones", summary="Fecha estimada de fin y atraso proyectado")
+def _hoy() -> date:
+    """El día de hoy en la planta. Aparte para poder fijarlo en los tests."""
+    return datetime.now(ZONA_PLANTA).date()
+
+
+_SEVERIDAD_PLAZO = {"demorada": 0, "en_riesgo": 1, "en_termino": 2, "sin_plazo": 3}
+
+
+@router.get("/reportes/estimaciones", summary="Fecha estimada de fin, riesgo y atraso proyectado")
 def reporte_estimaciones(
     desde: Optional[str] = Query(None, description="YYYY-MM-DD (filtra por fecha de OT)"),
     hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
@@ -589,34 +616,51 @@ def reporte_estimaciones(
     db: Session = Depends(get_db),
 ):
     """
-    Para cada orden abierta: cuándo se estima que termina y cuántos días de
-    atraso proyecta contra el plazo pactado con el cliente (RF-13 y RF-14).
+    Para cada orden abierta: cuándo se estima que termina, qué tan en riesgo
+    está su plazo y cuántos días de atraso proyecta (CU-05 · CU-11, RF-13/14).
 
-    El promedio de cada etapa sale de las órdenes YA CERRADAS del rango —«las
-    órdenes anteriores» del requerimiento—, medido sobre los escaneos del QR.
-    Si una etapa nunca se midió, su promedio no existe y la orden que la
-    necesita no se estima: es mejor no informar nada que informar un número
-    inventado, porque sobre esta fecha la oficina le contesta al cliente.
+    DE DÓNDE SALE CADA DURACIÓN, etapa por etapa (CU-11):
+      1. el promedio de las órdenes YA CERRADAS del rango, medido sobre los
+         escaneos del QR («las órdenes anteriores»);
+      2. si esa etapa nunca se midió, el plazo de referencia que fija el admin
+         (parámetros `dias_referencia_*`) y la orden se marca como
+         `estimacion_provisoria`, con las etapas afectadas en `etapas_provisorias`.
 
-    Igual que el cumplimiento de plazos, cada promedio viaja con su muestra:
-    un promedio de 3 días sobre una sola orden no se puede leer igual que sobre
-    cuarenta.
+    ORDEN SIN ESCANEOS (CU-05 alt., CU-02 alt.): no se descarta. No empezó, así
+    que se estima desde la carga de la planta: espera su turno en la extrusión
+    y después hace las tres etapas.
+        espera = (órdenes por delante // extrusoras activas) × duración de extrusión
+        por delante = órdenes en extrusión + órdenes sin iniciar más antiguas
+        fecha = hoy + round(espera + Σ duraciones)
+
+    ÍNDICE DE RIESGO (OE-3): días estimados que faltan ÷ días que quedan hasta
+    la fecha comprometida. ≥ 1 o fecha vencida → demorada; ≥ umbral del admin
+    (`umbral_riesgo_pct`) → en riesgo; si no, en término; sin fecha comprometida
+    → sin plazo. El atraso en días queda como dato secundario.
+
+    Cada promedio viaja con su muestra: un promedio de 3 días sobre una sola
+    orden no se puede leer igual que sobre cuarenta.
     """
     d_desde = _parse_fecha(desde)
     d_hasta = _parse_fecha(hasta)
+    rango = {"desde": d_desde.isoformat() if d_desde else None,
+             "hasta": d_hasta.isoformat() if d_hasta else None}
 
     try:
-        q = _aplicar_rango_fecha(
+        ordenes = _aplicar_rango_fecha(
             db.query(OrdenTrabajo), OrdenTrabajo.fecha, d_desde, d_hasta,
-        ).filter(OrdenTrabajo.estado != "cancelada")
-        ordenes = q.all()
+        ).filter(OrdenTrabajo.estado != "cancelada").all()
+        vacio = {"disponible": False, "hay_historial": False, "promedios_etapa": {},
+                 "muestras_etapa": {}, "referencia_etapa": {}, "ordenes": [], **rango}
         if not ordenes:
-            return {"disponible": False, "promedios_etapa": {}, "muestras_etapa": {},
-                    "ordenes": [],
-                    "desde": d_desde.isoformat() if d_desde else None,
-                    "hasta": d_hasta.isoformat() if d_hasta else None}
+            return vacio
 
-        ids = [o.id for o in ordenes]
+        # La carga de la planta no respeta el rango: una orden vieja sin iniciar
+        # también ocupa la fila de la extrusora.
+        abiertas = db.query(OrdenTrabajo).filter(
+            OrdenTrabajo.estado.in_(ESTADOS_ABIERTOS)).all()
+
+        ids = {o.id for o in ordenes} | {o.id for o in abiertas}
         pases_por_orden: dict[int, list] = {i: [] for i in ids}
         for pase in (
             db.query(PlanProduccion)
@@ -636,6 +680,26 @@ def reporte_estimaciones(
 
         promedios = {e: round(sum(v) / len(v), 1) for e, v in acumulado.items() if v}
         muestras = {e: len(v) for e, v in acumulado.items()}
+        referencias = {e: float(params.leer(db, f"dias_referencia_{e}"))
+                       for e in ETAPAS_PRODUCCION}
+        umbral = float(params.leer(db, "umbral_riesgo_pct"))
+        hoy = _hoy()
+
+        def duracion(etapa: str) -> float:
+            return promedios[etapa] if etapa in promedios else referencias[etapa]
+
+        # — La fila de la extrusora —
+        sin_iniciar = sorted(
+            (o for o in abiertas if not pases_por_orden[o.id]),
+            key=lambda o: (o.fecha or date.min, o.id),
+        )
+        en_extrusion = sum(
+            1 for o in abiertas
+            if pases_por_orden[o.id] and pases_por_orden[o.id][-1].etapa == "extrusion"
+        )
+        extrusoras = db.query(func.count(Maquina.id)).filter(
+            Maquina.tipo == "extrusion", Maquina.activa.is_(True)).scalar() or 0
+        posicion = {o.id: en_extrusion + i for i, o in enumerate(sin_iniciar)}
 
         # — Estimación de cada orden abierta —
         filas = []
@@ -643,62 +707,89 @@ def reporte_estimaciones(
             if o.estado not in ESTADOS_ABIERTOS:
                 continue
             pases = pases_por_orden[o.id]
-            if not pases:
-                # Sin un solo escaneo no se sabe cuándo arrancó.
-                continue
-            ultimo = pases[-1]
+            ultimo = pases[-1] if pases else None
             hechas = [p.etapa for p in pases if p.etapa in ETAPAS_PRODUCCION]
 
-            if ultimo.etapa in ETAPAS_PRODUCCION:
-                desde_idx = ETAPAS_PRODUCCION.index(ultimo.etapa)
-                pendientes = [e for e in ETAPAS_PRODUCCION[desde_idx + 1:] if e not in hechas]
-                necesarias = [ultimo.etapa] + pendientes
-            else:
-                pendientes = [e for e in ETAPAS_PRODUCCION if e not in hechas]
+            delante = None
+            espera = 0.0
+            if ultimo is None:
+                pendientes = list(ETAPAS_PRODUCCION)
                 necesarias = pendientes
+                delante = posicion[o.id]
+                espera = espera_de_cola(delante, extrusoras, duracion("extrusion"))
+                base = hoy
+            else:
+                if ultimo.etapa in ETAPAS_PRODUCCION:
+                    desde_idx = ETAPAS_PRODUCCION.index(ultimo.etapa)
+                    pendientes = [e for e in ETAPAS_PRODUCCION[desde_idx + 1:] if e not in hechas]
+                    necesarias = [ultimo.etapa] + pendientes
+                else:
+                    pendientes = [e for e in ETAPAS_PRODUCCION if e not in hechas]
+                    necesarias = pendientes
+                base = ultimo.created_at.date() if ultimo.created_at else hoy
 
-            fecha_estimada = None
-            if ultimo.created_at and all(e in promedios for e in necesarias):
-                dias = round(sum(promedios[e] for e in necesarias))
-                fecha_estimada = ultimo.created_at.date() + timedelta(days=dias)
+            provisorias = [e for e in necesarias if e not in promedios]
+            dias_totales = round(espera + sum(duracion(e) for e in necesarias))
+            fecha_estimada = base + timedelta(days=dias_totales)
 
             # El atraso se recorta en cero: adelantarse no es «atraso negativo»,
-            # es llegar en término, y un número negativo en la columna de atraso
-            # se lee mal en el panel.
+            # es llegar en término.
             atraso = None
-            if fecha_estimada and o.fecha_comprometida:
+            indice = None
+            estado_plazo = "sin_plazo"
+            restantes = max(0, (fecha_estimada - hoy).days)
+            disponibles = None
+            if o.fecha_comprometida:
                 atraso = max(0, (fecha_estimada - o.fecha_comprometida).days)
+                disponibles = (o.fecha_comprometida - hoy).days
+                indice, estado_plazo = calcular_riesgo(restantes, disponibles, umbral)
 
             filas.append({
                 "id": o.id,
                 "numero": o.numero,
                 "cliente_nombre": o.cliente.marca if o.cliente else None,
                 "estado": o.estado,
-                "etapa_actual": ultimo.etapa,
+                "iniciada": ultimo is not None,
+                "etapa_actual": ultimo.etapa if ultimo else None,
                 "etapas_hechas": hechas,
                 "etapas_faltantes": pendientes,
-                "ultimo_escaneo": ultimo.created_at.isoformat() if ultimo.created_at else None,
+                "ultimo_escaneo": ultimo.created_at.isoformat() if ultimo and ultimo.created_at else None,
                 "fecha_comprometida": o.fecha_comprometida.isoformat() if o.fecha_comprometida else None,
-                "fecha_estimada": fecha_estimada.isoformat() if fecha_estimada else None,
+                "fecha_estimada": fecha_estimada.isoformat(),
                 "atraso_proyectado_dias": atraso,
+                "dias_restantes_estimados": restantes,
+                "dias_disponibles": disponibles,
+                "indice_riesgo": indice,
+                "estado_plazo": estado_plazo,
+                "estimacion_provisoria": bool(provisorias),
+                "etapas_provisorias": provisorias,
+                "posicion_cola": delante + 1 if delante is not None else None,
+                "espera_cola_dias": espera if delante is not None else None,
             })
 
-        # Ordenadas por el atraso que proyectan: lo que hay que mirar primero.
-        filas.sort(key=lambda f: (-(f["atraso_proyectado_dias"] or 0),
-                                  f["fecha_estimada"] or "9999-12-31"))
+        # Lo que hay que mirar primero: demoradas, luego en riesgo, y dentro de
+        # cada grupo la de mayor índice.
+        filas.sort(key=lambda f: (_SEVERIDAD_PLAZO[f["estado_plazo"]],
+                                  -(f["indice_riesgo"] or 0),
+                                  -(f["atraso_proyectado_dias"] or 0),
+                                  f["fecha_estimada"]))
 
         return {
-            "disponible": bool(promedios),
-            "desde": d_desde.isoformat() if d_desde else None,
-            "hasta": d_hasta.isoformat() if d_hasta else None,
+            "disponible": bool(filas) or bool(promedios),
+            "hay_historial": bool(promedios),
+            **rango,
             "promedios_etapa": promedios,
             "muestras_etapa": muestras,
-            "ordenes": filas if promedios else [],
+            "referencia_etapa": referencias,
+            "umbral_riesgo_pct": umbral,
+            "extrusoras_activas": int(extrusoras),
+            "ordenes": filas,
         }
     except Exception:  # noqa: BLE001 — defensivo
         logger.exception("Error en reporte de estimaciones")
-        return {"disponible": False, "promedios_etapa": {}, "muestras_etapa": {},
-                "ordenes": [], "error": _ERROR_GENERICO}
+        return {"disponible": False, "hay_historial": False, "promedios_etapa": {},
+                "muestras_etapa": {}, "referencia_etapa": {}, "ordenes": [],
+                "error": _ERROR_GENERICO}
 
 
 # ──────────────────────────────────────────────────────────────────────────────

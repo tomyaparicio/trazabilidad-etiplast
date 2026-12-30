@@ -60,7 +60,13 @@ def responsable_id(db_session, admin):
 
 
 def _orden(api, cliente_id, **extra):
-    r = api.post("/api/ordenes", json={"cliente_id": cliente_id, **extra})
+    # Con las etapas que le corresponden ya registradas (por la ficha): el
+    # cierre las exige (CU-04) y estos tests son sobre la verificación.
+    r = api.post("/api/ordenes", json={
+        "cliente_id": cliente_id,
+        "fecha_extrusion": "2026-01-10", "fecha_troquelado": "2026-01-12",
+        **extra,
+    })
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -170,3 +176,72 @@ def test_la_verificacion_queda_auditada(api, db_session, cliente_id, responsable
     )
     assert reg is not None
     assert reg.accion == "verificar"
+
+
+# ── Quién puede verificar (RF-11: «del responsable de producción») ───────────
+#
+# La constancia vale porque la firma quien está a cargo de la orden. Antes
+# verificaba cualquiera con `ordenes:editar`: un operario firmaba la orden de
+# otro. Ahora firma el responsable asignado; el admin puede siempre (cubre al
+# encargado que falta). Sin responsable no hay a quién reservarle la firma, así
+# que verifica cualquiera con el permiso, igual que antes.
+
+OTRO_EMAIL = "pytest-otverif-otro@test.local"
+
+
+@pytest.fixture()
+def otro(db_session):
+    """Un usuario común (rol `user`, que tiene `ordenes:editar`) que no es el admin."""
+    u = db_session.query(User).filter(User.email == OTRO_EMAIL).first()
+    if not u:
+        u = User(email=OTRO_EMAIL, hashed_password="x-not-used-in-tests",
+                 role="user", is_active=True, nombre="Otro", apellido="Verificador")
+        db_session.add(u)
+        db_session.commit()
+        db_session.refresh(u)
+    return {"email": u.email, "role": "user", "id": u.id}
+
+
+def _como(usuario):
+    """Pasa `api` a correr con otro usuario. `api` limpia los overrides al terminar."""
+    from main import app
+    from core.security import verify_admin, verify_token
+    app.dependency_overrides[verify_token] = lambda: usuario
+    app.dependency_overrides.pop(verify_admin, None)
+
+
+def test_quien_no_es_el_responsable_no_puede_verificar(api, cliente_id, responsable_id, otro):
+    oid = _orden(api, cliente_id, responsable_id=responsable_id)
+    _como(otro)
+    r = api.post(f"/api/ordenes/{oid}/verificar")
+    assert r.status_code == 403, r.text
+    assert "responsable" in r.json()["detail"]
+
+
+def test_quien_no_es_el_responsable_tampoco_puede_desverificar(api, cliente_id, responsable_id, otro):
+    oid = _orden(api, cliente_id, responsable_id=responsable_id)
+    api.post(f"/api/ordenes/{oid}/verificar")
+    _como(otro)
+    r = api.delete(f"/api/ordenes/{oid}/verificar")
+    assert r.status_code == 403, r.text
+
+
+def test_el_responsable_verifica_aunque_no_sea_admin(api, cliente_id, otro):
+    oid = _orden(api, cliente_id, responsable_id=otro["id"])
+    _como(otro)
+    r = api.post(f"/api/ordenes/{oid}/verificar")
+    assert r.status_code == 200, r.text
+    assert r.json()["verificado_por"] == otro["id"]
+
+
+def test_un_admin_puede_verificar_la_orden_de_otro_responsable(api, cliente_id, otro):
+    oid = _orden(api, cliente_id, responsable_id=otro["id"])
+    r = api.post(f"/api/ordenes/{oid}/verificar")  # `api` corre como admin
+    assert r.status_code == 200, r.text
+
+
+def test_sin_responsable_verifica_cualquiera_con_permiso(api, cliente_id, otro):
+    oid = _orden(api, cliente_id)
+    _como(otro)
+    r = api.post(f"/api/ordenes/{oid}/verificar")
+    assert r.status_code == 200, r.text

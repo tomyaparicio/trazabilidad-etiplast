@@ -23,10 +23,12 @@ const RUTA_VISTA: { prefix: string; vista: string; adminOnly?: boolean }[] = [
   { prefix: "/reportes", vista: "reportes" },
   // Sección Administración: reservada a administradores.
   { prefix: "/admin/usuarios", vista: "usuarios", adminOnly: true },
-  { prefix: "/admin/roles", vista: "roles", adminOnly: true },
+  { prefix: "/admin/roles", vista: "roles" },  // por permiso (roles:editar), no por ser admin
   { prefix: "/admin/razones-sociales", vista: "razones_sociales", adminOnly: true },
   { prefix: "/admin/rubros", vista: "rubros", adminOnly: true },
   { prefix: "/admin/envases", vista: "envases", adminOnly: true },
+  // Catálogo más: reutiliza la misma reserva que rubros/envases/máquinas (no suma vista RBAC).
+  { prefix: "/admin/provincias", vista: "rubros", adminOnly: true },
   { prefix: "/admin/maquinas", vista: "maquinas", adminOnly: true },
   { prefix: "/admin/calidad", vista: "calidad", adminOnly: true },
   { prefix: "/admin/auditoria", vista: "auditoria", adminOnly: true },

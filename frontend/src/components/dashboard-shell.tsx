@@ -14,12 +14,10 @@ interface DashboardShellProps {
   userEmail?: string
   userName?: string
   userRole?: string
-  /** Apagado en la demostración: cada pregunta gasta crédito de verdad. */
-  conAsistente?: boolean
   children: React.ReactNode
 }
 
-export function DashboardShell({ userEmail, userName, userRole, conAsistente = true, children }: DashboardShellProps) {
+export function DashboardShell({ userEmail, userName, userRole, children }: DashboardShellProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [asistente, setAsistente] = useState(false)
   /** Sube cuando el asistente guarda algo: la pantalla de abajo se vuelve a cargar. */
@@ -34,13 +32,12 @@ export function DashboardShell({ userEmail, userName, userRole, conAsistente = t
 
   // Ctrl + Espacio abre y cierra el asistente desde cualquier pantalla.
   useEffect(() => {
-    if (!conAsistente) return
     const tecla = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.code === "Space") { e.preventDefault(); setAsistente((v) => !v) }
     }
     document.addEventListener("keydown", tecla)
     return () => document.removeEventListener("keydown", tecla)
-  }, [conAsistente])
+  }, [])
 
   return (
     <PermisosProvider userRole={userRole}>
@@ -58,12 +55,10 @@ export function DashboardShell({ userEmail, userName, userRole, conAsistente = t
       </div>
 
       {/* Aislado: si el asistente se rompe, se apaga solo y el ERP sigue. */}
-      {conAsistente && (
-        <AccesorioSeguro nombre="asistente">
-          {!asistente && <BotonAsistente abrir={() => setAsistente(true)} />}
-          <PanelAsistente abierto={asistente} cerrar={cerrarAsistente} alGuardar={alGuardar} />
-        </AccesorioSeguro>
-      )}
+      <AccesorioSeguro nombre="asistente">
+        {!asistente && <BotonAsistente abrir={() => setAsistente(true)} />}
+        <PanelAsistente abierto={asistente} cerrar={cerrarAsistente} alGuardar={alGuardar} />
+      </AccesorioSeguro>
       <Toaster
         richColors
         position="top-right"

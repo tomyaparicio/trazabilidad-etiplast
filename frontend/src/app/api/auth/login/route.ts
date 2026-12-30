@@ -5,7 +5,7 @@ import { COOKIE_SESION, destinoDelLogin } from "@/lib/api/sesion"
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const destino = destinoDelLogin(body?.email)
+    const destino = destinoDelLogin()
     const res = await fetch(`${destino.api}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

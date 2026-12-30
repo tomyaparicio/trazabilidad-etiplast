@@ -97,7 +97,9 @@ def orden_id(api, cliente_id):
 
 
 def _escanear(api, oid, etapa, maquina_id=None):
-    body = {"etapa": etapa}
+    body = {"etapa": etapa, "confirmar": True}
+    if etapa == "finalizado":
+        body["cantidad_producida"] = api.get(f"/api/ordenes/{oid}").json()["cantidad"]
     if maquina_id is not None:
         body["maquina_id"] = maquina_id
     r = api.post(f"/api/ordenes/{oid}/etapa", json=body)
@@ -196,13 +198,14 @@ def test_reabre_el_ultimo_pase_de_la_etapa(api, db_session, orden_id, maquinas):
     """Si impresión se escaneó dos veces (cambió de máquina), la orden vuelve a
     la ÚLTIMA: es donde estaba de verdad."""
     venus, reina = maquinas["PYTEST-VU-VENUS"], maquinas["PYTEST-VU-REINA"]
+    _escanear(api, orden_id, "extrusion")
     _escanear(api, orden_id, "impresion", venus)
     _escanear(api, orden_id, "impresion", reina)
     _escanear(api, orden_id, "troquelado")
 
     assert _volver(api, orden_id, "impresion").status_code == 200
 
-    filas = _pases(db_session, orden_id)
+    filas = [f for f in _pases(db_session, orden_id) if f.etapa == "impresion"]
     assert [(f.maquina_id, f.estado) for f in filas] == [
         (venus, "terminada"), (reina, "en_curso"),
     ]
@@ -236,6 +239,37 @@ def test_volver_varios_pasos_desde_una_orden_cerrada(api, db_session, orden_id, 
     filas = _pases(db_session, orden_id)
     assert [(f.etapa, f.estado) for f in filas] == [("extrusion", "en_curso")]
     assert filas[0].fecha_fin is None
+
+
+def test_reabrir_borra_lo_que_se_conto_al_cerrar(api, db_session, orden_id, maquinas):
+    """La cantidad producida y su constancia son del cierre que se deshizo: si
+    quedaran, el cierre siguiente arrancaría con un número que nadie contó."""
+    _recorrer(api, orden_id, maquinas["PYTEST-VU-VENUS"], hasta="troquelado")
+    r = api.post(f"/api/ordenes/{orden_id}/etapa", json={
+        "etapa": "finalizado", "cantidad_producida": 7, "diferencia_constancia": "Se cortó el film",
+    })
+    assert r.status_code == 201, r.text
+    ot = _recargar(db_session, orden_id)
+    assert (ot.cantidad_producida, ot.diferencia_constancia) == (7, "Se cortó el film")
+
+    assert _volver(api, orden_id, "troquelado").status_code == 200
+    ot = _recargar(db_session, orden_id)
+    assert (ot.cantidad_producida, ot.diferencia_constancia) == (None, None)
+
+
+def test_volver_quita_el_pedido_de_corregir_una_etapa_deshecha(api, db_session, orden_id, maquinas):
+    """Devuelta «troquelado» y la orden vuelve a impresión: no hay troquelado
+    que corregir. Si lo devuelto sigue hecho, el pedido queda."""
+    _recorrer(api, orden_id, maquinas["PYTEST-VU-VENUS"], hasta="troquelado")
+    devolver = lambda e: api.post(f"/api/ordenes/{orden_id}/devolver", json={"etapa": e, "motivo": "Mal cargado"})
+
+    assert devolver("troquelado").status_code == 200
+    assert _volver(api, orden_id, "impresion").status_code == 200
+    assert _recargar(db_session, orden_id).devuelta_etapa is None
+
+    assert devolver("extrusion").status_code == 200
+    assert _volver(api, orden_id, "extrusion").status_code == 200
+    assert _recargar(db_session, orden_id).devuelta_etapa == "extrusion"
 
 
 def test_una_orden_cerrada_desde_la_oficina_tambien_se_reabre(
@@ -370,6 +404,8 @@ def test_si_la_impresora_la_tomo_otra_orden_da_409(api, db_session, cliente_id, 
     venus = maquinas["PYTEST-VU-VENUS"]
     a = _nueva_orden(api, cliente_id)
     b = _nueva_orden(api, cliente_id)
+    _escanear(api, a, "extrusion")
+    _escanear(api, b, "extrusion")
     _escanear(api, a, "impresion", venus)
     _escanear(api, a, "troquelado")
     _escanear(api, b, "impresion", venus)   # Venus ahora tiene a B
@@ -382,10 +418,10 @@ def test_si_la_impresora_la_tomo_otra_orden_da_409(api, db_session, cliente_id, 
 
     # Nada cambió: A sigue en troquelado y B sigue en Venus.
     assert [(f.etapa, f.estado) for f in _pases(db_session, a)] == [
-        ("impresion", "terminada"), ("troquelado", "en_curso"),
+        ("extrusion", "terminada"), ("impresion", "terminada"), ("troquelado", "en_curso"),
     ]
     assert [(f.etapa, f.estado) for f in _pases(db_session, b)] == [
-        ("impresion", "en_curso"),
+        ("extrusion", "terminada"), ("impresion", "en_curso"),
     ]
 
 
@@ -397,6 +433,8 @@ def test_un_pase_colgado_de_una_orden_cerrada_no_ocupa_la_maquina(
     venus = maquinas["PYTEST-VU-VENUS"]
     a = _nueva_orden(api, cliente_id)
     b = _nueva_orden(api, cliente_id)
+    _escanear(api, a, "extrusion")
+    _escanear(api, b, "extrusion")
     _escanear(api, a, "impresion", venus)
     _escanear(api, a, "troquelado")
     _escanear(api, b, "impresion", venus)

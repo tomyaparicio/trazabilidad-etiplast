@@ -37,12 +37,13 @@ const ETIQUETA_ETAPA: Record<string, string> = {
 const AGRUPACIONES: { valor: EsperaAgrupacion; label: string }[] = [
   { valor: "etapa", label: "Por etapa" },
   { valor: "maquina", label: "Por máquina" },
+  { valor: "turno", label: "Por turno" },
   { valor: "mes", label: "Por mes" },
 ]
 
 /** «1 día» y no «1 días»: el reporte lo lee gente, no un parser. */
 function dias(n: number): string {
-  return `${n} ${n === 1 ? "día" : "días"}`
+  return `${n.toLocaleString("es-AR")} ${n === 1 ? "día" : "días"}`
 }
 
 export function EsperasTabla({
@@ -63,13 +64,13 @@ export function EsperasTabla({
   const rotulo = (f?: EsperaFila) =>
     f == null ? "" : agrupar === "etapa" ? ETIQUETA_ETAPA[f.clave] ?? f.etiqueta : f.etiqueta
 
-  const encabezado = agrupar === "mes" ? "Mes" : agrupar === "maquina" ? "Máquina" : "Etapa"
+  const encabezado = agrupar === "mes" ? "Mes" : agrupar === "maquina" ? "Máquina" : agrupar === "turno" ? "Turno" : "Etapa"
 
   return (
     <section className={TARJETA}>
       <TarjetaCabecera
         titulo="Dónde se acumula el trabajo"
-        subtitulo="Días que las órdenes pasaron en cada etapa, máquina o mes"
+        subtitulo="Días que las órdenes pasaron en cada etapa, máquina, turno o mes"
       />
 
       <div className="mt-[1.125rem]">
@@ -92,7 +93,7 @@ export function EsperasTabla({
             El cuello de botella está en {rotulo(datos.filas[0])}
             <span className="font-medium text-foreground-2">
               {" "}: acumula {dias(datos.filas[0]?.dias_acumulados ?? 0)} de los{" "}
-              {total.toFixed(1)} medidos en el rango.
+              {total.toLocaleString("es-AR", { maximumFractionDigits: 1 })} medidos en el rango.
             </span>
           </p>
         </div>
@@ -143,12 +144,12 @@ export function EsperasTabla({
                       />
                     </span>
                     <b className="w-20 shrink-0 text-right text-base font-bold tabular-nums text-foreground">
-                      {f.dias_acumulados} d
+                      {f.dias_acumulados.toLocaleString("es-AR")} d
                     </b>
                   </span>
                   <span className="text-base tabular-nums text-foreground">
                     <span className="block text-[0.875rem] text-muted-foreground md:hidden">Promedio por orden</span>
-                    {f.dias_promedio ?? "—"}
+                    {f.dias_promedio?.toLocaleString("es-AR") ?? "—"}
                   </span>
                   {/* El denominador del promedio: con un solo pase medido, un
                       promedio no describe nada todavía. */}
@@ -168,6 +169,13 @@ export function EsperasTabla({
         siguiente. Eso incluye la espera en cola y el trabajo de la máquina
         juntos: con un escaneo por etapa no se pueden separar, así que el
         reporte muestra dónde se acumula el trabajo, no por qué.
+        {agrupar === "turno" && (
+          <>
+            {" "}
+            El turno es el de la hora en que se escaneó cada etapa; los horarios
+            los define el administrador en Parámetros de producción.
+          </>
+        )}
         {agrupar === "maquina" && (
           <>
             {" "}

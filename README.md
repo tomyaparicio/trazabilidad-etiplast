@@ -59,7 +59,7 @@ backend/
   routers/      un archivo por recurso
   services/     reglas de negocio que no son de un recurso solo
   migrations/   migraciones SQL idempotentes
-  tests/        485 tests (unitarios + integración contra Postgres)
+  tests/        974 tests (unitarios + integración contra Postgres)
 
 frontend/src/
   app/          rutas (App Router)
@@ -99,7 +99,7 @@ python backend/tools/seed_demo.py
 cd backend && venv/bin/python -m pytest
 ```
 
-**485 tests.** Los de integración corren contra un Postgres descartable y se
+**974 tests.** Los de integración corren contra un Postgres descartable y se
 saltean solos si no está levantado:
 
 ```bash

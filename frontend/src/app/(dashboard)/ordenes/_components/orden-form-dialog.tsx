@@ -1056,13 +1056,18 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                 />
               </div>
 
-              {/* El plazo pactado con el cliente. Se había sacado el 18/11
-                  (88f6ae3) y volvió a pedido el 30/12: es el ÚNICO lugar donde
-                  se carga, y sin él no hay contra qué medir si el pedido sale
-                  en término.
+              {/* El plazo pactado con el cliente. Va acá, al lado del
+                  responsable, porque es parte del compromiso de la orden y no
+                  una fecha de producción: las `fecha_*` de etapa las llena el
+                  escaneo, ésta la carga quien toma el pedido.
+
+                  Se sacó el 18/11 (88f6ae3) y volvió el 8/12: es el ÚNICO
+                  lugar donde se carga, y sin él el indicador de cumplimiento
+                  y el índice de riesgo se quedan sin datos (RF-05 de la tesis).
 
                   Opcional a propósito: hay pedidos que entran sin plazo
-                  acordado, y obligar a inventar uno arruinaría esa medición. */}
+                  acordado, y obligar a inventar uno arruinaría el indicador de
+                  cumplimiento, que es justo para lo que existe el campo. */}
               <label>
                 <span className={ROTULO}>Fecha comprometida con el cliente</span>
                 <Input
@@ -1472,12 +1477,14 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   <DatoResumen label="Dónde está" valor={envaseExtra || null} />
                 </BloqueResumen>
 
-                {/* Lo que NO está acá tampoco se cargó en pantalla: sale impreso
-                    en blanco y lo llena el que está en la máquina. Decirlo evita
-                    que el que firma crea que el resumen le está escondiendo algo. */}
+                {/* Lo que NO está acá lo carga la planta al escanear el QR de la
+                    ficha (bobinas en extrusión, colores en impresión). Decirlo
+                    evita que el que firma crea que el resumen le está
+                    escondiendo algo. */}
                 <p className="border-t border-border pt-3 text-[0.875rem] font-semibold leading-relaxed text-foreground-2">
                   Bobinas, colores, operarios y observaciones de máquina no van acá:
-                  salen impresos en blanco en la ficha y los completa la planta.
+                  la planta los carga al escanear el QR de la ficha, y salen
+                  impresos si ya están cargados (si no, en blanco).
                 </p>
               </div>
             </section>

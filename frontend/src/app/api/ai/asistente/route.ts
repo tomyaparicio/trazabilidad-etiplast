@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk"
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
-import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
+import { COOKIE_SESION, leerSesion, type SesionWeb } from "@/lib/api/sesion"
+import { conCupo } from "@/lib/asistente/cupo"
 import { herramientasDe, REGLAS, situacion } from "@/lib/asistente/instrucciones"
 import {
   abrirPantalla, abrirSesion, accionPedida, consultar, ErrorParaClaude, guardar, preparar, type Sesion,
@@ -26,6 +27,8 @@ const VUELTAS = 14
 const TIEMPO_MS = 80_000
 /** Una charla más larga que esto se vuelve cara y lenta. */
 const CHARLA_MAXIMA = 700_000
+/** En la demostración, además, cada vuelta tiene que entrar en lo que se reserva. */
+const CHARLA_MAXIMA_DEMO = 120_000
 
 const SIN_SERVICIO = "El asistente no está disponible. Avisale al administrador."
 const SISTEMA_CAIDO = "El sistema no contesta. Probá de nuevo en un momento."
@@ -67,7 +70,7 @@ function pedidosAbiertos(historial: Mensaje[]): Uso[] {
   return ultimo.content.filter((b): b is Uso => b.type === "tool_use")
 }
 
-async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar: (e: EventoAsistente) => void) {
+async function charlar(web: SesionWeb, s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar: (e: EventoAsistente) => void) {
   const claude = new Anthropic({ timeout: 50_000, maxRetries: 1 })
   const empezo = Date.now()
   const herramientas = herramientasDe(s)
@@ -118,7 +121,7 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
     if (Date.now() - empezo > TIEMPO_MS) break
     avisar({ tipo: "paso", texto: "Pensando" })
 
-    const r = await claude.beta.messages.create({
+    const r = await conCupo(web, MODELO, () => claude.beta.messages.create({
       model: MODELO,
       max_tokens: 8000,
       betas: ["server-side-fallback-2026-07-01", "thinking-binding-controls-2026-08-01"],
@@ -131,7 +134,8 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
       system: REGLAS,
       tools: herramientas,
       messages: mensajes,
-    }, { signal: senal })
+      // Cortado a la mitad no se sabe cuánto costó: en la demostración se deja terminar.
+    }, { signal: web.demo ? undefined : senal }))
 
     if (r.stop_reason === "refusal") {
       avisar({ tipo: "texto", texto: "Con eso no puedo ayudarte. Probá pedírmelo de otra manera." })
@@ -203,15 +207,13 @@ async function charlar(s: Sesion, p: PedidoAsistente, senal: AbortSignal, avisar
 export async function POST(request: NextRequest) {
   const web = leerSesion((await cookies()).get(COOKIE_SESION)?.value)
   if (!web) return NextResponse.json({ error: "Tu sesión venció. Volvé a ingresar." }, { status: 401 })
-  if (web.demo) return NextResponse.json({ error: SIN_IA_EN_DEMO }, { status: 403 })
-  const { token } = web
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error("[asistente] ANTHROPIC_API_KEY no configurada")
     return NextResponse.json({ error: SIN_SERVICIO }, { status: 503 })
   }
 
   const crudo = await request.text()
-  if (crudo.length > CHARLA_MAXIMA) return NextResponse.json({ error: CHARLA_LARGA }, { status: 413 })
+  if (crudo.length > (web.demo ? CHARLA_MAXIMA_DEMO : CHARLA_MAXIMA)) return NextResponse.json({ error: CHARLA_LARGA }, { status: 413 })
   let pedido: unknown
   try { pedido = JSON.parse(crudo) } catch { pedido = null }
   if (!pedidoValido(pedido)) return NextResponse.json({ error: "No se entendió el pedido." }, { status: 400 })
@@ -219,7 +221,7 @@ export async function POST(request: NextRequest) {
   // Cada mensaje gasta crédito: la sesión tiene que ser de verdad.
   let sesion: Sesion | null
   try {
-    sesion = await abrirSesion(token)
+    sesion = await abrirSesion(web)
   } catch {
     return NextResponse.json({ error: SISTEMA_CAIDO }, { status: 503 })
   }
@@ -232,7 +234,7 @@ export async function POST(request: NextRequest) {
       // Si la persona cerró la página, escribir falla: lo que se está guardando sigue igual.
       const avisar = (e: EventoAsistente) => { try { ctrl.enqueue(enc.encode(JSON.stringify(e) + "\n")) } catch {} }
       try {
-        await charlar(s, p, request.signal, avisar)
+        await charlar(web, s, p, request.signal, avisar)
       } catch (e) {
         if (!request.signal.aborted) {
           console.error("[asistente]", e)

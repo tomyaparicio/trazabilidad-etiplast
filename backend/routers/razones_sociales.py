@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
-from core.security import verify_admin, verify_token
+from core.security import require_permiso, verify_admin, verify_token
 from models import RazonSocial, Cliente, ClienteUbicacion, Provincia
 from services import auditoria
 from services.borrado import borrar
@@ -386,7 +386,7 @@ def razones_sociales_similares(
 @con_bloqueos()
 def crear_razon_social(
     payload: RazonSocialCreateSchema,
-    user: dict = Depends(verify_token),
+    user: dict = Depends(require_permiso("clientes:crear")),
     db: Session = Depends(get_db),
 ):
     rs = (payload.razon_social or "").strip()
@@ -459,7 +459,7 @@ def crear_razon_social(
 def actualizar_razon_social(
     rs_id: int,
     payload: RazonSocialUpdateSchema,
-    user: dict = Depends(verify_token),
+    user: dict = Depends(require_permiso("clientes:editar")),
     db: Session = Depends(get_db),
 ):
     obj = db.query(RazonSocial).filter(RazonSocial.id == rs_id).first()

@@ -27,7 +27,7 @@ def demo():
     clientes = [Cliente(id_cliente=n, marca=f"Marca {n}", razon_social=f"Razón {n}") for n in range(1, 12)]
     s.add_all([autor, *maquinas, *clientes])
     s.flush()
-    terminadas = cargar_ordenes(s, clientes, maquinas, autor)
+    terminadas, _ = cargar_ordenes(s, clientes, maquinas, autor)
     cargar_ventas(s, terminadas, clientes, autor)
     yield s
     s.close()
@@ -72,3 +72,13 @@ def test_la_que_rehace_apunta_a_la_original_y_hay_presupuestos(demo):
     original = demo.get(OrdenTrabajo, nueva.rehace_a_id)
     assert original.rehacer and original.rehacer_motivo and nueva.cantidad == original.cantidad
     assert demo.query(Presupuesto).filter_by(estado="aprobado").count()
+
+
+def test_hay_un_cierre_con_diferencia_y_una_etapa_devuelta(demo):
+    cerradas = demo.query(OrdenTrabajo).filter_by(estado="completada").all()
+    assert all(o.cantidad_producida for o in cerradas)
+    # La constancia va sólo cuando lo producido no es lo pedido.
+    assert all((o.cantidad_producida != o.cantidad) == bool(o.diferencia_constancia) for o in cerradas)
+    assert any(o.diferencia_constancia for o in cerradas)
+    devuelta = demo.query(OrdenTrabajo).filter(OrdenTrabajo.devuelta_etapa.isnot(None)).one()
+    assert devuelta.devuelta_motivo and devuelta.estado == "en_proceso" and not devuelta.verificado_en

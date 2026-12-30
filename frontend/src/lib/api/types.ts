@@ -43,6 +43,8 @@ export type UserAdmin = {
   nombre_completo: string
   is_active: boolean
   role: string
+  /** RF-10: la etapa que ejecuta (sólo operarios). null = cualquiera. */
+  etapa_asignada: EtapaProduccion | null
 }
 
 export type CreateUserRequest = {
@@ -51,6 +53,7 @@ export type CreateUserRequest = {
   nombre?: string
   apellido?: string
   role?: string
+  etapa_asignada?: EtapaProduccion | null
 }
 
 export type UpdateUserRequest = {
@@ -58,6 +61,8 @@ export type UpdateUserRequest = {
   apellido?: string
   role?: string
   is_active?: boolean
+  /** "" o null quita la asignación */
+  etapa_asignada?: EtapaProduccion | "" | null
 }
 
 // ─── Fotos de la etiqueta de cada presentación ─────────────────────────────
@@ -204,6 +209,19 @@ export type OrdenTrabajo = {
   verificado_por: number | null
   verificado_por_nombre: string | null
   verificado_en: string | null
+
+  /** Las etapas de planta que le corresponden. Viene al pedir UNA orden, no en
+   *  el listado: una autoadhesiva no se extruda, un envase liso no se imprime. */
+  etapas_aplicables?: EtapaProduccion[]
+  /** Si quien mira puede cerrarla: su responsable o un administrador. Sólo en la ficha. */
+  puede_cerrar?: boolean
+
+  // Control de cantidad al cerrar (CU-04) y etapa devuelta al operario.
+  cantidad_producida: number | null
+  diferencia_constancia: string | null
+  devuelta_etapa: EtapaProduccion | null
+  devuelta_motivo: string | null
+  devuelta_en: string | null
 
   // Rehacer (RF-16). `rehacer` marca la orden ORIGINAL; `rehace_a_id` apunta
   // desde el retrabajo a la orden que vino a reemplazar. Una orden nunca tiene
@@ -678,15 +696,6 @@ export interface OrdenSinUbicar {
   cantidad: number | null
 }
 
-/**
- * Las etapas donde importa en qué máquina se hizo.
- *
- * Sólo impresión: Venus, ReinaFlex, Taurus y la Autoadhesiva hacen cosas
- * distintas. En extrusión y troquelado las máquinas son intercambiables y
- * alcanza con saber que la etapa pasó.
- */
-export const ETAPAS_CON_MAQUINA: EtapaProduccion[] = ["impresion"]
-
 /** Una etapa que no elige máquina, con los trabajos que están en ella */
 export interface EtapaTablero {
   etapa: EtapaProduccion
@@ -961,10 +970,20 @@ export interface VolverEtapaResponse {
 export interface EscaneoEtapaRequest {
   /** Las tres etapas o `finalizado`, que cierra la orden y la saca de la planta */
   etapa: EtapaEscaneable
-  /** Obligatoria sólo en impresión; en las otras etapas y en el cierre se ignora */
+  /** Obligatoria en las tres etapas si hay alguna máquina activa de ese tipo */
   maquina_id?: number
   /** Sólo para la tablet compartida: quién está realmente en la máquina */
   operario?: string
+  /** Extrusión: las bobinas producidas (reemplazan las cargadas) */
+  bobinas?: { kg_bob?: number | null; metros?: number | null; numero_lote?: string | null }[]
+  /** Impresión: los colores empleados, uno por renglón */
+  colores?: string[]
+  /** Pisar una etapa ya registrada exige confirmar (409 `requiere_confirmacion`) */
+  confirmar?: boolean
+  /** Sólo en el cierre: lo producido, para contrastarlo con lo pedido */
+  cantidad_producida?: number
+  /** Sólo en el cierre: por qué difiere lo producido de lo pedido */
+  diferencia_constancia?: string
 }
 
 export interface EscaneoEtapaResponse {
@@ -995,18 +1014,18 @@ export type EstimacionOrden = {
   numero: string
   cliente_nombre: string | null
   estado: string
-  /** La última etapa escaneada: dónde está la orden ahora. */
-  etapa_actual: string
+  /** True si tiene al menos un escaneo; false = todavía no empezó en planta. */
+  iniciada: boolean
+  /** La última etapa escaneada: dónde está la orden ahora. Null si no empezó. */
+  etapa_actual: string | null
   etapas_hechas: string[]
   etapas_faltantes: string[]
   /** ISO completo con offset (TIMESTAMPTZ): usá `fechaCorta`/`desdeHace`. */
   ultimo_escaneo: string | null
   fecha_comprometida: string | null
   /**
-   * Día estimado de finalización, o null cuando falta el promedio de alguna
-   * etapa que la orden todavía tiene por delante. Null se muestra como «sin
-   * datos», nunca como una fecha inventada: sobre este número la oficina le
-   * contesta al cliente.
+   * Día estimado de finalización. Las etapas sin historial propio usan el
+   * plazo de referencia del admin y la orden viene con `estimacion_provisoria`.
    */
   fecha_estimada: string | null
   /**
@@ -1014,11 +1033,32 @@ export type EstimacionOrden = {
    * no es atraso negativo). Null si la orden no tiene plazo pactado.
    */
   atraso_proyectado_dias: number | null
+  /** Días estimados que le faltan a la orden, contados desde hoy. */
+  dias_restantes_estimados: number
+  /** Días que quedan hasta la fecha comprometida (negativo = ya venció). */
+  dias_disponibles: number | null
+  /** Días que faltan ÷ días disponibles. Null si no hay fecha comprometida. */
+  indice_riesgo: number | null
+  estado_plazo: EstadoPlazo
+  /** True si alguna etapa se estimó con el plazo de referencia, no con historial. */
+  estimacion_provisoria: boolean
+  etapas_provisorias: string[]
+  /** Sólo órdenes sin iniciar: lugar en la fila de la extrusión (1 = primera). */
+  posicion_cola: number | null
+  espera_cola_dias: number | null
 }
 
+export type EstadoPlazo = "en_termino" | "en_riesgo" | "demorada" | "sin_plazo"
+
 export type ReporteEstimaciones = {
-  /** False cuando no hay ninguna orden cerrada de la que sacar promedios. */
+  /** False cuando no hay ninguna orden abierta ni promedios que mostrar. */
   disponible: boolean
+  /** False cuando todavía no hay órdenes cerradas: todo es plazo de referencia. */
+  hay_historial?: boolean
+  /** Plazo de referencia (días) de cada etapa, que fija el admin. */
+  referencia_etapa?: Record<string, number>
+  umbral_riesgo_pct?: number
+  extrusoras_activas?: number
   /** Días promedio por etapa, medidos sobre los escaneos de las ya cerradas. */
   promedios_etapa: Record<string, number>
   /** Cuántas mediciones respaldan cada promedio. Mostralo junto al promedio. */
@@ -1029,7 +1069,7 @@ export type ReporteEstimaciones = {
 
 // ─── Esperas acumuladas y cuello de botella (RF-15) ────────────────────────
 
-export type EsperaAgrupacion = "etapa" | "maquina" | "mes"
+export type EsperaAgrupacion = "etapa" | "maquina" | "turno" | "mes"
 
 export type EsperaFila = {
   /** La etapa, el id de máquina o el mes («2026-03»), según `agrupar`. */

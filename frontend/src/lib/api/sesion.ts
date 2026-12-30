@@ -1,40 +1,28 @@
 /**
- * A qué sistema va cada sesión. Sólo servidor.
+ * Rama `demo`: la copia de demostración de la tesis. Sólo servidor.
  *
- * La cuenta de demostración está publicada (instructivo de la tesis), así que
- * nunca puede tocar los datos de la empresa: entra por la misma dirección pero
- * va a otro backend, con su propia base inventada y su propia clave de firma.
+ * Acá TODA sesión es de demostración: hay un solo sistema detrás, el de la base
+ * inventada, y la inteligencia artificial siempre pasa por el tope diario. No
+ * depende de con qué cuenta ni por qué dirección se haya entrado.
  *
- * Su cookie lleva una marca adelante. Si algún día una ruta se olvida de pasar
- * por acá, le manda al sistema real una sesión que no vale: contesta 401 y no
- * muestra nada. El error posible siempre cae del lado seguro.
+ * La marca adelante de la cookie es la que el sistema real reconoce para mostrar
+ * esta copia desde su propia dirección.
  */
 
-const REAL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-/** Sin esta variable no hay demostración y todo funciona como siempre. */
-const DEMO = process.env.DEMO_API_URL || ""
-const CUENTA_DEMO = "demo@etiplast.local"
+const DEMO = process.env.DEMO_API_URL || "http://localhost:8000"
 /** Un JWT siempre empieza con «eyJ»: no se puede confundir con esto. */
 const MARCA = "demo_"
 
 export const COOKIE_SESION = "auth-token"
 
-export type SesionWeb = { token: string; api: string; demo: boolean }
+export type SesionWeb = { token: string; api: string; demo: true }
 
 /** Dónde se comprueba el correo y la contraseña, y cómo se guarda la sesión. */
-export function destinoDelLogin(email: unknown): { api: string; cookie: (token: string) => string } {
-  const demo = !!DEMO && typeof email === "string" && email.trim().toLowerCase() === CUENTA_DEMO
-  return demo
-    ? { api: DEMO, cookie: (t) => MARCA + t }
-    : { api: REAL, cookie: (t) => t }
+export function destinoDelLogin(): { api: string; cookie: (token: string) => string } {
+  return { api: DEMO, cookie: (t) => MARCA + t }
 }
 
-/** `null` = no hay sesión, o es de una demostración que ya se apagó. */
 export function leerSesion(cookie: string | undefined): SesionWeb | null {
   if (!cookie) return null
-  if (!cookie.startsWith(MARCA)) return { token: cookie, api: REAL, demo: false }
-  return DEMO ? { token: cookie.slice(MARCA.length), api: DEMO, demo: true } : null
+  return { token: cookie.startsWith(MARCA) ? cookie.slice(MARCA.length) : cookie, api: DEMO, demo: true }
 }
-
-/** La IA gasta crédito de verdad y la clave de la demostración es pública. */
-export const SIN_IA_EN_DEMO = "La lectura con inteligencia artificial está apagada en la demostración."

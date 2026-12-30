@@ -61,11 +61,15 @@ def producida(api, db_session, cliente_id):
         "extrusion_color": "Blanco",
         "troquelado_cierre": 13.4,
         "fecha_comprometida": "2034-05-10",
+        # El cierre exige las etapas que le corresponden (CU-04): extrusión se
+        # escanea abajo y troquelado consta por la ficha.
+        "fecha_troquelado": "2026-01-12",
     }).json()["id"]
     assert api.post(f"/api/ordenes/{oid}/etapa",
                     json={"etapa": "extrusion"}).status_code == 201
     assert api.post(f"/api/ordenes/{oid}/etapa",
-                    json={"etapa": "finalizado"}).status_code == 201
+                    json={"etapa": "finalizado",
+                          "cantidad_producida": 20000}).status_code == 201
     return oid
 
 

@@ -88,6 +88,7 @@ const ETIQUETAS: Record<string, string> = {
   troquelado_alto: "Alto de la etiqueta", troquelado_ancho: "Ancho de la etiqueta", troquelado_cierre: "Cierre",
   troquelado_envase: "Envase", troquelado_maquina: "Troqueladora", troquelado_observaciones: "Observaciones de troquelado",
   control_calidad: "Control de calidad", total_final: "Importe total", etapa: "Paso", maquina_id: "Máquina",
+  bobinas: "Bobinas", colores: "Colores", cantidad_producida: "Se hicieron", diferencia_constancia: "Por qué no son las pedidas",
   operario: "Operario", notas: "Notas", motivo: "Motivo", lote: "Lote", resultado: "Resultado", plantilla_id: "Lista de control",
   prospecto_nombre: "A nombre de", validez_dias: "Validez", moneda: "Moneda", condiciones_pago: "Condiciones de pago",
   descuento_porcentaje: "Descuento", iva_porcentaje: "IVA", numero: "Número", tipo: "Tipo", orden_trabajo_id: "Orden",
@@ -145,6 +146,7 @@ function renglon(r: Datos): string {
     const detalle = [r.valor, r.observacion].filter((x) => !vacio(x)).join(", ")
     return `${r.item_descripcion}: ${r.cumple ? "cumple" : "NO cumple"}${detalle ? ` (${detalle})` : ""}`
   }
+  if (!vacio(r.kg_bob)) return `${numeroAr(Number(r.kg_bob))} kg`
   const cantidad = vacio(r.cantidad) ? "" : `${numeroAr(Number(r.cantidad))} ${r.unidad || "un"} de `
   const precio = vacio(r.precio_unitario) ? "" : ` a ${plata(Number(r.precio_unitario))} cada una`
   return `${cantidad}${r.descripcion ?? ""}${precio}${vacio(r.lote) ? "" : ` (lote ${r.lote})`}`

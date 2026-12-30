@@ -24,16 +24,19 @@ CERRADAS = (158, 140, 121, 103, 88, 72, 58, 47, 38, 31, 24, 18, 13, 9, 5, 2)
 # Cuáles se entregaron después de lo prometido (por posición en CERRADAS).
 TARDE = {1, 5, 9, 12}
 
-# (hace cuántas horas pasó por cada etapa, si la última ya terminó, días hasta el plazo)
+# (hace cuántas horas pasó por cada etapa, si la última ya terminó, cómo viene con el plazo)
+# La fecha comprometida la pone el sembrado con la misma cuenta de los reportes.
 ABIERTAS = (
-    ((5,), False, 9),
-    ((74, 26), False, 6),
-    ((98, 3), False, 12),
-    ((146, 71, 20), False, -3),
-    ((52,), True, 4),
-    ((), False, 15),
-    ((), False, None),
+    ((5,), False, "en_riesgo"),
+    ((74, 26), False, "en_termino"),
+    ((98, 3), False, "en_termino"),
+    ((146, 71, 20), False, "demorada"),
+    ((52,), True, "en_termino"),
+    ((), False, "en_termino"),
+    ((), False, "sin_plazo"),
 )
+# De las abiertas, a cuál le devolvieron la extrusión para corregir.
+DEVUELTA = 1
 
 
 def _instante(hoy: date, dias_atras: int, hora: int) -> datetime:
@@ -43,7 +46,7 @@ def _instante(hoy: date, dias_atras: int, hora: int) -> datetime:
 
 def _orden(s, n: int, cliente: Cliente, autor: User, maquinas: dict[str, list[Maquina]],
            pasos: list[datetime], *, ultimo_listo: bool, creada: datetime,
-           plazo: date | None, cierre: datetime | None = None) -> OrdenTrabajo:
+           plazo: date | None, cierre: datetime | None = None, operario: User | None = None) -> OrdenTrabajo:
     """Una orden como la dejarían los escaneos de la planta."""
     prod = s.query(ClienteProducto).filter_by(cliente_id=cliente.id).order_by(ClienteProducto.id).first()
     impresora = maquinas["impresion"][n % 2]
@@ -70,7 +73,8 @@ def _orden(s, n: int, cliente: Cliente, autor: User, maquinas: dict[str, list[Ma
         fin = pasos[i + 1] if i + 1 < len(pasos) else cierre or cuando + timedelta(hours=9)
         s.add(PlanProduccion(
             orden_trabajo_id=o.id, maquina_id=maquina.id, etapa=etapa,
-            estado="terminada" if listo else "en_curso", created_by=autor.id,
+            estado="terminada" if listo else "en_curso",
+            created_by=operario.id if operario and etapa == "impresion" else autor.id,
             fecha_inicio=cuando.date(), fecha_fin=fin.date() if listo else None,
             created_at=cuando, updated_at=fin if listo else cuando))
         setattr(o, f"fecha_{etapa}", cuando.date())
@@ -88,12 +92,18 @@ def _orden(s, n: int, cliente: Cliente, autor: User, maquinas: dict[str, list[Ma
         o.fecha_cierre, o.fecha_entrega = cierre, cierre.date()
         o.operador_cierre = f"{autor.nombre} {autor.apellido}"
         o.verificado_por, o.verificado_en = autor.id, cierre - timedelta(hours=2)
+        o.cantidad_producida = cantidad
+        if n % 4 == 0:   # un cierre con diferencia deja constancia de por qué
+            o.cantidad_producida = cantidad - 300
+            o.diferencia_constancia = "Merma de arranque en troquelado: 300 etiquetas descartadas."
     s.flush()
     return o
 
 
-def cargar_ordenes(s, clientes: list[Cliente], maquinas: list[Maquina], autor: User) -> list[OrdenTrabajo]:
-    """Devuelve las terminadas, de la más vieja a la más nueva."""
+def cargar_ordenes(
+    s, clientes: list[Cliente], maquinas: list[Maquina], autor: User, operario: User | None = None,
+) -> tuple[list[OrdenTrabajo], list[tuple[OrdenTrabajo, str]]]:
+    """Las terminadas, de la más vieja a la más nueva, y cada abierta con cómo viene de plazo."""
     ahora = datetime.now(ZONA)
     hoy, azar = ahora.date(), random.Random(2026)
     por_tipo = {t: [m for m in maquinas if m.tipo == t] for t in ETAPAS}
@@ -106,14 +116,22 @@ def cargar_ordenes(s, clientes: list[Cliente], maquinas: list[Maquina], autor: U
         cierre = _instante(hoy, atras, azar.choice((9, 12, 16)))
         terminadas.append(_orden(
             s, i + 1, clientes[i % len(clientes)], autor, por_tipo, pasos, ultimo_listo=True,
-            creada=_instante(hoy, arranque + 1, 9), cierre=cierre,
+            creada=_instante(hoy, arranque + 1, 9), cierre=cierre, operario=operario,
             plazo=cierre.date() + timedelta(days=-2 if i in TARDE else 3)))
 
+    abiertas = []
     for i, (horas, listo, plazo) in enumerate(ABIERTAS, start=len(CERRADAS)):
         pasos = [ahora - timedelta(hours=h) for h in horas]
         creada = (pasos[0] if pasos else ahora) - timedelta(hours=20 + i)
-        _orden(s, i + 1, clientes[(i * 3) % len(clientes)], autor, por_tipo, pasos, ultimo_listo=listo,
-               creada=creada, plazo=None if plazo is None else hoy + timedelta(days=plazo))
+        abiertas.append((_orden(
+            s, i + 1, clientes[(i * 3) % len(clientes)], autor, por_tipo, pasos, ultimo_listo=listo,
+            creada=creada, plazo=None, operario=operario), plazo))
+
+    # El responsable encontró un dato mal cargado y se lo devolvió a quien lo registró.
+    devuelta = abiertas[DEVUELTA][0]
+    devuelta.devuelta_etapa, devuelta.devuelta_por = "extrusion", autor.id
+    devuelta.devuelta_motivo = "Falta el peso de la última bobina: cargalo de nuevo."
+    devuelta.devuelta_en = ahora - timedelta(hours=2)
 
     # Un trabajo que salió mal: la original queda marcada y nace la que la rehace.
     original, n = terminadas[-3], len(CERRADAS) + len(ABIERTAS) + 1
@@ -124,7 +142,7 @@ def cargar_ordenes(s, clientes: list[Cliente], maquinas: list[Maquina], autor: U
                    creada=ahora - timedelta(hours=21), plazo=None)
     nueva.rehace_a_id, nueva.cantidad = original.id, original.cantidad
     s.flush()
-    return terminadas
+    return terminadas, abiertas
 
 
 def cargar_ventas(s, terminadas: list[OrdenTrabajo], clientes: list[Cliente], autor: User) -> None:

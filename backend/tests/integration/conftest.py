@@ -94,3 +94,47 @@ def api(admin):
         yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _catalogo_sin_maquinas_de_extrusion_ni_troquelado(request, _pg):
+    """RF-07/RF-09: el escaneo pide máquina en las tres etapas, pero SÓLO si el
+    catálogo tiene alguna activa de ese tipo. La base de test trae las reales,
+    así que los tests viejos —que escanean sin máquina— las dan de baja por la
+    duración del test y las restauran después. Para probar la regla de verdad,
+    marcar el test con `@pytest.mark.maquinas_catalogo`."""
+    if request.node.get_closest_marker("maquinas_catalogo"):
+        yield
+        return
+    with _Session() as s:
+        ids = [r[0] for r in s.execute(text(
+            "UPDATE maquinas SET activa = false "
+            "WHERE activa AND tipo IN ('extrusion', 'troquelado') RETURNING id"
+        )).fetchall()]
+        s.commit()
+    try:
+        yield
+    finally:
+        if ids:
+            with _Session() as s:
+                s.execute(text("UPDATE maquinas SET activa = true WHERE id = ANY(:ids)"), {"ids": ids})
+                s.commit()
+
+
+@pytest.fixture()
+def hechas():
+    """`hechas(orden_id, "extrusion", ...)`: da etapas por registradas con la
+    `fecha_<etapa>` de la ficha, que es como llegan las órdenes que ya estaban
+    en producción antes del escaneo (CU-03: cuenta como «hecha»)."""
+    from datetime import date
+
+    def _hechas(orden_id, *etapas):
+        with _Session() as s:
+            for e in etapas:
+                s.execute(
+                    text(f"UPDATE ordenes_trabajo SET fecha_{e} = :d WHERE id = :i"),
+                    {"d": date.today(), "i": orden_id},
+                )
+            s.commit()
+
+    return _hechas

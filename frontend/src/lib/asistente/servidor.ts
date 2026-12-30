@@ -11,14 +11,17 @@
  *      vio. Si algo cambió en el medio, no se guarda.
  */
 
+import type { SesionWeb } from "@/lib/api/sesion"
 import { ACCIONES, buscarAccion, huecos, PANTALLAS, permitido, type Accion, type Permisos } from "./acciones"
+import type { EtapaEscaneable, OrdenTrabajo } from "@/lib/api/types"
+import { fechaCorta } from "@/lib/fechas"
+import { faltaAntesDe } from "@/lib/pasos-orden"
 import { datosDelProducto, ordenDeArranque } from "./orden"
 import { filas, nombreDe, paraClaude, plata, revisar, type Contexto, type Datos } from "./tarjetas"
 import type { Enlace, Tarjeta } from "./tipos"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-
-export type Sesion = { token: string; nombre: string; rol: string; permisos: Permisos }
+/** `api`: a qué sistema le habla. La demostración tiene el suyo. */
+export type Sesion = { token: string; api: string; nombre: string; rol: string; permisos: Permisos }
 
 /** Algo que Claude puede corregir o tiene que contar. Nunca llega crudo a la pantalla. */
 export class ErrorParaClaude extends Error {}
@@ -36,10 +39,10 @@ function motivo(cuerpo: unknown, status: number): string {
   return `El sistema contestó con un error (${status})`
 }
 
-async function pedir(s: Pick<Sesion, "token">, metodo: string, ruta: string, cuerpo?: Datos): Promise<unknown> {
+async function pedir(s: Pick<Sesion, "token" | "api">, metodo: string, ruta: string, cuerpo?: Datos): Promise<unknown> {
   let res: Response
   try {
-    res = await fetch(`${API_URL}${ruta}`, {
+    res = await fetch(`${s.api}${ruta}`, {
       method: metodo,
       headers: { Authorization: `Bearer ${s.token}`, ...(cuerpo && { "Content-Type": "application/json" }) },
       ...(cuerpo && { body: JSON.stringify(cuerpo) }),
@@ -59,14 +62,15 @@ async function pedir(s: Pick<Sesion, "token">, metodo: string, ruta: string, cue
 const leer = (s: Sesion, ruta: string) => pedir(s, "GET", `/api${ruta}`) as Promise<Datos>
 
 /** Quién está hablando. `null` = la sesión no vale. Lanza si el backend no contesta. */
-export async function abrirSesion(token: string): Promise<Sesion | null> {
+export async function abrirSesion({ token, api }: SesionWeb): Promise<Sesion | null> {
   try {
     const [yo, rol] = (await Promise.all([
-      pedir({ token }, "GET", "/auth/me"),
-      pedir({ token }, "GET", "/api/roles/mias"),
+      pedir({ token, api }, "GET", "/auth/me"),
+      pedir({ token, api }, "GET", "/api/roles/mias"),
     ])) as [Datos, Datos]
     return {
       token,
+      api,
       nombre: String(yo.nombre || "").trim(),
       rol: String(rol.nombre || rol.clave || ""),
       permisos: {
@@ -205,6 +209,34 @@ async function completarOrdenNueva(s: Sesion, datos: Datos, cliente: Datos): Pro
   return { cuerpo, automaticos: new Set(Object.keys(cuerpo).filter((k) => !(k in datos) && k !== "cliente_producto_id" && k !== "impresion_maquina")) }
 }
 
+/**
+ * Lo que pide el servidor para registrar un paso, revisado antes de mostrar la
+ * tarjeta: que falte algo se pregunta en el chat, no se descubre al confirmar.
+ * Devuelve quién y cuándo, si ese paso ya estaba registrado.
+ */
+async function revisarPaso(s: Sesion, cuerpo: Datos, orden: Datos): Promise<string | null> {
+  const paso = cuerpo.etapa as EtapaEscaneable
+  const falta = faltaAntesDe(orden as unknown as OrdenTrabajo, paso)
+  if (falta.length) throw new ErrorParaClaude(`Antes hay que registrar: ${falta.join(", ")}. No se puede saltear.`)
+  if (paso === "finalizado") {
+    if (orden.cantidad && cuerpo.cantidad_producida == null) {
+      throw new ErrorParaClaude(`Falta cuántas etiquetas se hicieron (se pidieron ${orden.cantidad}). Preguntalo.`)
+    }
+    if (orden.cantidad && cuerpo.cantidad_producida !== orden.cantidad && !cuerpo.diferencia_constancia) {
+      throw new ErrorParaClaude(`Se pidieron ${orden.cantidad} y se hicieron ${cuerpo.cantidad_producida}: preguntá por qué.`)
+    }
+    return null
+  }
+  if (cuerpo.maquina_id == null) {
+    const hay = ((await leer(s, "/maquinas")) as unknown as Datos[]).filter((m) => m.tipo === paso && m.activa !== false)
+    if (hay.length) {
+      throw new ErrorParaClaude(`Falta la máquina. Preguntá en cuál: ${hay.map((m) => `${m.id}: ${m.nombre}`).join("; ")}`)
+    }
+  }
+  if (!orden[`fecha_${paso}`]) return null
+  return [orden[`operador_${paso}`], orden[`${paso}_maquina`], fechaCorta(String(orden[`fecha_${paso}`]))].filter(Boolean).join(" · ")
+}
+
 /** Lo que el sistema borra junto con un cliente. Quien confirma tiene que verlo con números. */
 async function arrastra(s: Sesion, cliente: Datos): Promise<string> {
   const cuantos = async (ruta: string, uno: string, varios: string) => {
@@ -256,9 +288,8 @@ export async function preparar(s: Sesion, accion: Accion, datos: Datos): Promise
       cuerpo = { ...datosDelProducto(productoDe(cliente!, cuerpo.cliente_producto_id)), ...cuerpo }
     }
     if (cuerpo.impresion_maquina) cuerpo.impresion_maquina = await impresora(s, String(cuerpo.impresion_maquina))
-  } else if (accion.nombre === "ordenes_registrar_paso" && cuerpo.etapa === "impresion" && cuerpo.maquina_id == null) {
-    throw new ErrorParaClaude("Para pasar a impresión hace falta la máquina: mirá maquinas_listar y preguntá en cuál.")
   }
+  const yaRegistrada = accion.nombre === "ordenes_registrar_paso" ? await revisarPaso(s, cuerpo, registro!) : null
 
   const nombres = await ponerNombres(s, cuerpo, cliente)
   const ctx: Contexto = { nombres, automaticos }
@@ -278,6 +309,12 @@ export async function preparar(s: Sesion, accion: Accion, datos: Datos): Promise
   const renglones = accion.clase === "borrado" ? [] : filas(accion, cuerpo, ctx)
   if (esEdicion && renglones.length === 0) {
     throw new ErrorParaClaude("No hay nada para cambiar: ya está así, o no mandaste ningún dato.")
+  }
+
+  if (yaRegistrada) {
+    // La tarjeta ES la confirmación que pide el servidor para pisar un registro.
+    renglones.push({ etiqueta: "Reemplaza lo registrado", despues: yaRegistrada })
+    cuerpo.confirmar = true
   }
 
   if (accion.nombre === "clientes_borrar") {

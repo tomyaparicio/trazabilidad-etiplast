@@ -3,9 +3,8 @@ import { betaJSONSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/beta/json-
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
-import { COOKIE_SESION, leerSesion, SIN_IA_EN_DEMO } from "@/lib/api/sesion"
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+import { COOKIE_SESION, leerSesion, type SesionWeb } from "@/lib/api/sesion"
+import { conCupo, SinCupo } from "@/lib/asistente/cupo"
 
 // Leer una hoja lleva varios segundos: Claude la mira entera antes de contestar.
 export const maxDuration = 120
@@ -120,9 +119,9 @@ function errorDeLectura(err: unknown): { mensaje: string; status: number } {
 }
 
 /** Cada lectura gasta crédito: la cookie tiene que ser de una sesión de verdad. */
-async function verificarSesion(token: string): Promise<"ok" | "invalida" | "sin-servidor"> {
+async function verificarSesion({ token, api }: SesionWeb): Promise<"ok" | "invalida" | "sin-servidor"> {
   try {
-    const res = await fetch(`${API_URL}/auth/me`, {
+    const res = await fetch(`${api}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     })
@@ -138,7 +137,6 @@ export async function POST(request: NextRequest) {
   if (!web) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 })
   }
-  if (web.demo) return NextResponse.json({ error: SIN_IA_EN_DEMO }, { status: 403 })
   const { token } = web
 
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -146,7 +144,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: SIN_SERVICIO }, { status: 503 })
   }
 
-  const sesion = await verificarSesion(token)
+  const sesion = await verificarSesion(web)
   if (sesion === "invalida") {
     return NextResponse.json({ error: "Tu sesión venció. Volvé a ingresar." }, { status: 401 })
   }
@@ -172,6 +170,10 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     )
   }
+  // Un PDF puede traer cien páginas: no entra en lo que la demostración reserva.
+  if (esPdf && web.demo) {
+    return NextResponse.json({ error: "En la demostración se leen fotos, no PDF." }, { status: 400 })
+  }
   if (file.size > MAX_SIZE_BYTES) {
     return NextResponse.json({ error: "El archivo supera el máximo de 4MB" }, { status: 413 })
   }
@@ -185,7 +187,7 @@ export async function POST(request: NextRequest) {
   const claude = new Anthropic({ timeout: ESPERA_MAXIMA_MS, maxRetries: 1 })
   let extraido
   try {
-    const respuesta = await claude.beta.messages.parse({
+    const respuesta = await conCupo(web, MODELO, () => claude.beta.messages.parse({
       model: MODELO,
       max_tokens: 16000,
       // Si el modelo declina una hoja por error, la API reintenta sola con otro.
@@ -193,7 +195,7 @@ export async function POST(request: NextRequest) {
       fallbacks: "default",
       output_config: { effort: "medium", format: FORMATO_EXTRACCION },
       messages: [{ role: "user", content: [hoja, { type: "text", text: INSTRUCCIONES }] }],
-    })
+    }))
     extraido = respuesta.parsed_output
     // Sólo vale una respuesta completa: cortada o rechazada puede traer datos a medias.
     if (respuesta.stop_reason !== "end_turn" || !extraido) {
@@ -201,6 +203,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: NO_SE_LEYO }, { status: 422 })
     }
   } catch (err) {
+    if (err instanceof SinCupo) return NextResponse.json({ error: err.message }, { status: 429 })
     console.error("[escanear-orden]", err)
     const { mensaje, status } = errorDeLectura(err)
     return NextResponse.json({ error: mensaje }, { status })
@@ -218,7 +221,7 @@ export async function POST(request: NextRequest) {
   const clienteNombre = extraido.cliente_nombre
   if (clienteNombre?.trim()) {
     try {
-      const url = `${API_URL}/api/clientes?search=${encodeURIComponent(clienteNombre.trim())}&per_page=3`
+      const url = `${web.api}/api/clientes?search=${encodeURIComponent(clienteNombre.trim())}&per_page=3`
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",

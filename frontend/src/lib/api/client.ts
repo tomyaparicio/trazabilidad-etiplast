@@ -6,6 +6,7 @@
  */
 
 import type {
+  EtapaProduccion,
   Cliente, ClienteProducto, ClientesListParams, ClientesListResponse, FotoEtiqueta,
   DashboardStats, DashboardFinanzas, Filtros,
   RazonSocial,
@@ -42,7 +43,9 @@ function buildPath(path: string, params?: Record<string, string | number | undef
  *  para ofrecer la confirmación. Sigue siendo un Error: quien sólo lee
  *  `.message` no se entera de nada. */
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  /** El cuerpo JSON de la respuesta, si lo había: ahí viaja el `codigo` legible
+   *  por máquina (p. ej. `requiere_confirmacion`) y sus datos. */
+  constructor(message: string, readonly status: number, readonly body?: Record<string, unknown>) {
     super(message)
     this.name = "ApiError"
   }
@@ -78,13 +81,15 @@ async function request<T>(
     }
     const text = await res.text()
     let msg = text || `Error ${res.status}`
+    let cuerpo: Record<string, unknown> | undefined
     try {
       const json = JSON.parse(text)
+      if (json && typeof json === "object") cuerpo = json
       if (json.detail) msg = typeof json.detail === "string" ? json.detail : JSON.stringify(json.detail)
     } catch {
       /* usar text tal cual */
     }
-    throw new ApiError(msg, res.status)
+    throw new ApiError(msg, res.status, cuerpo)
   }
   if (res.status === 204) return undefined as T
   return res.json()
@@ -197,6 +202,12 @@ export const api = {
       create: (nombre: string) => post<{ id: number; nombre: string; cantidad_clientes: number }>("/api/admin/rubros", { nombre }),
       rename: (id: number, nombre: string) => put<{ id: number; nombre: string }>(`/api/admin/rubros/${id}`, { nombre }),
       delete: (id: number, moverA?: number) => del<{ ok: boolean }>(`/api/admin/rubros/${id}${moverA != null ? `?mover_a=${moverA}` : ""}`),
+    },
+    provincias: {
+      list: () => get<{ id: number; nombre: string; cantidad_usos: number }[]>("/api/provincias"),
+      create: (nombre: string) => post<{ id: number; nombre: string; cantidad_usos: number }>("/api/provincias", { nombre }),
+      rename: (id: number, nombre: string) => put<{ id: number; nombre: string; cantidad_usos: number }>(`/api/provincias/${id}`, { nombre }),
+      delete: (id: number) => del<{ ok: boolean }>(`/api/provincias/${id}`),
     },
     envases: {
       list: () => get<{ id: number; nombre: string; cantidad_productos: number }[]>("/api/admin/envases"),
@@ -347,6 +358,9 @@ export const api = {
      * responsable asignado.
      */
     verificar: (id: number) => post<OrdenTrabajo>(`/api/ordenes/${id}/verificar`, {}),
+    /** CU-04: el responsable devuelve una etapa al operario que la cargó. */
+    devolver: (id: number, data: { etapa: EtapaProduccion; motivo: string }) =>
+      post<OrdenTrabajo>(`/api/ordenes/${id}/devolver`, data),
     /** Marcha atrás: vuelve a trabar el cierre hasta que se verifique de nuevo. */
     desverificar: (id: number) => del<OrdenTrabajo>(`/api/ordenes/${id}/verificar`),
     /**

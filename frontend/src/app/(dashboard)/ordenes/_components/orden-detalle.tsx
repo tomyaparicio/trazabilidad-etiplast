@@ -5,9 +5,8 @@ import { EnlaceHoja } from "@/components/enlace-hoja"
 import { MarcaAgua } from "@/components/marca-agua"
 import { usePermisos } from "@/components/permisos-provider"
 import { toast } from "sonner"
-import {
-  VolverPasoDialog, destinosAdelante, destinosVolver, type PasoElegible,
-} from "@/components/volver-paso-dialog"
+import { VolverPasoDialog } from "@/components/volver-paso-dialog"
+import { destinosAdelante, destinosVolver, type PasoElegible } from "@/lib/pasos-orden"
 import { api } from "@/lib/api"
 import { desdeHaceCorto, fechaCorta } from "@/lib/fechas"
 import {
@@ -226,7 +225,7 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
           <p className="min-h-11 content-center text-base font-semibold" aria-live="polite">
             {cambiando && "Tocá el paso donde tiene que quedar la orden."}
-            {cambiando && orden.estado !== "completada" && !elegibles.includes("finalizado") && " Finalizarla es sólo de los administradores."}
+            {cambiando && orden.estado !== "completada" && orden.puede_cerrar === false && " La finaliza el responsable de la orden o un administrador."}
           </p>
           <button
             type="button"
@@ -478,13 +477,14 @@ interface Props {
  */
 export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
   const { can, isAdmin } = usePermisos()
+  const puedeCerrar = orden.puede_cerrar ?? isAdmin
   // El paso que se tocó para dejar la orden ahí (null: diálogo cerrado).
   const [eligiendo, setEligiendo] = useState<PasoElegible | null>(null)
   // «Cambiar proceso» apretado: los pasos se pueden tocar.
   const [cambiando, setCambiando] = useState(false)
   // Lo mismo que exige el escaneo: quien puede marcar un paso puede corregirlo.
   const puedeElegir = can("ordenes:editar")
-  const elegibles: PasoElegible[] = [...destinosVolver(orden), ...destinosAdelante(orden, isAdmin)]
+  const elegibles: PasoElegible[] = [...destinosVolver(orden), ...destinosAdelante(orden, puedeCerrar)]
 
   const coloresActivos = orden.impresion_colores?.filter(Boolean) ?? []
 
@@ -526,7 +526,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
   const hayImpresion = !!(orden.impresion_frente || orden.impresion_observaciones || orden.impresion_cilindro != null || orden.operador_impresion || orden.impresion_maquina || coloresActivos.length > 0)
   const hayTroquelado = !!(orden.troquelado_cierre != null || orden.troquelado_ancho != null || orden.troquelado_alto != null || orden.troquelado_envase || orden.troquelado_maquina || orden.operador_troquelado || orden.troquelado_observaciones)
   const etapasConDatos = 1 + (hayImpresion ? 1 : 0) + (hayTroquelado ? 1 : 0)
-  const hayTotales = orden.total_final != null || !!orden.observaciones
+  const hayTotales = orden.total_final != null || !!orden.observaciones || orden.cantidad_producida != null
 
   return (
     <PageContainer>
@@ -656,6 +656,9 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
               {/* Totales */}
               {hayTotales && (
                 <Section icon={Receipt} title="Totales" className={orden.control_calidad ? "" : "md:col-span-2"}>
+                  {/* CU-04: lo que se contó al cerrar, y por qué no es lo pedido. */}
+                  <Field label="Etiquetas hechas" value={orden.cantidad_producida?.toLocaleString("es-AR")} />
+                  <FullRow label="Por qué no son las pedidas" value={orden.diferencia_constancia} />
                   <Field label="Total final" value={orden.total_final?.toLocaleString("es-AR", { style: "currency", currency: "ARS" })} />
                   <FullRow label="Observaciones" value={orden.observaciones} />
                 </Section>
@@ -719,7 +722,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
           orden={orden}
           inicial={eligiendo ?? undefined}
           conAdelante
-          puedeCerrar={isAdmin}
+          puedeCerrar={puedeCerrar}
           open={eligiendo !== null}
           onOpenChange={(abierto) => { if (!abierto) setEligiendo(null) }}
           onHecho={(_paso, advertencia) => {
