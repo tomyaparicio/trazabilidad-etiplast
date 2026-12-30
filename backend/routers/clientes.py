@@ -7,7 +7,7 @@ Las respuestas mantienen estructura plana para compatibilidad con el frontend.
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from sqlalchemy import cast, func, or_, String
+from sqlalchemy import Date, and_, cast, extract, func, or_, String
 from sqlalchemy.orm import Session, joinedload
 
 from core.bloqueos import con_bloqueos
@@ -15,7 +15,7 @@ from core.database import get_db
 from core.security import require_permiso, verify_token
 from models import (
     Cliente, ClienteContacto, ClienteProducto,
-    ClienteUbicacion, Provincia, RazonSocial, Rubro,
+    ClienteUbicacion, OrdenTrabajo, Provincia, RazonSocial, Rubro,
 )
 # Las reglas de nombres de empresa viven en el router de razones sociales y valen
 # IGUAL acá: el alta de una marca también puede crear una razón social, y era el
@@ -59,6 +59,39 @@ def razon_social_efectiva():
     Compartida con /dashboard/filtros, que arma el catálogo del <select>.
     """
     return func.coalesce(RazonSocial.razon_social, Cliente.razon_social)
+
+
+def fecha_de_la_orden():
+    """El día de una orden: su fecha o, si nadie la completó, el día en que se
+    cargó. Ese día es el de acá: la base guarda la hora en UTC y lo cargado a la
+    noche caería en el día siguiente (y a fin de mes, en otro mes).
+    Compartida con /dashboard/filtros, que arma la lista de años.
+    """
+    cargada = func.timezone("America/Argentina/Buenos_Aires", OrdenTrabajo.created_at)
+    return func.coalesce(OrdenTrabajo.fecha, cast(cargada, Date))
+
+
+class FiltrosClientes:
+    """Los filtros de la pantalla Clientes. Los usan la lista y el Excel, así la
+    planilla trae siempre lo mismo que se está viendo."""
+
+    def __init__(
+        self,
+        search: Optional[str] = Query(None, description="Búsqueda por marca, razón social, localidad o producto"),
+        fuzzy: bool = Query(False, description="Búsqueda aproximada con pg_trgm (para reconocimiento de voz)"),
+        rubro: Optional[str] = Query(None, description="Filtrar por rubro"),
+        provincia: Optional[str] = Query(None, description="Filtrar por provincia"),
+        razon_social: Optional[str] = Query(
+            None,
+            description=f"Filtrar por razón social. '{SIN_RAZON_SOCIAL}' = los clientes que no tienen ninguna",
+        ),
+        year: Optional[int] = Query(None, ge=2000, le=2100, description="Clientes con órdenes de ese año"),
+        month: Optional[int] = Query(None, ge=1, le=12, description="Clientes con órdenes de ese mes"),
+        responsable_id: Optional[int] = Query(None, description="Clientes con órdenes a cargo de esa persona"),
+    ):
+        self.search, self.fuzzy = search, fuzzy
+        self.rubro, self.provincia, self.razon_social = rubro, provincia, razon_social
+        self.year, self.month, self.responsable_id = year, month, responsable_id
 
 
 def _nombre_cliente(c) -> str:
@@ -259,24 +292,8 @@ def _to_float(value) -> Optional[float]:
 # GET /api/clientes
 # ──────────────────────────────────────────────────────────────────────────────
 
-@router.get("/clientes", summary="Listar clientes con paginación y filtros")
-def listar_clientes(
-    _user: dict = Depends(verify_token),
-    db: Session = Depends(get_db),
-    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
-    page: int = Query(1, ge=1, description="Número de página"),
-    per_page: int = Query(20, ge=1, le=100, description="Registros por página"),
-    search: Optional[str] = Query(None, description="Búsqueda por marca, razón social, localidad o producto"),
-    fuzzy: bool = Query(False, description="Búsqueda aproximada con pg_trgm (para reconocimiento de voz)"),
-    rubro: Optional[str] = Query(None, description="Filtrar por rubro"),
-    provincia: Optional[str] = Query(None, description="Filtrar por provincia"),
-    razon_social: Optional[str] = Query(
-        None,
-        description=f"Filtrar por razón social. '{SIN_RAZON_SOCIAL}' = los clientes que no tienen ninguna",
-    ),
-    sort_by: Optional[str] = Query("marca", description="Campo de ordenamiento: id, marca, razon_social, localidad"),
-    sort_dir: Optional[str] = Query("asc", description="Dirección: asc o desc"),
-):
+def _clientes_filtrados(db: Session, f: FiltrosClientes):
+    """La consulta de clientes con los filtros puestos, sin ordenar ni paginar."""
     # Unimos las auxiliares para búsqueda y ordenamiento. Sólo las que NO
     # multiplican filas: ubicación es 1:1 y razón social es N:1. Los productos
     # (1:N) van por EXISTS más abajo — unirlos duplicaría el cliente una vez por
@@ -288,12 +305,12 @@ def listar_clientes(
     )
 
     # — Filtro de búsqueda textual —
-    if search:
-        if fuzzy:
+    if f.search:
+        if f.fuzzy:
             # Búsqueda aproximada con trigrama — útil cuando el texto viene de reconocimiento de voz
             # Umbral bajo (0.15) para capturar errores fonéticos como "jaugeri" → "jauregui"
             TRGM_THRESHOLD = 0.15
-            s = search.lower()
+            s = f.search.lower()
             query = query.filter(or_(
                 func.similarity(func.lower(func.coalesce(Cliente.marca, "")), s) > TRGM_THRESHOLD,
                 func.similarity(func.lower(func.coalesce(Cliente.razon_social, "")), s) > TRGM_THRESHOLD,
@@ -307,9 +324,9 @@ def listar_clientes(
         else:
             # Ambos lados sin puntos: buscar "Bahia Jugos SRL" tiene que encontrar
             # a "Bahia Jugos S.R.L", y al reves.
-            f = f"%{search.replace('.', '')}%"
+            texto = f"%{f.search.replace('.', '')}%"
             try:
-                num = int(search.strip())
+                num = int(f.search.strip())
                 # Se busca por el N° que se ve en pantalla y nada más: el de la
                 # razón social, compartido por todas sus marcas. El id_cliente
                 # interno NO es buscable — si lo fuera, un mismo cliente se
@@ -320,43 +337,71 @@ def listar_clientes(
             except ValueError:
                 id_filter = None
             conditions = [
-                _sin_puntos(Cliente.marca).ilike(f),
-                _sin_puntos(Cliente.razon_social).ilike(f),
-                _sin_puntos(RazonSocial.razon_social).ilike(f),
-                _sin_puntos(ClienteUbicacion.localidad).ilike(f),
+                _sin_puntos(Cliente.marca).ilike(texto),
+                _sin_puntos(Cliente.razon_social).ilike(texto),
+                _sin_puntos(RazonSocial.razon_social).ilike(texto),
+                _sin_puntos(ClienteUbicacion.localidad).ilike(texto),
                 # EXISTS en vez de join: encuentra al cliente por el nombre de
                 # cualquiera de sus presentaciones, sin repetirlo por cada una.
-                Cliente.productos.any(_sin_puntos(ClienteProducto.nombre).ilike(f)),
+                Cliente.productos.any(_sin_puntos(ClienteProducto.nombre).ilike(texto)),
             ]
             if id_filter is not None:
                 conditions.insert(0, id_filter)
             query = query.filter(or_(*conditions))
 
     # — Filtro por rubro (catálogo) —
-    if rubro:
-        rubro_obj = db.query(Rubro).filter(Rubro.nombre == rubro).first()
+    if f.rubro:
+        rubro_obj = db.query(Rubro).filter(Rubro.nombre == f.rubro).first()
         query = query.filter(Cliente.rubro_id == rubro_obj.id) if rubro_obj else query.filter(False)
 
     # — Filtro por razón social (catálogo, texto libre legacy, o "las que no tienen") —
-    if razon_social:
+    if f.razon_social:
         efectiva = func.upper(func.trim(razon_social_efectiva()))
-        if razon_social == SIN_RAZON_SOCIAL:
+        if f.razon_social == SIN_RAZON_SOCIAL:
             query = query.filter(or_(efectiva.is_(None), efectiva == ""))
         else:
-            query = query.filter(efectiva == razon_social.strip().upper())
+            query = query.filter(efectiva == f.razon_social.strip().upper())
 
     # — Filtro por provincia (usa la ubicación ya unida) —
-    if provincia:
-        prov_obj = db.query(Provincia).filter(Provincia.nombre == provincia).first()
+    if f.provincia:
+        prov_obj = db.query(Provincia).filter(Provincia.nombre == f.provincia).first()
         if prov_obj:
             query = query.filter(ClienteUbicacion.provincia_id == prov_obj.id)
         else:
             query = query.filter(False)
 
+    # — Por sus órdenes: año, mes y responsable —
+    # Las condiciones van juntas en UN solo EXISTS: «marzo» y «Ana» es una orden
+    # de marzo a cargo de Ana, no una de marzo y otra cualquiera de Ana.
+    de_la_orden = []
+    if f.year:
+        de_la_orden.append(extract("year", fecha_de_la_orden()) == f.year)
+    if f.month:
+        de_la_orden.append(extract("month", fecha_de_la_orden()) == f.month)
+    if f.responsable_id:
+        de_la_orden.append(OrdenTrabajo.responsable_id == f.responsable_id)
+    if de_la_orden:
+        query = query.filter(Cliente.ordenes.any(and_(*de_la_orden)))
+
+    return query
+
+
+@router.get("/clientes", summary="Listar clientes con paginación y filtros")
+def listar_clientes(
+    _user: dict = Depends(verify_token),
+    db: Session = Depends(get_db),
+    almacen: Optional[Almacen] = Depends(fotos.get_almacen),
+    page: int = Query(1, ge=1, description="Número de página"),
+    per_page: int = Query(20, ge=1, le=100, description="Registros por página"),
+    filtros: FiltrosClientes = Depends(),
+    sort_by: Optional[str] = Query("marca", description="Campo de ordenamiento: id, marca, razon_social, localidad"),
+    sort_dir: Optional[str] = Query("asc", description="Dirección: asc o desc"),
+):
+    query = _clientes_filtrados(db, filtros)
     total = query.count()
 
     # — Ordenamiento dinámico (no aplica cuando fuzzy ya ordenó por score) —
-    if not fuzzy:
+    if not filtros.fuzzy:
         SORT_FIELDS = {
             "id":           Cliente.id_cliente,
             "marca":        func.upper(Cliente.marca),
@@ -414,14 +459,16 @@ EXPORT_COLUMNAS = [
 ]
 
 
-@router.get("/clientes/export/excel", summary="Exportar todos los clientes a Excel")
+@router.get("/clientes/export/excel", summary="Exportar los clientes a Excel")
 def exportar_clientes_excel(
     _user: dict = Depends(verify_token),
     db: Session = Depends(get_db),
+    filtros: FiltrosClientes = Depends(),
 ):
     """
-    Genera un .xlsx con la base completa de clientes (una fila por producto),
-    replicando el formato de la planilla histórica "Datos Clientes":
+    Genera un .xlsx con los clientes (una fila por producto): todos o, si llegan
+    filtros, los mismos que muestra la lista. Replica el formato de la planilla
+    histórica "Datos Clientes":
     encabezado en negrita con borde inferior, primera fila congelada.
     """
     import io
@@ -432,11 +479,7 @@ def exportar_clientes_excel(
     from openpyxl.styles import Alignment, Border, Font, Side
     from openpyxl.utils import get_column_letter
 
-    clientes = (
-        db.query(Cliente)
-        .options(*_eager_options())
-        .all()
-    )
+    clientes = _clientes_filtrados(db, filtros).options(*_eager_options()).all()
     # N° Cliente con la MISMA regla que el UI (Cliente.to_dict): prioriza el
     # numero de la razón social (compartido entre marcas) y cae al id_cliente.
     def _numero(c):

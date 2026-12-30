@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from core.database import get_db
 from core.security import require_vista, ve_vista, verify_token
-from models import Cliente, ClienteProducto, ClienteUbicacion, Factura, OrdenTrabajo, Presupuesto, Provincia, RazonSocial, Rubro
+from models import Cliente, ClienteProducto, ClienteUbicacion, Factura, OrdenTrabajo, Presupuesto, Provincia, RazonSocial, Rubro, User
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -330,8 +330,8 @@ def obtener_filtros(
     db: Session = Depends(get_db),
 ):
     """
-    Devuelve rubros, provincias, envases y razones sociales,
-    ordenados alfabéticamente.
+    Devuelve rubros, provincias, envases, razones sociales y responsables,
+    ordenados alfabéticamente, y los años con órdenes, del último al primero.
     """
     rubros = [
         r.nombre for r in
@@ -349,7 +349,7 @@ def obtener_filtros(
 
     # Razones sociales: sólo las que algún cliente usa realmente (catálogo o texto
     # libre legacy), así ninguna opción del <select> devuelve una lista vacía.
-    from routers.clientes import razon_social_efectiva
+    from routers.clientes import fecha_de_la_orden, razon_social_efectiva
     efectiva = razon_social_efectiva()
     vistas: dict[str, str] = {}
     filas = (
@@ -366,6 +366,16 @@ def obtener_filtros(
         if texto:
             vistas.setdefault(texto.upper(), texto)
     razones_sociales = sorted(vistas.values(), key=str.upper)
+
+    # Para filtrar Clientes por sus órdenes: los años que tienen alguna y quienes
+    # tienen alguna a cargo. Igual que arriba, ninguna opción da una lista vacía.
+    anio = extract("year", fecha_de_la_orden())
+    anios_ordenes = [int(a) for (a,) in db.query(anio).select_from(OrdenTrabajo).distinct().order_by(anio.desc())]
+    a_cargo = db.query(OrdenTrabajo.responsable_id).filter(OrdenTrabajo.responsable_id.isnot(None))
+    responsables = sorted(
+        ({"id": u.id, "nombre": u.nombre_completo} for u in db.query(User).filter(User.id.in_(a_cargo))),
+        key=lambda p: p["nombre"].upper(),
+    )
 
     # Sugerencias para cargar una presentación. No son catálogos cerrados —
     # se puede escribir uno nuevo — pero en la práctica se repiten siempre los
@@ -394,6 +404,8 @@ def obtener_filtros(
         "provincias": provincias,
         "envases": envases,
         "razones_sociales": razones_sociales,
+        "anios_ordenes":    anios_ordenes,
+        "responsables":     responsables,
         "laminas":     _mas_usados(ClienteProducto.lamina),
         "ubicaciones": _mas_usados(ClienteProducto.ubicacion),
         "altos":       [float(a) for a in _mas_usados(ClienteProducto.alto, 20)],
