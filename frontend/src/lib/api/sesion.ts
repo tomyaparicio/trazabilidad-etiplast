@@ -22,11 +22,11 @@ export const COOKIE_SESION = "auth-token"
 export type SesionWeb = { token: string; api: string; demo: boolean }
 
 /** Dónde se comprueba el correo y la contraseña, y cómo se guarda la sesión. */
-export function destinoDelLogin(email: unknown): { api: string; cookie: (token: string) => string } {
+export function destinoDelLogin(email: unknown): { api: string; demo: boolean; cookie: (token: string) => string } {
   const demo = !!DEMO && typeof email === "string" && email.trim().toLowerCase() === CUENTA_DEMO
   return demo
-    ? { api: DEMO, cookie: (t) => MARCA + t }
-    : { api: REAL, cookie: (t) => t }
+    ? { api: DEMO, demo, cookie: (t) => MARCA + t }
+    : { api: REAL, demo, cookie: (t) => t }
 }
 
 /** `null` = no hay sesión, o es de una demostración que ya se apagó. */

@@ -72,6 +72,10 @@ function LoginForm() {
       if (!res.ok) {
         throw new Error(data.error || data.detail || "Error al iniciar sesión")
       }
+      if (data.recargar) {
+        window.location.assign("/")
+        return
+      }
       router.push("/")
       router.refresh()
     } catch (err: unknown) {

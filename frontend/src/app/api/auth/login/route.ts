@@ -22,7 +22,10 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json({ error: "No se recibió token" }, { status: 500 })
     }
-    const response = NextResponse.json({ ok: true })
+    // La copia de demostración es otra versión del sistema: se entra cargando la
+    // página de nuevo, no navegando dentro de ésta.
+    const recargar = destino.demo && !!process.env.DEMO_WEB_URL
+    const response = NextResponse.json({ ok: true, ...(recargar && { recargar }) })
     response.cookies.set(COOKIE_SESION, destino.cookie(token), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
