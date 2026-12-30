@@ -20,6 +20,8 @@ import {
   type MaquinaElegida, type Opcion as OpcionMaquina,
 } from "./elegir-maquina"
 import type { OrderPrefill } from "@/types/orden-prefill"
+import { llenarLoQueEspera, registrarOrden, type LlenarOrden } from "@/lib/orden-en-pantalla"
+import { useSinGuardar } from "@/lib/sin-guardar"
 import {
   MARGEN_METROS, altoEnMetros, calcularMetrosExtrusion,
   fechaLegible, formatoAr, leerLamina, metrosCrudos,
@@ -55,6 +57,15 @@ const STEPS: { id: number; label: string; icon: LucideIcon }[] = [
   { id: 4, label: "Troquelado",   icon: Scissors      },
   { id: 5, label: "Finalización", icon: PackageCheck  },
 ]
+
+/** En qué pasos está cada casillero que puede llenar el asistente. */
+const PASOS_DE: Record<string, number[]> = {
+  cliente_id: [1], cliente_producto_id: [1], cantidad: [1, 5], fecha_comprometida: [1], estado: [1], troquelado_alto: [1, 4],
+  extrusion_ancho: [2], extrusion_espesor: [2], extrusion_color: [2],
+  impresion_maquina: [3], impresion_cilindro: [3], impresion_retroverso: [3],
+  troquelado_cierre: [4], troquelado_envase: [4],
+  control_calidad: [5], observaciones: [5],
+}
 
 /**
  * Un dato ya cargado, de sólo lectura, para el resumen del último paso.
@@ -624,6 +635,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
   const elegirMaquinaEnElCampo = (id: string) => {
     const o = opcionesMaquina.find((x) => x.id === id)
     if (!o) return
+    setTocado(true)
     setMaquinaElegida({ id: o.id, label: o.label, valor: o.valor })
     // La eligió la persona: ya no es «la del producto», y cambiar de producto
     // a uno sin impresora no se la saca.
@@ -635,6 +647,9 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
   const [saving, setSaving]                     = useState(false)
   const [error, setError]                       = useState("")
   const [success, setSuccess]                   = useState(false)
+  /** La persona ya cargó algo. Lo que el sistema completa solo (responsable, micronaje) no cuenta. */
+  const [tocado, setTocado]                     = useState(!!prefill)
+  useSinGuardar(!tocado || success ? null : orden ? "Tenés cambios sin guardar en esta orden." : "Tenés una orden sin guardar.")
 
   // ── Los metros de film salen SOLOS ────────────────────────────────────────
   // Antes había que apretar «Calcular», con una demora a propósito: el número
@@ -760,7 +775,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
   }, [orden, prefill, micronajeDefecto, esAutoadhesiva])
 
   type Form = ReturnType<typeof emptyForm>
-  const set = (key: keyof Form, value: unknown) => setForm((f) => ({ ...f, [key]: value }))
+  const set = (key: keyof Form, value: unknown) => { setTocado(true); setForm((f) => ({ ...f, [key]: value })) }
   const num = (v: string) => (v === "" ? null : Number(v))
 
   /**
@@ -789,6 +804,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
   }
 
   const handleSelectCliente = (c: Cliente) => {
+    setTocado(true)
     const productos = c.productos ?? []
     setClienteName(c.marca || c.razon_social || "")
     setClienteProductos(productos)
@@ -811,6 +827,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
   }
 
   const handleSelectProducto = (p: ClienteProducto | null) => {
+    setTocado(true)
     if (!p) { set("cliente_producto_id", null); adoptarImpresoraDelProducto(null); return }
     setForm((f) => ({
       ...f, cliente_producto_id: p.id,
@@ -835,6 +852,79 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
     // lo frena el guardado, que es donde el dato hace falta de verdad.
     adoptarImpresoraDelProducto(p)
   }
+
+  // ── Lo que llena el asistente ─────────────────────────────────────────────
+
+  /** Casilleros recién llenados que todavía no se marcaron: los de otro paso se marcan al llegar. */
+  const porMarcar = useRef(new Set<string>())
+  const [llenados, setLlenados] = useState(0)
+
+  /** Pone cada dato por el mismo camino que si lo cargara la persona. */
+  const llenar = ({ datos, cliente, claves }: LlenarOrden) => {
+    const otroCliente = !!cliente && cliente.id !== form.cliente_id
+    if (otroCliente) handleSelectCliente(cliente)
+    for (const [k, v] of Object.entries(datos)) {
+      if (k === "cliente_id") continue
+      if (k === "cliente_producto_id") {
+        // El que ya estaba no se vuelve a elegir: pisaría lo que se corrigió a mano.
+        const p = (cliente?.productos ?? clienteProductos).find((x) => x.id === v)
+        if (p && (otroCliente || p.id !== form.cliente_producto_id)) handleSelectProducto(p)
+      } else if (k === "impresion_maquina") {
+        setTocado(true)
+        setMaquinaElegida(maquinaDesdeNombre(String(v)))
+        setMaquinaDelProducto(false)
+        setEligiendoMaquina(false)
+      } else {
+        if (k === "extrusion_espesor") micronajeAutomatico.current = false
+        set(k as keyof Form, v)
+      }
+    }
+    // Que se vea lo que se llenó: si nada está en este paso, va al primero que lo tenga.
+    const pasos = Object.keys(datos).flatMap((k) => PASOS_DE[k] ?? [])
+    if (pasos.length && !pasos.includes(step) && (cliente || form.cliente_id)) {
+      const destino = Math.min(...pasos)
+      setDir(destino > step ? 1 : -1)
+      setStep(destino)
+    }
+    setError("")
+    claves.forEach((k) => porMarcar.current.add(k))
+    setLlenados((n) => n + 1)
+  }
+
+  // Sin dependencias: el asistente tiene que hablar siempre con los datos de ahora.
+  useEffect(() => {
+    if (saving || success) return
+    registrarOrden({
+      leer: () => {
+        const visibles = Object.keys(PASOS_DE).map((k) => [k, k === "impresion_maquina" ? maquinaValor : form[k as keyof Form]] as const)
+        return {
+          ...(orden && { orden_id: orden.id, numero: orden.numero }),
+          ...(clienteName && { marca: clienteName }),
+          ...Object.fromEntries(visibles.filter(([, v]) => v !== null && v !== "" && v !== 0)
+            .map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 300) : v])),
+        }
+      },
+      llenar,
+      revisar: () => { if (form.cliente_id) { setError(""); setDir(1); setStep(STEPS.length) } },
+    })
+    return () => registrarOrden(null)
+  })
+
+  // Un pedido hecho desde otra pantalla espera a que ésta termine de armarse.
+  useEffect(() => {
+    const t = setTimeout(llenarLoQueEspera, 0)
+    return () => clearTimeout(t)
+  }, [])
+
+  useEffect(() => {
+    for (const k of [...porMarcar.current]) {
+      const caja = document.querySelector(`[data-campo="${k}"]`)
+      if (!caja) continue
+      porMarcar.current.delete(k)
+      const borde = (color: string) => ({ outline: `3px solid ${color}`, outlineOffset: "4px", borderRadius: "1rem" })
+      caja.animate([borde("var(--lila)"), { ...borde("var(--lila)"), offset: 0.7 }, borde("transparent")], { duration: 3500 })
+    }
+  }, [step, llenados])
 
   /**
    * De dónde salió un campo que la ficha del producto tendría que traer.
@@ -970,12 +1060,12 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">El pedido</h2>
           <div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div>
+              <div data-campo="cliente_id">
                 <span className={ROTULO}>Marca</span>
                 <ClienteSelector value={form.cliente_id || null} onSelect={handleSelectCliente}
                   initialName={clienteName} />
               </div>
-              <div>
+              <div data-campo="cliente_producto_id">
                 <span className={ROTULO}>Producto</span>
                 {clienteProductos.length > 0 ? (
                   <ProductoSelector productos={clienteProductos} value={form.cliente_producto_id ?? null}
@@ -998,12 +1088,12 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Cuánto se hace</h2>
           <div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <label>
+              <label data-campo="troquelado_alto">
                 <span className={ROTULO}>Alto de la etiqueta (cm) · viene del producto</span>
                 <Input type="number" inputMode="decimal" min={0} step="0.01" placeholder="Ej: 11.5"
                   value={alto ?? ""} onChange={(e) => set("troquelado_alto", num(e.target.value))} />
               </label>
-              <label>
+              <label data-campo="cantidad">
                 <span className={ROTULO}>Cantidad de etiquetas</span>
                 <CampoCantidad value={cantidad ?? null} onChange={(v) => set("cantidad", v)}
                   placeholder="Ej: 100.000" />
@@ -1068,7 +1158,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   Opcional a propósito: hay pedidos que entran sin plazo
                   acordado, y obligar a inventar uno arruinaría el indicador de
                   cumplimiento, que es justo para lo que existe el campo. */}
-              <label>
+              <label data-campo="fecha_comprometida">
                 <span className={ROTULO}>Fecha comprometida con el cliente</span>
                 <Input
                   type="date"
@@ -1085,7 +1175,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             </div>
 
             <div className="mt-5">
-              <label className="flex cursor-pointer items-start gap-3">
+              <label className="flex cursor-pointer items-start gap-3" data-campo="estado">
                 <input
                   type="checkbox" checked={esBorrador}
                   onChange={(e) => set("estado", e.target.checked ? "borrador" : "en_proceso")}
@@ -1128,12 +1218,12 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
               <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">El film</h2>
               <div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-                  <label>
+                  <label data-campo="extrusion_ancho">
                     <span className={ROTULO}>Ancho (mm)</span>
                     <Input type="number" step="0.01" placeholder="0,00" value={form.extrusion_ancho ?? ""}
                       onChange={(e) => set("extrusion_ancho", num(e.target.value))} />
                   </label>
-                  <label>
+                  <label data-campo="extrusion_espesor">
                     <span className={ROTULO}>Micronaje (µ)</span>
                     <Input type="number" step="1"
                       placeholder={esAutoadhesiva ? "No lleva (autoadhesiva)" : micronajeDefecto != null ? String(micronajeDefecto) : ""}
@@ -1144,7 +1234,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                       }}
                       />
                   </label>
-                  <div>
+                  <div data-campo="extrusion_color">
                     <span className={ROTULO}>Color</span>
                     <Selector
                       etiqueta="Color"
@@ -1218,7 +1308,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
               <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Con qué se imprime</h2>
               <div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div>
+                  <div data-campo="impresion_maquina">
                     <span className={ROTULO}>
                       Máquina{maquinaDelProducto ? " · viene del producto" : ""}
                     </span>
@@ -1244,7 +1334,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   </div>
                   {/* Sale de la ficha del producto, pero hoy sólo 158 de 1.211
                       lo tienen cargado: por eso el rótulo avisa cuando falta. */}
-                  <label>
+                  <label data-campo="impresion_cilindro">
                     <span className={ROTULO}>
                       Cilindro (mm){origenDelProducto(form.impresion_cilindro)}
                     </span>
@@ -1261,7 +1351,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
               <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Retroverso</h2>
               <div>
-                <label className="block">
+                <label className="block" data-campo="impresion_retroverso">
                   <span className={ROTULO}>Qué se imprime atrás · opcional</span>
                   <textarea
                     value={form.impresion_retroverso ?? ""}
@@ -1312,7 +1402,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                       (13,4 · 24,9 · 27,6…) y la ficha del producto lo tiene en
                       1.143 de 1.211. El ancho se tipeaba a mano y no lo
                       completaba nadie. */}
-                  <label>
+                  <label data-campo="troquelado_cierre">
                     <span className={ROTULO}>
                       Cierre{origenDelProducto(form.troquelado_cierre)}
                     </span>
@@ -1322,7 +1412,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                   {/* Centímetros, no milímetros: es el MISMO alto que usa la
                       cuenta de metros de extrusión, y los altos de la ficha de
                       producto (4 a 20) son centímetros de etiqueta. */}
-                  <label>
+                  <label data-campo="troquelado_alto">
                     <span className={ROTULO}>
                       Alto (cm){origenDelProducto(form.troquelado_alto)}
                     </span>
@@ -1339,7 +1429,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
               <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">El envase</h2>
               <div>
-                <div className="max-w-[420px]">
+                <div className="max-w-[420px]" data-campo="troquelado_envase">
                   <span className={ROTULO}>Cuál</span>
                   <EnvaseSelector catalogo={envases} value={form.troquelado_envase ?? ""}
                     onChange={(v) => set("troquelado_envase", v)}
@@ -1493,7 +1583,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
             <section className="rounded-3xl bg-card p-5 shadow-card sm:px-[1.625rem] sm:py-6 dark:border dark:border-border">
               <h2 className="mb-4 font-display text-[1.3125rem] font-bold text-foreground">Control de calidad</h2>
               <div>
-                <label className="block">
+                <label className="block" data-campo="control_calidad">
                   <span className={ROTULO}>Observaciones · opcional</span>
                   <textarea value={form.control_calidad ?? ""} rows={3}
                     placeholder="Notas de control de calidad…"
@@ -1517,12 +1607,12 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
                     planta y el precio no se decide acá. La columna sigue en la
                     base y el formulario reenvía lo que ya tenga cargado, así que
                     editar una orden vieja no le borra el total. */}
-                <label className="block max-w-[420px]">
+                <label className="block max-w-[420px]" data-campo="cantidad">
                   <span className={ROTULO}>Cantidad de etiquetas</span>
                   <CampoCantidad value={form.cantidad ?? null} onChange={(v) => set("cantidad", v)}
                     placeholder="Ej: 100.000" />
                 </label>
-                <label className="block">
+                <label className="block" data-campo="observaciones">
                   <span className={ROTULO}>Observaciones generales · opcional</span>
                   <Input placeholder="Notas adicionales" value={form.observaciones ?? ""}
                     onChange={(e) => set("observaciones", e.target.value)} />
@@ -1554,7 +1644,7 @@ export function OrdenFormVista({ orden = null, prefill, impresionMaquina = null,
           <div className="fixed inset-0 z-40 overflow-y-auto bg-background">
             <ElegirMaquina
               actual={maquinaActual}
-              onElegir={(m) => { setMaquinaElegida(m); setMaquinaDelProducto(false); setEligiendoMaquina(false) }}
+              onElegir={(m) => { setTocado(true); setMaquinaElegida(m); setMaquinaDelProducto(false); setEligiendoMaquina(false) }}
               /* SIEMPRE vuelve al formulario. Cuando el selector era el paso 0,
                  salir sin elegir era salir de la orden; ahora sólo se abre
                  desde adentro del formulario, y salir de la orden ahí tiraría

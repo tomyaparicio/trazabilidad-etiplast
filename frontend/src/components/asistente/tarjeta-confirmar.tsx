@@ -9,7 +9,7 @@
  */
 
 import Link from "next/link"
-import { ArrowRight, Check, CircleHelp, Loader2, TriangleAlert, X } from "lucide-react"
+import { ArrowRight, Check, CircleHelp, Loader2, PencilLine, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { FilaTarjeta, Tarjeta } from "@/lib/asistente/tipos"
 import type { Hecho, Renglon } from "./usar-charla"
@@ -52,13 +52,12 @@ function Resultado({ hecho, borrado }: { hecho: Hecho; borrado: boolean }) {
   )
 }
 
-function Datos({ t, hecho }: { t: Tarjeta; hecho?: Hecho }) {
-  const pedidas = t.filas.filter((f) => !f.automatica)
-  const automaticas = t.filas.filter((f) => f.automatica)
+/** Lo que pidió la persona a la vista; lo que completó el sistema, plegado. */
+function Lista({ filas }: { filas: FilaTarjeta[] }) {
+  const pedidas = filas.filter((f) => !f.automatica)
+  const automaticas = filas.filter((f) => f.automatica)
   return (
-    <div className="p-4 sm:p-5">
-      <h3 className={`text-lg font-bold leading-tight ${t.clase === "borrado" ? "text-bad" : "text-foreground"}`}>{t.titulo}</h3>
-      {t.destino && <p className="mt-1 text-[1.0625rem] font-semibold text-foreground [overflow-wrap:anywhere]">{t.destino}</p>}
+    <>
       {pedidas.length > 0 && <div className="mt-2"><Filas filas={pedidas} /></div>}
       {automaticas.length > 0 && (
         <details className="mt-1 border-t border-border">
@@ -68,6 +67,35 @@ function Datos({ t, hecho }: { t: Tarjeta; hecho?: Hecho }) {
           <Filas filas={automaticas} />
         </details>
       )}
+    </>
+  )
+}
+
+/** Lo que se llenó en la orden que está en pantalla. `ver` lleva a la orden; sin él, ya no está abierta. */
+export function OrdenLlenada({ r, ver }: { r: Extract<Renglon, { de: "llenado" }>; ver?: () => void }) {
+  return (
+    <section aria-label="Casilleros llenados" className="rounded-3xl border-2 border-border bg-card p-4 sm:p-5">
+      <h3 className="flex items-center gap-2 text-lg font-bold leading-tight text-foreground">
+        <PencilLine className="size-5 shrink-0 text-lila" strokeWidth={2.2} aria-hidden />Llené en la orden
+      </h3>
+      <Lista filas={r.filas} />
+      {/* Completa: directo al último paso, a revisarla y guardarla. Si falta algo, el
+          botón sólo sirve en el celular, donde el panel la está tapando. */}
+      {ver && (
+        <Button className={`mt-3 w-full text-[1.0625rem] font-bold ${r.completa ? "" : "sm:hidden"}`} onClick={ver}>
+          {r.completa ? "Revisar y guardar" : "Ver la orden"}
+        </Button>
+      )}
+    </section>
+  )
+}
+
+function Datos({ t, hecho }: { t: Tarjeta; hecho?: Hecho }) {
+  return (
+    <div className="p-4 sm:p-5">
+      <h3 className={`text-lg font-bold leading-tight ${t.clase === "borrado" ? "text-bad" : "text-foreground"}`}>{t.titulo}</h3>
+      {t.destino && <p className="mt-1 text-[1.0625rem] font-semibold text-foreground [overflow-wrap:anywhere]">{t.destino}</p>}
+      <Lista filas={t.filas} />
       {t.aviso && !hecho && (
         <p className="mt-3 flex items-start gap-2 text-base font-semibold text-foreground">
           <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={2.2} aria-hidden />

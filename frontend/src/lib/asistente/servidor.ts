@@ -12,13 +12,14 @@
  */
 
 import type { SesionWeb } from "@/lib/api/sesion"
+import { nombreDeProducto as nombreEnPantalla } from "@/lib/producto"
 import { ACCIONES, buscarAccion, huecos, PANTALLAS, permitido, type Accion, type Permisos } from "./acciones"
-import type { EtapaEscaneable, OrdenTrabajo } from "@/lib/api/types"
+import type { Cliente, EtapaEscaneable, OrdenTrabajo } from "@/lib/api/types"
 import { fechaCorta } from "@/lib/fechas"
 import { faltaAntesDe } from "@/lib/pasos-orden"
 import { datosDelProducto, ordenDeArranque } from "./orden"
 import { filas, nombreDe, paraClaude, plata, revisar, type Contexto, type Datos } from "./tarjetas"
-import type { Enlace, Tarjeta } from "./tipos"
+import type { Enlace, EventoAsistente, Tarjeta } from "./tipos"
 
 /** `api`: a qué sistema le habla. La demostración tiene el suyo. */
 export type Sesion = { token: string; api: string; nombre: string; rol: string; permisos: Permisos }
@@ -131,9 +132,9 @@ async function enLista(s: Sesion, ruta: string, clave: string, valor: unknown): 
   throw new ErrorParaClaude("No encontré ese registro. Buscalo de nuevo para tener el id correcto.")
 }
 
+/** Con el mismo nombre que en los desplegables. */
 const nombreDeProducto = (p: Datos) =>
-  [p.nombre, p.volumen_cantidad ? `${Number(p.volumen_cantidad).toLocaleString("es-AR")} ${p.volumen_unidad ?? ""}`.trim() : null]
-    .filter(Boolean).join(" · ") || "sin nombre"
+  nombreEnPantalla(p.nombre as string | null, p as Parameters<typeof nombreEnPantalla>[1], "sin nombre")
 
 const productosDe = (cliente: Datos) => (cliente.productos as Datos[] | undefined) ?? []
 
@@ -352,6 +353,93 @@ export async function preparar(s: Sesion, accion: Accion, datos: Datos): Promise
   }
 }
 
+// ── Llenar los casilleros de la orden que está en pantalla ───────────────────
+
+const igualado = (t: unknown) =>
+  String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim()
+
+/** El envase como está en el catálogo: el casillero es una lista, no texto libre. */
+async function envase(s: Sesion, dicho: string): Promise<string> {
+  const todos = ((await leer(s, "/dashboard/filtros")).envases as string[] | undefined) ?? []
+  const hallado = todos.find((e) => igualado(e) === igualado(dicho))
+  if (hallado) return hallado
+  const palabras = igualado(dicho).split(" ")
+  const parecidos = todos.filter((e) => palabras.some((p) => p.length > 2 && igualado(e).includes(p))).slice(0, 15)
+  throw new ErrorParaClaude(`No hay un envase «${dicho}» en la lista. ${parecidos.length ? `Parecidos: ${parecidos.join(", ")}. ` : ""}Preguntá cuál va.`)
+}
+
+/** Lo que el formulario suelta al cambiar de cliente (`handleSelectCliente`). */
+const DEL_CLIENTE_ANTERIOR = { cliente_producto_id: undefined, impresion_cilindro: undefined, troquelado_alto: undefined, troquelado_envase: undefined }
+
+/** Los casilleros de una orden ya guardada, como los va a mostrar la pantalla de edición. */
+export async function casillerosDe(s: Sesion, id: unknown): Promise<Datos> {
+  const o = await leer(s, `/ordenes/${id}`)
+  const campos = Object.keys(buscarAccion("ordenes_rellenar")!.campos!)
+  return { orden_id: o.id, ...Object.fromEntries(campos.filter((k) => o[k] != null && o[k] !== "").map((k) => [k, o[k]])) }
+}
+
+export type OrdenLlena = {
+  evento: Extract<EventoAsistente, { tipo: "rellenar" }>
+  /** Cómo quedan los casilleros, para el próximo pedido. */
+  queda: Datos
+  /** Qué falta para poder guardarla. */
+  faltan: string[]
+}
+
+/** `antes`: los casilleros como están ahora. No guarda nada: sólo dice qué poner en cada uno. */
+export async function rellenarOrden(s: Sesion, accion: Accion, pedido: Datos, antes: Datos): Promise<OrdenLlena> {
+  const datos: Datos = { ...pedido }
+  if (!datos.impresion_maquina) delete datos.impresion_maquina
+  if (!Object.keys(datos).length) throw new ErrorParaClaude("No mandaste ningún dato para llenar.")
+
+  const clienteId = datos.cliente_id ?? antes.cliente_id
+  if (datos.cliente_producto_id != null && clienteId == null) throw new ErrorParaClaude("Para elegir la presentación hace falta el cliente.")
+  const [cliente] = await Promise.all([
+    typeof clienteId === "number" ? leer(s, `/clientes/${clienteId}`) : undefined,
+    datos.impresion_maquina && impresora(s, String(datos.impresion_maquina)).then((x) => { datos.impresion_maquina = x }),
+    datos.troquelado_envase && envase(s, String(datos.troquelado_envase)).then((x) => { datos.troquelado_envase = x }),
+  ])
+  const productos = cliente ? productosDe(cliente) : []
+  const otroCliente = datos.cliente_id != null && datos.cliente_id !== antes.cliente_id
+  if (otroCliente && datos.cliente_producto_id == null && productos.length === 1) datos.cliente_producto_id = productos[0].id
+  const producto = datos.cliente_producto_id != null ? productoDe(cliente!, datos.cliente_producto_id) : undefined
+  const otroProducto = !!producto && (otroCliente || producto.id !== antes.cliente_producto_id)
+
+  const cambios: Datos = { ...(otroProducto && datosDelProducto(producto)), ...datos }
+  const queda: Datos = { ...antes, ...(otroCliente && DEL_CLIENTE_ANTERIOR), ...cambios }
+  const falta = (k: string) => queda[k] == null || queda[k] === "" || queda[k] === 0
+  const faltan = [
+    falta("cliente_id") && "el cliente",
+    !falta("cliente_id") && falta("cliente_producto_id") && productos.length > 1 &&
+      `la presentación (tiene ${productos.map((p) => `${p.id}: ${nombreDeProducto(p)}`).join("; ")})`,
+    falta("cantidad") && "la cantidad",
+    falta("impresion_maquina") && queda.estado !== "borrador" && antes.orden_id == null && "la impresora",
+  ].filter((x): x is string => !!x)
+
+  return {
+    evento: {
+      tipo: "rellenar",
+      llenar: {
+        datos,
+        ...((otroCliente || otroProducto) && { cliente: cliente as unknown as Cliente }),
+        claves: Object.keys(cambios),
+      },
+      filas: filas(accion, cambios, {
+        nombres: {
+          ...(cliente && { cliente_id: nombreDe(cliente) }),
+          ...(producto && { cliente_producto_id: nombreDeProducto(producto) }),
+        },
+        etiquetas: { cliente_id: "Marca", cliente_producto_id: "Producto", cantidad: "Cantidad de etiquetas", fecha_comprometida: "Fecha comprometida" },
+        automaticos: new Set(Object.keys(cambios).filter((k) => !(k in pedido) && k !== "cliente_producto_id")),
+        conVacios: true,
+      }),
+      completa: faltan.length === 0,
+    },
+    queda,
+    faltan,
+  }
+}
+
 // ── Guardar lo confirmado ────────────────────────────────────────────────────
 
 export type Hecho = { ok: boolean | null; pantalla: string; claude: string; enlace?: Enlace }
@@ -364,7 +452,7 @@ export async function guardar(s: Sesion, nombre: string, datos: unknown, vista: 
   let accion: Accion
   try {
     accion = accionPedida(s, nombre, datos)
-    if (accion.clase === "lectura") throw new ErrorParaClaude("Eso no es un cambio.")
+    if (accion.clase === "lectura" || accion.clase === "pantalla") throw new ErrorParaClaude("Eso no es un cambio.")
     listo = await preparar(s, accion, datos as Datos)
   } catch (e) {
     const porque = e instanceof ErrorParaClaude ? e.message : "El sistema no contesta en este momento."

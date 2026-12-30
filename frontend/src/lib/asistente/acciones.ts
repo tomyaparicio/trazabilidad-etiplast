@@ -4,7 +4,8 @@
  * Cada acción es un pedido al backend de siempre, con la sesión de la persona:
  * el asistente nunca puede más que quien lo usa. Las de `clase: "lectura"` se
  * hacen solas; las de `cambio` y `borrado` SIEMPRE pasan por una tarjeta que la
- * persona confirma (ver `servidor.ts`).
+ * persona confirma (ver `servidor.ts`). Las de `pantalla` llenan casilleros a la
+ * vista de la persona y no guardan nada.
  *
  * LO QUE NO ESTÁ, no está a propósito:
  *  - usuarios, contraseñas y roles: deciden quién entra y qué puede tocar, y una
@@ -30,9 +31,9 @@ export type Campo = {
 
 export type Accion = {
   nombre: string
-  clase: "lectura" | "cambio" | "borrado"
+  clase: "lectura" | "cambio" | "borrado" | "pantalla"
   metodo: "GET" | "POST" | "PUT" | "DELETE"
-  /** Ruta del backend. Lo que va entre llaves es un campo obligatorio más. */
+  /** Ruta del backend. Lo que va entre llaves es un campo obligatorio más. Vacía en las de `pantalla`. */
   ruta: string
   /** Qué tiene que tener el rol. `admin` = sólo administradores. */
   requiere: { vista?: string; accion?: string; admin?: boolean }
@@ -138,6 +139,26 @@ const ORDEN: Record<string, Campo> = {
   control_calidad: texto(),
   total_final: numero("Importe total en pesos"),
   observaciones: texto(),
+}
+
+/** Los casilleros de la carga de una orden: SÓLO los que se ven. Un dato en un campo oculto se guardaría sin que nadie lo lea. */
+const CASILLEROS_ORDEN: Record<string, Campo> = {
+  cliente_id: idCliente,
+  cliente_producto_id: ORDEN.cliente_producto_id,
+  cantidad: ORDEN.cantidad,
+  fecha_comprometida: ORDEN.fecha_comprometida,
+  estado: uno(["borrador", "en_proceso"], "borrador = queda a medio cargar y no entra a producción"),
+  impresion_maquina: ORDEN.impresion_maquina,
+  troquelado_alto: ORDEN.troquelado_alto,
+  extrusion_ancho: numero("Ancho del film en mm"),
+  extrusion_espesor: ORDEN.extrusion_espesor,
+  extrusion_color: uno(["Blanco", "Cristal"], "Color del film"),
+  impresion_cilindro: ORDEN.impresion_cilindro,
+  impresion_retroverso: texto("Qué se imprime atrás"),
+  troquelado_cierre: ORDEN.troquelado_cierre,
+  troquelado_envase: ORDEN.troquelado_envase,
+  control_calidad: texto("Observaciones de control de calidad"),
+  observaciones: texto("Observaciones generales"),
 }
 
 const RENGLON_PRESUPUESTO = lista({
@@ -321,6 +342,12 @@ export const ACCIONES: readonly Accion[] = [
     requiere: { accion: "ordenes:crear" }, titulo: "Orden de trabajo nueva", boton: "Crear orden",
     descripcion: "Carga una orden de trabajo. Con el cliente, la presentación y la cantidad alcanza: alto, cilindro, cierre, envase, lámina, impresora y micronaje los completa el sistema desde la ficha de la presentación. Mandá los demás datos SÓLO si la persona los dijo. Si el cliente tiene varias presentaciones y no está claro cuál, preguntá.",
     campos: { cliente_id: idCliente, ...ORDEN }, obligatorios: ["cliente_id", "cantidad"], pantalla: VER_ORDEN_NUEVA,
+  },
+  {
+    nombre: "ordenes_rellenar", clase: "pantalla", metodo: "GET", ruta: "", aMano: true,
+    requiere: { accion: "ordenes:crear" }, titulo: "Llenando la orden",
+    descripcion: "Llena los casilleros de la pantalla donde se carga o edita una orden, sin guardar. Usala SIEMPRE que la persona tenga esa pantalla abierta, o si pide llenar la orden en la pantalla (si está cerrada, la abre). Mandá lo que dijo apenas lo tengas, aunque falten datos: se puede llamar de nuevo para sumar o corregir. Al elegir la presentación, el sistema trae solo alto, cilindro, cierre, envase, lámina e impresora: no los mandes. Mandá sólo lo que la persona dijo.",
+    campos: CASILLEROS_ORDEN,
   },
   {
     nombre: "ordenes_modificar", clase: "cambio", metodo: "PUT", ruta: "/ordenes/{id}",
@@ -596,7 +623,7 @@ export const ACCIONES: readonly Accion[] = [
   {
     nombre: "panel_numeros", clase: "lectura", metodo: "GET", ruta: "/dashboard/stats",
     requiere: { vista: "panel" }, titulo: "Mirando el panel",
-    descripcion: "Números generales: clientes, órdenes por estado, últimas órdenes.",
+    descripcion: "Números generales: clientes, órdenes por estado, últimas órdenes. Trae sólo lo que el rol puede ver.",
   },
   {
     nombre: "panel_finanzas", clase: "lectura", metodo: "GET", ruta: "/dashboard/finanzas",

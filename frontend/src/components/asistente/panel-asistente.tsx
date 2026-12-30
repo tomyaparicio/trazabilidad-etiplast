@@ -13,9 +13,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { ArrowUp, ExternalLink, Keyboard, Loader2, Mic, RotateCcw, Square, SquarePen, Volume2, VolumeX, X } from "lucide-react"
 import { usePermisos } from "@/components/permisos-provider"
+import { ordenEnPantalla } from "@/lib/orden-en-pantalla"
+import { loQueSePierde } from "@/lib/sin-guardar"
 import { cn } from "@/lib/utils"
 import { Orbe, type EstadoOrbe } from "./orbe"
-import { TarjetaConfirmar } from "./tarjeta-confirmar"
+import { OrdenLlenada, TarjetaConfirmar } from "./tarjeta-confirmar"
 import { useCharla } from "./usar-charla"
 import { useVoz } from "./usar-voz"
 
@@ -24,9 +26,8 @@ const redondo = `flex size-12 shrink-0 items-center justify-center rounded-full 
 const botonVoz = `inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full px-4 text-base font-bold transition-colors disabled:opacity-50 ${ring}`
 const enlaceBoton = `inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-5 text-base font-bold text-primary-foreground ${ring}`
 
-/** Pantallas con algo a medio llenar: ni se cambian ni se recargan solas. */
+/** Las pantallas de carga tienen su barra de botones abajo: el círculo se corre. */
 export const esFormulario = (ruta: string) => /\/(nueva|editar)$/.test(ruta)
-export const hayFormulario = (ruta: string) => esFormulario(ruta) || !!document.querySelector('[role="dialog"][data-state="open"]')
 
 /** Qué dice abajo del círculo y qué pasa al tocarlo. */
 const ORBE: Record<EstadoOrbe, { texto: string; accion: string }> = {
@@ -49,20 +50,28 @@ function negritas(t: string) {
   return t.split(/\*\*(.+?)\*\*/g).map((x, i) => (i % 2 ? <strong key={i} className="font-bold">{x}</strong> : <Fragment key={i}>{x}</Fragment>))
 }
 
-/** Párrafos, negritas y listas. Nada más: ni enlaces ni imágenes que vengan de los datos. */
+type Bloque = { tipo: "texto" | "puntos" | "pasos"; lineas: string[]; desde?: number }
+/** «1. », «- 1. » o «- **1.** »: un paso numerado. */
+const PASO = /^\s*(?:[-•*]\s+)?(?:\*\*(\d{1,2})[.)]\*\*|(\d{1,2})[.)])\s+/
+const PUNTO = /^\s*[-•*]\s+/
+
+/** Párrafos, negritas, listas y pasos. Nada más: ni enlaces ni imágenes que vengan de los datos. */
 function Texto({ texto }: { texto: string }) {
-  const bloques: { lista: boolean; lineas: string[] }[] = []
+  const bloques: Bloque[] = []
   for (const l of texto.split("\n")) {
-    if (!l.trim()) { bloques.push({ lista: false, lineas: [] }); continue }
-    const lista = /^\s*[-•*]\s+/.test(l)
+    if (!l.trim()) { bloques.push({ tipo: "texto", lineas: [] }); continue }
+    const paso = PASO.exec(l)
+    const tipo = paso ? "pasos" : PUNTO.test(l) ? "puntos" : "texto"
+    const linea = tipo === "pasos" ? l.replace(PASO, "") : tipo === "puntos" ? l.replace(PUNTO, "") : l
     const ultimo = bloques.at(-1)
-    const linea = lista ? l.replace(/^\s*[-•*]\s+/, "") : l
-    if (ultimo && ultimo.lineas.length && ultimo.lista === lista) ultimo.lineas.push(linea)
-    else bloques.push({ lista, lineas: [linea] })
+    if (ultimo && ultimo.lineas.length && ultimo.tipo === tipo) ultimo.lineas.push(linea)
+    else bloques.push({ tipo, lineas: [linea], ...(paso && { desde: Number(paso[1] ?? paso[2]) }) })
   }
   return (
     <div className="space-y-2">
-      {bloques.filter((b) => b.lineas.length).map((b, i) => b.lista ? (
+      {bloques.filter((b) => b.lineas.length).map((b, i) => b.tipo === "pasos" ? (
+        <ol key={i} start={b.desde} className="list-decimal space-y-1.5 pl-6 marker:font-bold marker:text-lila">{b.lineas.map((l, j) => <li key={j} className="pl-1">{negritas(l)}</li>)}</ol>
+      ) : b.tipo === "puntos" ? (
         <ul key={i} className="list-disc space-y-1 pl-5 marker:text-foreground-2">{b.lineas.map((l, j) => <li key={j}>{negritas(l)}</li>)}</ul>
       ) : (
         <p key={i} className="whitespace-pre-line">{negritas(b.lineas.join("\n"))}</p>
@@ -83,13 +92,16 @@ export function PanelAsistente({ abierto, cerrar, alGuardar }: { abierto: boolea
   /** Hablando se ve el círculo; escribiendo, el campo de texto. */
   const [enVoz, setEnVoz] = useState(false)
 
-  const irA = useCallback((destino: string) => {
-    if (hayFormulario(window.location.pathname)) return false
-    router.push(destino)
+  const abrir = useCallback((destino: string) => {
+    if (destino !== window.location.pathname) router.push(destino)
     // En el celular el panel tapa todo: se corre para que se vea lo que pidió.
     if (window.matchMedia("(max-width: 639px)").matches) cerrar()
-    return true
   }, [router, cerrar])
+  const irA = useCallback((destino: string) => {
+    const aviso = destino === window.location.pathname ? null : loQueSePierde()
+    if (!aviso) abrir(destino)
+    return aviso
+  }, [abrir])
 
   const hablarRef = useRef<(t: string) => void>(() => {})
   const alContestar = useCallback((t: string) => hablarRef.current(t), [])
@@ -97,6 +109,12 @@ export function PanelAsistente({ abierto, cerrar, alGuardar }: { abierto: boolea
   const { decir, ocupado } = charla
   /** Hay datos esperando que los confirmen. */
   const porConfirmar = charla.renglones.some((r) => r.de === "tarjetas" && r.estado === "espera")
+  /** Sólo la última lleva botón: las anteriores muestran una orden que ya cambió. */
+  const ultimoLlenado = esFormulario(ruta) ? charla.renglones.findLast((r) => r.de === "llenado")?.id : undefined
+  const verOrden = (completa: boolean) => {
+    if (completa) ordenEnPantalla()?.revisar()
+    if (window.matchMedia("(max-width: 639px)").matches) cerrarTodo()
+  }
   const voz = useVoz(
     (t) => { porVoz.current = true; decir(t, true) },
     // Con el panel cerrado o en otra pestaña no abre el micrófono. Con una tarjeta
@@ -203,13 +221,18 @@ export function PanelAsistente({ abierto, cerrar, alGuardar }: { abierto: boolea
                   return <div key={r.id} className="[overflow-wrap:anywhere]"><Texto texto={r.texto} /></div>
                 case "tarjetas":
                   return <TarjetaConfirmar key={r.id} r={r} ocupado={ocupado} responder={charla.responder} />
+                case "llenado":
+                  return <OrdenLlenada key={r.id} r={r} ver={r.id === ultimoLlenado ? () => verOrden(r.completa) : undefined} />
                 case "enlace":
                   return r.enlace.nuevaPestana ? (
                     <a key={r.id} href={r.enlace.ruta} target="_blank" rel="noopener" className={cn(enlaceBoton, "self-start")}>
                       <ExternalLink className="size-5" strokeWidth={2} aria-hidden />{r.enlace.texto}
                     </a>
                   ) : (
-                    <button key={r.id} type="button" onClick={() => router.push(r.enlace.ruta)} className={cn(enlaceBoton, "self-start")}>{r.enlace.texto}</button>
+                    <div key={r.id} className="flex flex-col items-start gap-3">
+                      {r.aviso && <p className="font-semibold">{r.aviso}</p>}
+                      <button type="button" onClick={() => abrir(r.enlace.ruta)} className={cn(enlaceBoton, "text-left")}>{r.enlace.texto}</button>
+                    </div>
                   )
                 case "error":
                   return (
