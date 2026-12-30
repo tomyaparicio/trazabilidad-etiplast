@@ -98,7 +98,7 @@ const COLUMNS: ColumnDef<Cliente>[] = [
 
 export function ClientesTable({
   clientes, loading, sortBy, sortDir, onSort, onRowClick,
-  page, perPage, total, onPageChange,
+  page, perPage, total, onPageChange, vacio,
 }: {
   clientes: Cliente[]
   loading: boolean
@@ -110,6 +110,8 @@ export function ClientesTable({
   perPage: number
   total: number
   onPageChange: (page: number) => void
+  /** Qué se buscó, para cuando no hay ninguno. */
+  vacio: string
 }) {
   return (
     <DataTable
@@ -122,7 +124,7 @@ export function ClientesTable({
       sortDir={sortDir}
       onSort={onSort}
       emptyTitle="Sin resultados"
-      emptyDescription="No se encontraron clientes con los filtros aplicados"
+      emptyDescription={vacio}
     >
       <Pagination page={page} perPage={perPage} total={total} onPageChange={onPageChange} />
     </DataTable>

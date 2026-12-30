@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { ChevronDown, Search, X } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { SIN_RAZON_SOCIAL } from "../_hooks/use-clientes"
 
 /** Tope de opciones renderizadas: con ~400 razones sociales, la lista completa
@@ -16,6 +17,9 @@ type Props = {
   value: string
   onChange: (v: string) => void
   opciones: string[]
+  className?: string
+  /** Se aplica al botón que abre la lista, igual que en `<Selector>`. */
+  claseDisparador?: string
 }
 
 /**
@@ -27,7 +31,7 @@ type Props = {
  * El panel va en un portal con posición fija para no quedar recortado por
  * ningún contenedor con `overflow`.
  */
-export function RazonSocialFilter({ value, onChange, opciones }: Props) {
+export function RazonSocialFilter({ value, onChange, opciones, className = "", claseDisparador = "" }: Props) {
   const [caja, setCaja] = useState<Caja | null>(null)
   const [query, setQuery] = useState("")
   const ref = useRef<HTMLDivElement>(null)
@@ -83,7 +87,7 @@ export function RazonSocialFilter({ value, onChange, opciones }: Props) {
   }, [opciones, query])
 
   const etiqueta =
-    value === SIN_RAZON_SOCIAL ? "Sin razón social" : value || "Todas las razones sociales"
+    value === SIN_RAZON_SOCIAL ? "Sin razón social" : value || "Razón social"
 
   const item = (v: string, texto: string, extra = "") => (
     <button
@@ -102,28 +106,28 @@ export function RazonSocialFilter({ value, onChange, opciones }: Props) {
   )
 
   return (
-    <div ref={ref} className="relative lg:w-72">
+    <div ref={ref} className={`relative min-w-0 ${className}`}>
       <button
         type="button"
         onClick={() => (open ? cerrar() : abrir())}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label="Filtrar por razón social"
-        className="flex h-[3.125rem] w-full items-center rounded-full bg-card pl-5 pr-11 text-left text-[0.9375rem] font-semibold text-foreground shadow-card transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border dark:border-border"
+        className={cn("flex w-full items-center text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", claseDisparador, "pr-9 md:pr-8")}
       >
-        <span className={`truncate ${value ? "" : "font-semibold"}`}>{etiqueta}</span>
+        <span className="truncate">{etiqueta}</span>
       </button>
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Quitar filtro de razón social"
-          className="absolute right-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
+          className="absolute right-0 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-nav-on-foreground"
         >
           <X className="size-4" />
         </button>
       ) : (
-        <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 size-4 md:right-3 -translate-y-1/2 text-muted-foreground" />
       )}
 
       {caja && createPortal(

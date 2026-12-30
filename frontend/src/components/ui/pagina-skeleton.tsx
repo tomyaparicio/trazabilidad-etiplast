@@ -72,12 +72,19 @@ export function PaginaSkeleton({
   costado?: boolean
   filas?: number
 }) {
-  const barra = buscador && (
+  const barra = buscador && (buscadorPrimero ? (
+    // Clientes: el buscador y sus dos grupos de filtros, del ancho de las tarjetas.
+    <div className="grid gap-3 md:gap-4 xl:grid-cols-3 xl:gap-5">
+      {["", "max-md:hidden", "max-md:hidden"].map((clase, i) => (
+        <div key={i} className={`h-[3.125rem] rounded-full bg-card shadow-card dark:border dark:border-border ${clase}`} />
+      ))}
+    </div>
+  ) : (
     <div className="flex flex-wrap gap-3">
       <div className="h-[3.125rem] min-w-[15rem] flex-1 rounded-full bg-card shadow-card dark:border dark:border-border" />
       <div className="h-[3.125rem] w-48 rounded-full bg-card shadow-card dark:border dark:border-border max-sm:w-full" />
     </div>
-  )
+  ))
   return (
     <PageContainer>
       <AvisoCargando>Cargando {titulo}…</AvisoCargando>
