@@ -15,15 +15,16 @@
  */
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { BarChart3, Loader2, Plus, RefreshCw, TriangleAlert } from "lucide-react"
+import { BarChart3, LayoutDashboard, Loader2, Plus, RefreshCw, TriangleAlert } from "lucide-react"
 import { Select } from "@/components/ui/select"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { PageContainer } from "@/components/ui/page-container"
 import { PageHeader } from "@/components/ui/page-header"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePermisos } from "@/components/permisos-provider"
-import type { DashboardStats, DashboardFinanzas } from "@/types/database"
+import type { DashboardStats, DashboardFinanzas, NumerosComerciales } from "@/types/database"
 import type { OrdenesSeriePunto } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 import { MESES } from "./_components/piezas"
@@ -31,12 +32,14 @@ import { AdministrativoSkeleton, HUECO_FILTRO } from "./_components/administrati
 import { TabProduccion } from "./_components/tab-produccion"
 import { TabAdministrativo } from "./_components/tab-administrativo"
 import { TabComercial } from "./_components/tab-comercial"
+import DashboardLoading from "./loading"
 
 type TabKey = "admin" | "prod" | "comercial"
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "prod", label: "Producción" },
-  { key: "admin", label: "Administrativo" },
-  { key: "comercial", label: "Comercial" },
+/** Cada pestaña es una vista del rol (/admin/roles); `llego`: el servidor mandó sus números. */
+const TABS: { key: TabKey; label: string; vista: string; llego: (s: DashboardStats) => boolean }[] = [
+  { key: "prod", label: "Producción", vista: "panel_produccion", llego: (s) => !!s.ordenes_por_estado },
+  { key: "admin", label: "Administrativo", vista: "panel_administrativo", llego: (s) => !!s.finanzas },
+  { key: "comercial", label: "Comercial", vista: "panel_comercial", llego: (s) => !!s.rubros },
 ]
 
 /** Pestañas del panel (maqueta `.tabs` de Inicio: la activa en gris, sin punto). */
@@ -81,14 +84,14 @@ export default function DashboardPage() {
   const [serie, setSerie] = useState<OrdenesSeriePunto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const { can } = usePermisos()
-  // El tab Administrativo muestra la facturación → sólo para quien puede verla.
-  const puedeVerPlata = can("facturas:ver")
+  const { can, canVer, isAdmin, loading: buscandoPermisos } = usePermisos()
   const puedeCrearOrden = can("ordenes:crear")
-  const tabsVisibles = TABS.filter((t) => t.key !== "admin" || puedeVerPlata)
+  const veReportes = canVer("reportes")
+  // Manda lo que llegó del servidor; hasta entonces, lo que dice el rol.
+  const tabsVisibles = TABS.filter((t) => (stats ? t.llego(stats) : canVer(t.vista)))
   const [tabElegido, setTab] = useState<TabKey>("admin")
-  // Si el rol no puede ver la plata, se lo lleva al primer tab permitido.
-  const tab: TabKey = !puedeVerPlata && tabElegido === "admin" ? "prod" : tabElegido
+  // Si el rol no ve la elegida, se abre en la primera que sí.
+  const tab: TabKey | undefined = (tabsVisibles.find((t) => t.key === tabElegido) ?? tabsVisibles[0])?.key
 
   // Filtro de período de las finanzas (Administrativo): año + mes opcionales.
   const [anioF, setAnioF] = useState<number | "">("")
@@ -133,6 +136,8 @@ export default function DashboardPage() {
   const today = hoy.charAt(0).toUpperCase() + hoy.slice(1)
 
   if (error && !stats && !loading) return <DashboardError onRetry={load} />
+  // Sin saber todavía qué ve el rol va el molde, no pestañas que después se van.
+  if (!stats && buscandoPermisos && !isAdmin) return <DashboardLoading />
 
   const header = (
     <PageHeader
@@ -142,8 +147,9 @@ export default function DashboardPage() {
       subtitle={today}
       cargando={!stats}
       // Las pestañas, al medio de la página y en el mismo lugar en las tres.
-      centro={<Tabs tabs={tabsVisibles} tab={tab} onChange={setTab} />}
-      actions={
+      // Con una sola vista no hay nada que elegir.
+      centro={tab && tabsVisibles.length > 1 && <Tabs tabs={tabsVisibles} tab={tab} onChange={setTab} />}
+      actions={(tab === "admin" || veReportes || puedeCrearOrden) && (
         <>
           {/* Filtro de período de finanzas (solo aplica al tab Administrativo) */}
           {tab === "admin" && !stats && <><Skeleton className={cn(HUECO_FILTRO, "sm:w-[12rem]")} /><Skeleton className={cn(HUECO_FILTRO, "sm:w-[13.25rem]")} /></>}
@@ -175,7 +181,7 @@ export default function DashboardPage() {
               </Filtro>
             </>
           )}
-          <Link
+          {veReportes && <Link
             href="/reportes"
             aria-label="Reportes"
             title="Reportes"
@@ -187,7 +193,7 @@ export default function DashboardPage() {
           >
             <BarChart3 className="size-5 shrink-0" strokeWidth={2.2} />
             {tab !== "admin" && <span className="sm:hidden">Reportes</span>}
-          </Link>
+          </Link>}
           {/* En Administrativo la tarjeta «Nueva orden de trabajo» ya es el acceso. */}
           {tab !== "admin" && puedeCrearOrden && (
             <Button asChild className="flex-1 sm:flex-none">
@@ -195,7 +201,7 @@ export default function DashboardPage() {
             </Button>
           )}
         </>
-      }
+      )}
     />
   )
 
@@ -211,7 +217,14 @@ export default function DashboardPage() {
         {tab === "prod" && <TabProduccion stats={stats} serie={serie} />}
         {tab === "admin" && !stats && <AdministrativoSkeleton />}
         {tab === "admin" && stats && <TabAdministrativo fin={fin} anio={anioF} mes={mesF} puedeCrearOrden={puedeCrearOrden} />}
-        {tab === "comercial" && <TabComercial stats={stats} />}
+        {tab === "comercial" && <TabComercial stats={stats as NumerosComerciales | null} />}
+        {!tab && (
+          <EmptyState
+            icon={<LayoutDashboard className="size-7" strokeWidth={1.8} />}
+            title="Tu rol no tiene vistas del panel"
+            description="Entrá a tus secciones desde el menú. Las vistas del panel las elige un administrador en Roles y permisos."
+          />
+        )}
       </div>
     </PageContainer>
   )

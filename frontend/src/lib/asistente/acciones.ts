@@ -588,7 +588,7 @@ export const ACCIONES: readonly Accion[] = [
   },
   {
     nombre: "panel_finanzas", clase: "lectura", metodo: "GET", ruta: "/dashboard/finanzas",
-    requiere: { accion: "facturas:ver" }, titulo: "Mirando las finanzas",
+    requiere: { vista: "panel_administrativo" }, titulo: "Mirando las finanzas",
     descripcion: "Facturación: cuánto se facturó, cobró y falta cobrar, por año y mes.",
     campos: { year: entero("Año"), month: entero("Mes, 1 a 12") },
   },

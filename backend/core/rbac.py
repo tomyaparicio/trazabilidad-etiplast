@@ -14,6 +14,9 @@ esto es sólo el catálogo de lo POSIBLE y los defaults iniciales.
 # Vistas disponibles (clave de navegación, etiqueta legible)
 VISTAS = [
     ("panel", "Panel de control"),
+    ("panel_produccion", "Producción"),
+    ("panel_administrativo", "Administrativo"),
+    ("panel_comercial", "Comercial"),
     ("clientes", "Clientes"),
     ("ordenes", "Órdenes de trabajo"),
     ("presupuestos", "Presupuestos"),
@@ -31,6 +34,13 @@ VISTAS = [
     ("calidad", "Calidad"),
     ("auditoria", "Auditoría"),
 ]
+
+# Vistas que están adentro de otra: sin la de afuera no valen.
+VISTA_DE = {
+    "panel_produccion": "panel",
+    "panel_administrativo": "panel",  # muestra la facturación
+    "panel_comercial": "panel",
+}
 
 # Módulos con sus acciones posibles (clave, etiqueta, [acciones])
 MODULOS = [
@@ -61,7 +71,7 @@ ACCIONES_CLAVES = [f"{m[0]}:{a}" for m in MODULOS for a in m[2]]
 def catalogo() -> dict:
     """Catálogo completo para la matriz de permisos del frontend."""
     return {
-        "vistas": [{"clave": c, "nombre": n} for c, n in VISTAS],
+        "vistas": [{"clave": c, "nombre": n} | ({"de": VISTA_DE[c]} if c in VISTA_DE else {}) for c, n in VISTAS],
         "modulos": [{"clave": c, "nombre": n, "acciones": acc} for c, n, acc in MODULOS],
     }
 
@@ -80,7 +90,8 @@ ROLES_DEFAULT = [
         "clave": "user",
         "nombre": "General",
         "protegido": False,
-        "vistas": ["panel", "clientes", "ordenes", "presupuestos", "stock", "remitos", "reportes"],
+        "vistas": ["panel", "panel_produccion", "panel_comercial", "clientes", "ordenes", "presupuestos",
+                   "stock", "remitos", "reportes"],
         "acciones": [
             "clientes:ver", "clientes:crear", "clientes:editar",
             "ordenes:ver", "ordenes:crear", "ordenes:editar",
@@ -94,7 +105,7 @@ ROLES_DEFAULT = [
         "clave": "operario",
         "nombre": "Operario",
         "protegido": False,
-        "vistas": ["panel", "ordenes", "stock", "calidad"],
+        "vistas": ["panel", "panel_produccion", "panel_comercial", "ordenes", "stock", "calidad"],
         "acciones": [
             "ordenes:ver", "ordenes:editar",
             "stock:ver", "stock:editar",

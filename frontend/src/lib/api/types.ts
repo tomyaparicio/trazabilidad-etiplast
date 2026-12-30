@@ -77,7 +77,8 @@ export type FotoEtiqueta = {
 
 /** Catálogo de lo POSIBLE: vistas del sidebar + módulos con sus acciones. */
 export type RoleCatalogo = {
-  vistas: { clave: string; nombre: string }[]
+  /** `de`: está adentro de esa otra vista (ej. las del Panel de control). */
+  vistas: { clave: string; nombre: string; de?: string }[]
   modulos: { clave: string; nombre: string; acciones: string[] }[]
 }
 
