@@ -226,6 +226,7 @@ function Hero({ orden, ubicacion, elegibles, cambiando, onCambiando, onElegirPas
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
           <p className="min-h-11 content-center text-base font-semibold" aria-live="polite">
             {cambiando && "Tocá el paso donde tiene que quedar la orden."}
+            {cambiando && orden.estado !== "completada" && !elegibles.includes("finalizado") && " Finalizarla es sólo de los administradores."}
           </p>
           <button
             type="button"
@@ -476,14 +477,14 @@ interface Props {
  * se puede abrir en otra pestaña y el «atrás» del navegador vuelve a la lista.
  */
 export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
-  const { can } = usePermisos()
+  const { can, isAdmin } = usePermisos()
   // El paso que se tocó para dejar la orden ahí (null: diálogo cerrado).
   const [eligiendo, setEligiendo] = useState<PasoElegible | null>(null)
   // «Cambiar proceso» apretado: los pasos se pueden tocar.
   const [cambiando, setCambiando] = useState(false)
   // Lo mismo que exige el escaneo: quien puede marcar un paso puede corregirlo.
   const puedeElegir = can("ordenes:editar")
-  const elegibles: PasoElegible[] = [...destinosVolver(orden), ...destinosAdelante(orden)]
+  const elegibles: PasoElegible[] = [...destinosVolver(orden), ...destinosAdelante(orden, isAdmin)]
 
   const coloresActivos = orden.impresion_colores?.filter(Boolean) ?? []
 
@@ -718,6 +719,7 @@ export function OrdenDetalle({ orden, onBack, onEdit, onCambio }: Props) {
           orden={orden}
           inicial={eligiendo ?? undefined}
           conAdelante
+          puedeCerrar={isAdmin}
           open={eligiendo !== null}
           onOpenChange={(abierto) => { if (!abierto) setEligiendo(null) }}
           onHecho={(_paso, advertencia) => {

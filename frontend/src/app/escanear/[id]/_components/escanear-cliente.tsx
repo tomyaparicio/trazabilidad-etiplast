@@ -133,6 +133,8 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
   // «Me equivoqué de paso»: el diálogo abierto, y el aviso de lo que se corrigió.
   const [corrigiendo, setCorrigiendo] = useState(false)
   const [corregido, setCorregido]     = useState<string | null>(null)
+  // Cerrar el pedido es sólo de los administradores.
+  const [puedeCerrar, setPuedeCerrar] = useState(false)
 
   // La orden de nuevo, sin tapar la pantalla: después de escanear (para saber
   // qué se puede deshacer en la pantalla de «listo») y después de corregir.
@@ -142,9 +144,13 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
 
   useEffect(() => {
     let vivo = true
-    Promise.all([api.ordenes.get(ordenId), api.maquinas.list()])
-      .then(([o, m]) => {
+    // Si no se pudo saber el rol se ofrece el cierre igual: el servidor lo
+    // rechaza si no corresponde, y así un administrador nunca queda trabado.
+    const cierra = api.roles.mias().then((r) => r.protegido || r.clave === "admin").catch(() => true)
+    Promise.all([api.ordenes.get(ordenId), api.maquinas.list(), cierra])
+      .then(([o, m, c]) => {
         if (!vivo) return
+        setPuedeCerrar(c)
         setOrden(o)
         setMaquinas(m)
       })
@@ -460,6 +466,10 @@ export function EscanearCliente({ ordenId, etapaInicial }: Props) {
                     reactivarla desde Órdenes de Trabajo.
                   </span>
                 </div>
+              ) : !puedeCerrar ? (
+                <p className="px-1 text-[1.0625rem] font-semibold leading-snug text-foreground-2">
+                  Cuando el trabajo esté terminado, la orden la finaliza un administrador.
+                </p>
               ) : (
                 <button
                   type="button"

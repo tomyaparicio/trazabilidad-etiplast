@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.bloqueos import con_bloqueos
 from core.database import get_db
-from core.security import require_permiso, verify_token
+from core.security import es_admin, require_permiso, verify_token
 from models import (
     ETAPA_CIERRE, ETAPAS_CON_MAQUINA, ETAPAS_ESCANEABLES, Cliente, ClienteProducto, Maquina,
     OrdenExtrusionBobina, OrdenTrabajo, PlanProduccion, User,
@@ -297,6 +297,14 @@ def obtener_orden(
 # POST /api/ordenes
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _solo_admin_cierra(db: Session, user: dict) -> None:
+    """Cerrar una orden es decisión de un administrador, por cualquiera de los
+    caminos: el escaneo de `finalizado`, el alta y la edición del estado. Las
+    etapas de planta las sigue registrando cualquier operario."""
+    if not es_admin(user, db):
+        raise HTTPException(status_code=403, detail="Sólo un administrador puede cerrar la orden.")
+
+
 @router.post("/ordenes", status_code=201, summary="Crear nueva orden de trabajo")
 # Numera con advisory lock: se suelta antes de responder cualquier error.
 @con_bloqueos()
@@ -325,6 +333,8 @@ def crear_orden(
     estado = datos.get("estado", "borrador")
     if estado not in ESTADOS_ORDEN:
         raise HTTPException(status_code=400, detail=f"Estado inválido: {estado}")
+    if estado == "completada":
+        _solo_admin_cierra(db, user)
 
     numero = generar_numero(db, OrdenTrabajo, "OT")
 
@@ -475,6 +485,10 @@ def actualizar_orden(
     if "estado" in datos:
         if datos["estado"] not in ESTADOS_ORDEN:
             raise HTTPException(status_code=400, detail=f"Estado inválido: {datos['estado']}")
+        # Sólo si la CIERRA: el formulario siempre manda el estado actual, y
+        # corregir un dato de una orden ya cerrada no es cerrarla.
+        if datos["estado"] == "completada" and orden.estado != "completada":
+            _solo_admin_cierra(db, user)
         orden.estado = datos["estado"]
         # Trazabilidad: al pasar a producción, autogenerar lote si no tiene
         if orden.estado == "en_proceso" and not orden.lote:
@@ -1073,7 +1087,7 @@ def registrar_etapa(
     la pone en `completada` y firma el cierre. No es una etapa de planta (ver
     `ETAPA_CIERRE` en models/produccion.py), así que no pide máquina y no
     escribe en las columnas por etapa de la ficha, sino en `fecha_cierre` y
-    `operador_cierre`.
+    `operador_cierre`. Y cierra sólo un administrador (`_solo_admin_cierra`).
     """
     etapa = (payload.etapa or "").strip().lower()
     if etapa not in ETAPAS_ESCANEABLES:
@@ -1082,6 +1096,8 @@ def registrar_etapa(
             detail=f"Etapa inválida: {payload.etapa}. Son {', '.join(ETAPAS_ESCANEABLES)}",
         )
     cierre = etapa == ETAPA_CIERRE
+    if cierre:
+        _solo_admin_cierra(db, user)
 
     orden = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
     if not orden:

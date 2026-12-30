@@ -89,6 +89,15 @@ def tiene_permiso(user: dict, accion: str, db: Session) -> bool:
     return accion in (rol.acciones or [])
 
 
+def es_admin(user: dict, db: Session) -> bool:
+    """¿Es administrador? El rol `admin` o cualquier rol protegido: el mismo
+    criterio con el que la pantalla decide qué botones mostrar."""
+    if user.get("role") == "admin":
+        return True
+    rol = rol_permisos(user.get("role"), db)
+    return bool(rol and rol.protegido)
+
+
 def require_permiso(accion: str):
     """Dependency factory: exige que el rol del usuario tenga `accion` (ej. 'clientes:crear').
 

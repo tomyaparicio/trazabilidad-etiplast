@@ -325,13 +325,13 @@ export const ACCIONES: readonly Accion[] = [
   {
     nombre: "ordenes_modificar", clase: "cambio", metodo: "PUT", ruta: "/ordenes/{id}",
     requiere: { accion: "ordenes:editar" }, titulo: "Cambiar la orden", boton: "Guardar cambios",
-    descripcion: "Cambia datos de una orden de trabajo: cantidad, estado, plazo, colores, impresora, observaciones. Mandá sólo lo que cambia. Para mover la orden entre pasos de la planta usá ordenes_registrar_paso u ordenes_volver_paso.",
+    descripcion: "Cambia datos de una orden de trabajo: cantidad, estado, plazo, colores, impresora, observaciones. Mandá sólo lo que cambia. Pasarla a completada sólo lo puede un administrador. Para mover la orden entre pasos de la planta usá ordenes_registrar_paso u ordenes_volver_paso.",
     campos: { id: idOrden, ...ORDEN }, registro: { ruta: "/ordenes/{id}" }, pantalla: VER_ORDEN,
   },
   {
     nombre: "ordenes_registrar_paso", clase: "cambio", metodo: "POST", ruta: "/ordenes/{id}/etapa",
     requiere: { accion: "ordenes:editar" }, titulo: "Pasar la orden de paso", boton: "Registrar paso",
-    descripcion: "Registra que una orden entró a un paso de la planta (extrusión, impresión, troquelado) o que se terminó (finalizado). Es lo mismo que escanear el QR. En impresión hace falta la máquina.",
+    descripcion: "Registra que una orden entró a un paso de la planta (extrusión, impresión, troquelado) o que se terminó (finalizado, que sólo lo puede un administrador). Es lo mismo que escanear el QR. En impresión hace falta la máquina.",
     campos: {
       id: idOrden, etapa: uno([...ETAPAS, "finalizado"], "A qué paso entra"),
       maquina_id: entero("id de la impresora (maquinas_listar). Sólo en impresión, y ahí es obligatoria"),

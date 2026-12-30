@@ -73,11 +73,13 @@ export function destinosVolver(orden: OrdenTrabajo): DestinoVolver[] {
 /**
  * A qué pasos se puede llevar para ADELANTE: los que vienen después del
  * actual. Es lo mismo que escanearlos (mismo endpoint, mismas reglas). Vacío
- * si la orden ya está cerrada o cancelada.
+ * si la orden ya está cerrada o cancelada. «Finalizado» sólo si `puedeCerrar`:
+ * cerrar un pedido es de los administradores.
  */
-export function destinosAdelante(orden: OrdenTrabajo): EtapaEscaneable[] {
+export function destinosAdelante(orden: OrdenTrabajo, puedeCerrar: boolean): EtapaEscaneable[] {
   if (orden.estado === "cancelada" || orden.estado === "completada" || orden.fecha_cierre) return []
-  return ORDEN.slice(ORDEN.indexOf(pasoActual(orden)) + 1) as EtapaEscaneable[]
+  return (ORDEN.slice(ORDEN.indexOf(pasoActual(orden)) + 1) as EtapaEscaneable[])
+    .filter((p) => puedeCerrar || p !== "finalizado")
 }
 
 interface Props {
@@ -89,6 +91,8 @@ interface Props {
    * La ficha sí; el escaneo no, porque ahí avanzar ya es la pantalla misma.
    */
   conAdelante?: boolean
+  /** Si quien mira puede cerrar la orden: sin eso no se ofrece «Finalizado». */
+  puedeCerrar?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   /**
@@ -112,9 +116,9 @@ interface Props {
  * El error se muestra ADENTRO del diálogo y no con un toast: la pantalla del
  * escaneo vive fuera del panel y no tiene dónde mostrar toasts.
  */
-export function VolverPasoDialog({ orden, inicial, conAdelante = false, open, onOpenChange, onHecho }: Props) {
+export function VolverPasoDialog({ orden, inicial, conAdelante = false, puedeCerrar = false, open, onOpenChange, onHecho }: Props) {
   const atras = destinosVolver(orden)
-  const adelante = conAdelante ? destinosAdelante(orden) : []
+  const adelante = conAdelante ? destinosAdelante(orden, puedeCerrar) : []
   const elegibles: PasoElegible[] = [...atras, ...adelante]
   const hechos = pasosHechos(orden)
   const ahora = pasoActual(orden)
