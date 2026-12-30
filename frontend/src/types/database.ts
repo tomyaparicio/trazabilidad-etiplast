@@ -64,6 +64,8 @@ export interface RazonSocialSimilar {
   numero: number | null
   cuit: string | null
   cantidad_marcas: number
+  /** Tiene el CUIT por el que se preguntó: es casi seguro la misma empresa. */
+  coincide_cuit?: boolean
 }
 
 export interface Cliente {

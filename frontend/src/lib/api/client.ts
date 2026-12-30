@@ -266,8 +266,8 @@ export const api = {
     /** Las que pueden ser la misma empresa, para preguntar ANTES de crear otra: el
      *  buscador filtra con ILIKE %texto%, así que escribiendo «Megaton SAS» la
      *  «Megaton» que ya existe no aparece y lo único que se ofrece es «Crear». */
-    similares: (nombre: string) =>
-      get<RazonSocialSimilar[]>("/api/razones-sociales/similares", { nombre }),
+    similares: (nombre: string, cuit?: string) =>
+      get<RazonSocialSimilar[]>("/api/razones-sociales/similares", { nombre, cuit: cuit?.trim() || undefined }),
     /** `crear_igual`: el backend rechaza el mismo nombre normalizado salvo que el
      *  usuario, ya avisado, confirme que es otra empresa («X SA» y «X SRL»). */
     create: (data: { razon_social: string; crear_igual?: boolean; cuit?: string; numero?: number | null; domicilio?: string | null; localidad?: string | null; provincia?: string | null; pais?: string | null; telefono?: string | null; transporte?: string | null; transporte_domicilio?: string | null; transporte_localidad?: string | null }) =>

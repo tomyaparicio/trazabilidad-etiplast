@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import {
   RazonSocialSelector, AVISO_RAZON_SOCIAL_PENDIENTE, type RazonSocialElegida,
 } from "@/components/razon-social-selector"
+import { AvisoCuit } from "@/components/aviso-cuit"
 import {
   Loader2, X, Check, ChevronLeft, ChevronRight, Lightbulb,
   Building2, MapPin, Phone, Package, ClipboardCheck,
@@ -356,6 +357,9 @@ export function ClienteNuevoDialog({ open, onClose, onCreated, filtros, razonSoc
               <div className="sm:col-span-3">
                 <Etiqueta>CUIT</Etiqueta>
                 <Input autoComplete="off" value={val("cuit")} onChange={set("cuit")} placeholder="30-12345678-9" className={INPUT_CLS} />
+              </div>
+              <div className="empty:hidden sm:col-span-6">
+                <AvisoCuit cuit={val("cuit")} propiaId={formData.razon_social_id as number | null} consejo="Si es la misma empresa, elegila en Razón Social." />
               </div>
               <div className="flex items-start gap-3 rounded-2xl bg-subtle px-5 py-4 text-base text-foreground-2 sm:col-span-6">
                 <Lightbulb aria-hidden className="mt-0.5 size-5 shrink-0 text-lila" />

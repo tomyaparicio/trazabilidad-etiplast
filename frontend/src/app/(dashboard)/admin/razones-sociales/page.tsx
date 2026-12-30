@@ -7,6 +7,7 @@ import { api } from "@/lib/api"
 import { ApiError } from "@/lib/api/client"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { AvisoCuit } from "@/components/aviso-cuit"
 import { Badge } from "@/components/ui/badge"
 import { Pagination } from "@/components/ui/pagination"
 import { PageHeader } from "@/components/ui/page-header"
@@ -839,7 +840,7 @@ function RSDialog({
   const [error, setError] = useState("")
   // Las que pueden ser la misma empresa, preguntadas al tocar «Crear». Van con el
   // nombre que se preguntó: si lo cambia, dejan de tener que ver.
-  const [similares, setSimilares] = useState<{ de: string; items: RazonSocialSimilar[] } | null>(null)
+  const [similares, setSimilares] = useState<{ de: string; cuit: string; items: RazonSocialSimilar[] } | null>(null)
 
   useEffect(() => {
     setForm(desde(rs))
@@ -847,12 +848,23 @@ function RSDialog({
     setSimilares(null)
   }, [rs?.id, open])
 
+  // La pregunta sale arriba del formulario y «Crear» está al pie: en el celular
+  // quedaba fuera de la vista y parecía que el botón no hacía nada.
+  const preguntaRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (similares) preguntaRef.current?.scrollIntoView({ block: "center" })
+  }, [similares])
+
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }))
 
   const nombre = form.razon_social.trim()
   // Lo preguntado sigue en pie mientras no cambie el nombre escrito.
-  const pregunta = similares && claveNombre(similares.de) === claveNombre(nombre) ? similares : null
+  const solo = (t: string) => t.replace(/\D/g, "")
+  const pregunta = similares && claveNombre(similares.de) === claveNombre(nombre)
+    && solo(similares.cuit) === solo(form.cuit) ? similares : null
+  // Alguna de las preguntadas tiene el mismo CUIT: es la misma empresa legal.
+  const mismoCuit = !!pregunta?.items.some((s) => s.coincide_cuit)
   // Con el MISMO nombre exacto el servidor no crea otra ni confirmando: nadie
   // podría distinguirlas en la lista. Ahí no se ofrece «crearla igual».
   const yaExisteIgual = !!pregunta?.items.some((s) => claveNombre(s.razon_social) === claveNombre(nombre))
@@ -861,10 +873,10 @@ function RSDialog({
   /** Las que pueden ser la misma empresa. `null` = no se pudo preguntar; ahí se
    *  crea igual, que trabar el alta por no poder preguntar es peor que un
    *  duplicado, que al menos después se arregla. */
-  const pedirSimilares = async (n: string): Promise<RazonSocialSimilar[] | null> => {
+  const pedirSimilares = async (n: string, cuit: string): Promise<RazonSocialSimilar[] | null> => {
     setConsultando(true)
     try {
-      return await api.razonessociales.similares(n)
+      return await api.razonessociales.similares(n, cuit)
     } catch {
       return null
     } finally {
@@ -897,12 +909,12 @@ function RSDialog({
       // medio, o la consulta falló): se pregunta acá en vez de dejar un error que
       // pide confirmar algo que la pantalla no tendría dónde confirmar.
       if (!isEdit && !crearIgual && err instanceof ApiError && err.status === 409) {
-        const parecidas = await pedirSimilares(nombre)
+        const parecidas = await pedirSimilares(nombre, form.cuit)
         // Si entre ellas está la del nombre exacto, no hay nada que confirmar:
         // vale el aviso del servidor, que dice que la elija de la lista.
         const hayIgual = (parecidas ?? []).some((s) => claveNombre(s.razon_social) === claveNombre(nombre))
         if (parecidas?.length && !hayIgual) {
-          setSimilares({ de: nombre, items: parecidas })
+          setSimilares({ de: nombre, cuit: form.cuit, items: parecidas })
           setError("")
           return
         }
@@ -923,9 +935,9 @@ function RSDialog({
     // está no aparece y el único camino visible es crear otra. Por ahí entraron
     // los duplicados de producción.
     if (!isEdit) {
-      const parecidas = await pedirSimilares(nombre)
+      const parecidas = await pedirSimilares(nombre, form.cuit)
       if (parecidas?.length) {
-        setSimilares({ de: nombre, items: parecidas })
+        setSimilares({ de: nombre, cuit: form.cuit, items: parecidas })
         setError("")
         return
       }
@@ -956,12 +968,14 @@ function RSDialog({
               esta pantalla chocaba contra el 409 del servidor sin forma de
               contestarlo, y «Aguas del Sur SRL» no se podía dar de alta. */}
           {pregunta && (
-            <div className="space-y-2.5 rounded-2xl bg-warn-soft px-4 py-3.5">
+            <div ref={preguntaRef} className="space-y-2.5 rounded-2xl bg-warn-soft px-4 py-3.5">
               <p className="text-base font-bold text-foreground">¿Es alguna de estas?</p>
               <p className="text-sm leading-snug text-foreground-2">
-                {pregunta.items.length === 1
-                  ? "Ya hay una razón social cargada que puede ser la misma empresa."
-                  : "Ya hay razones sociales cargadas que pueden ser la misma empresa."}
+                {mismoCuit
+                  ? "Ya hay una razón social cargada con ese mismo CUIT: es casi seguro la misma empresa."
+                  : pregunta.items.length === 1
+                    ? "Ya hay una razón social cargada que puede ser la misma empresa."
+                    : "Ya hay razones sociales cargadas que pueden ser la misma empresa."}
                 {" "}Si es esa, elegila y te abrimos su ficha.
               </p>
               <div className="space-y-1.5">
@@ -994,7 +1008,7 @@ function RSDialog({
                   variant="soft"
                   onClick={() => guardar(true)}
                   disabled={ocupado}
-                  className="w-full"
+                  className="h-auto min-h-11 w-full whitespace-normal py-2.5"
                 >
                   {saving ? <Loader2 className="animate-spin" /> : <Plus />}
                   No, es otra empresa: crearla igual
@@ -1023,6 +1037,8 @@ function RSDialog({
             <label className="block text-sm font-bold text-foreground">CUIT</label>
             <Input value={form.cuit} onChange={set("cuit")} placeholder="30-12345678-9"
               className="font-mono" />
+            {/* En el alta se pregunta al tocar «Crear»; al editar, se avisa acá. */}
+            {isEdit && <AvisoCuit cuit={form.cuit} propiaId={rs!.id} />}
           </div>
 
           {/* Datos de la empresa: los heredan todas sus marcas, salvo las que

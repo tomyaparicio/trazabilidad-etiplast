@@ -8,6 +8,7 @@ import type { Cliente, ClienteProducto } from "@/types/database"
 import {
   RazonSocialSelector, AVISO_RAZON_SOCIAL_PENDIENTE, type RazonSocialElegida,
 } from "@/components/razon-social-selector"
+import { AvisoCuit } from "@/components/aviso-cuit"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import {
@@ -241,6 +242,11 @@ export function ClienteDetalle({ cliente, onBack, onUpdate, onDelete }: ClienteD
               <FieldCard label="Razón Social" fieldKey="razon_social" value={d?.razon_social as string} full {...fieldProps} />
             )}
             <FieldCard label="CUIT" fieldKey="cuit" value={d?.cuit as string} {...fieldProps} />
+            {editing && (
+              <div className="col-span-full empty:hidden">
+                <AvisoCuit cuit={String(d?.cuit ?? "")} propiaId={d?.razon_social_id as number | null} consejo="Si es la misma empresa, elegila en Razón Social." />
+              </div>
+            )}
 
             {!editing && hermanas.length > 0 && (
               <div className="col-span-full rounded-2xl bg-lila-soft px-4 py-4">

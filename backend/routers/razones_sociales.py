@@ -106,6 +106,25 @@ def _con_el_mismo_nombre(db: Session, nombre: str, excluir_id: Optional[int] = N
     return exacta, igual
 
 
+def _solo_digitos(cuit: Optional[str]) -> str:
+    """El CUIT sin guiones ni espacios: «30-12345678-9» y «30 12345678 9» son el mismo."""
+    return re.sub(r"\D", "", cuit or "")
+
+
+def _con_el_mismo_cuit(db: Session, cuit: Optional[str], excluir_id: Optional[int] = None) -> list:
+    """Las razones sociales que ya tienen este CUIT (vacío = ninguna: sin CUIT no hay
+    nada que comparar). Se compara en Python para que valga igual con o sin guiones,
+    sin importar cómo lo cargaron antes."""
+    digitos = _solo_digitos(cuit)
+    # «0», «00-00000000-0» o un número a medio escribir no identifican a nadie.
+    if len(digitos) < 7 or not digitos.strip("0"):
+        return []
+    q = db.query(RazonSocial.id, RazonSocial.razon_social, RazonSocial.numero, RazonSocial.cuit)
+    if excluir_id is not None:
+        q = q.filter(RazonSocial.id != excluir_id)
+    return [f for f in q.order_by(RazonSocial.id) if _solo_digitos(f.cuit) == digitos]
+
+
 def _nombrar(fila) -> str:
     """«Megaton» (N° 440): el número es lo que la planta reconoce de un cliente."""
     return f"«{fila.razon_social}» ({f'N° {fila.numero}' if fila.numero is not None else 'sin N°'})"
@@ -303,34 +322,39 @@ def listar_razones_sociales(
 
 @router.get("/razones-sociales/similares", summary="Razones sociales con el mismo nombre o uno parecido")
 def razones_sociales_similares(
-    nombre: str = Query(..., max_length=300, description="El nombre que se quiere crear"),
+    nombre: str = Query("", max_length=300, description="El nombre que se quiere crear"),
+    cuit: Optional[str] = Query(None, max_length=20, description="El CUIT que se quiere cargar"),
     _user: dict = Depends(verify_token),
     db: Session = Depends(get_db),
 ):
     """Lo que la pantalla pregunta antes de crear: «¿es alguna de estas?».
 
     Primero las del mismo nombre normalizado (casi seguro es la misma empresa),
-    después las parecidas, de la más a la menos parecida.
+    después las parecidas, de la más a la menos parecida. Si viene `cuit`, también
+    las que ya tienen ese CUIT (sólo dígitos: sin guiones ni espacios), marcadas con
+    `coincide_cuit`, primero de todas: el mismo CUIT es la misma empresa legal.
     """
+    por_cuit = [f.id for f in _con_el_mismo_cuit(db, cuit)]
     normalizado = normalizar_nombre_empresa(nombre)
-    if not normalizado:
+    if not normalizado and not por_cuit:
         return []
 
-    parecido = func.similarity(_NOMBRE_PARA_TRIGRAMAS, normalizado)
+    parecido = func.similarity(_NOMBRE_PARA_TRIGRAMAS, normalizado or "")
     # El catálogo entero y no sólo las que superan el umbral: las del mismo nombre
     # se deciden en Python y pueden no parecerse letra a letra (ver _con_el_mismo_nombre).
     filas = db.query(RazonSocial.id, RazonSocial.razon_social, parecido.label("parecido")).all()
     clave = _clave_exacta(nombre)
     iguales = sorted(
-        (f for f in filas if normalizar_nombre_empresa(f.razon_social) == normalizado),
+        (f for f in filas if normalizado and normalizar_nombre_empresa(f.razon_social) == normalizado),
         key=lambda f: (_clave_exacta(f.razon_social) != clave, -f.parecido, f.id),
     )
     ya = {f.id for f in iguales}
     parecidas = sorted(
-        (f for f in filas if f.id not in ya and f.parecido >= UMBRAL_PARECIDO),
+        (f for f in filas if normalizado and f.id not in ya and f.parecido >= UMBRAL_PARECIDO),
         key=lambda f: (-f.parecido, f.id),
     )
-    ids = [f.id for f in [*iguales, *parecidas][:MAX_SIMILARES]]
+    # Las del mismo CUIT van primero y no se pierden por el tope.
+    ids = list(dict.fromkeys([*por_cuit, *(f.id for f in [*iguales, *parecidas])]))[:MAX_SIMILARES]
     if not ids:
         return []
 
@@ -347,6 +371,7 @@ def razones_sociales_similares(
         {
             "id": rs.id, "razon_social": rs.razon_social, "numero": rs.numero,
             "cuit": rs.cuit, "cantidad_marcas": cantidad,
+            "coincide_cuit": rs.id in por_cuit,
         }
         for rs, cantidad in (detalle[i] for i in ids if i in detalle)
     ]
@@ -383,6 +408,19 @@ def crear_razon_social(
             detail=(
                 f"Ya existe {_nombrar(igual)}, que parece la misma empresa. Si es esa, "
                 f"elegila de la lista. Si es otra empresa, confirmá que querés crearla igual."
+            ),
+        )
+
+    # El mismo CUIT es la misma empresa legal (RF-01): se avisa igual que con el
+    # nombre. Sin `crear_igual` no se crea; confirmándolo sí, porque un CUIT mal
+    # cargado en la existente no puede impedir dar de alta a la verdadera.
+    mismo_cuit = _con_el_mismo_cuit(db, payload.cuit)
+    if mismo_cuit and not payload.crear_igual:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Ya existe {_nombrar(mismo_cuit[0])} con el mismo CUIT, que parece la misma empresa. "
+                f"Si es esa, elegila de la lista. Si es otra empresa, confirmá que querés crearla igual."
             ),
         )
 

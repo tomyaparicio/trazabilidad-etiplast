@@ -129,7 +129,7 @@ def test_megaton_sas_encuentra_a_megaton_con_su_numero(api, limpio):
     assert res, "tiene que ofrecer la que ya existe"
     assert res[0] == {
         "id": megaton["id"], "razon_social": f"{PREFIJO} Megaton", "numero": 774401,
-        "cuit": "30-77440100-1", "cantidad_marcas": 0,
+        "cuit": "30-77440100-1", "cantidad_marcas": 0, "coincide_cuit": False,
     }
 
 
@@ -309,4 +309,52 @@ def test_renombrar_a_un_nombre_solo_normalizado_igual_se_permite(api, limpio):
     _crear(api, f"{PREFIJO} Norte SA")
     otra = _crear(api, f"{PREFIJO} Sur SA")
     r = api.put(f"/api/razones-sociales/{otra['id']}", json={"razon_social": f"{PREFIJO} Norte SRL"})
+    assert r.status_code == 200, r.text
+
+
+# ── El mismo CUIT ────────────────────────────────────────────────────────────
+
+CUIT = "30-77440199-1"
+
+
+def _por_cuit(api, cuit, nombre=""):
+    r = api.get("/api/razones-sociales/similares", params={"nombre": nombre, "cuit": cuit})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.parametrize("escrito", ["30-77440199-1", "30774401991", "30 77440199 1", " 30.77440199.1 "])
+def test_el_cuit_repetido_se_encuentra_escrito_de_cualquier_forma(api, limpio, escrito):
+    ya = _crear(api, f"{PREFIJO} Frutal", cuit=CUIT)
+    assert [(s["id"], s["coincide_cuit"]) for s in _por_cuit(api, escrito)] == [(ya["id"], True)]
+
+
+@pytest.mark.parametrize("escrito", ["", "   ", "-", "0", "00-00000000-0", "30-77", "30-77440199-2"])
+def test_sin_cuit_o_con_otro_no_avisa(api, limpio, escrito):
+    _crear(api, f"{PREFIJO} Frutal", cuit=CUIT)
+    _crear(api, f"{PREFIJO} Sin dato", cuit="0")
+    assert _por_cuit(api, escrito) == []
+
+
+def test_crear_con_un_cuit_repetido_pide_confirmacion(api, limpio):
+    _crear(api, f"{PREFIJO} Frutal", cuit=CUIT)
+    otra = {"razon_social": f"{PREFIJO} Nombre distinto", "cuit": "30774401991"}
+    r = api.post("/api/razones-sociales", json=otra)
+    assert r.status_code == 409, r.text
+    assert "CUIT" in r.json()["detail"] and f"{PREFIJO} Frutal" in r.json()["detail"]
+    assert api.post("/api/razones-sociales", json={**otra, "crear_igual": True}).status_code == 201
+
+
+def test_el_del_mismo_cuit_va_primero_que_los_parecidos(api, limpio):
+    _crear(api, f"{PREFIJO} Citrus del Valle")
+    mismo = _crear(api, f"{PREFIJO} Otra cosa", cuit=CUIT)
+    res = _por_cuit(api, CUIT, nombre=f"{PREFIJO} Citrus del Valle SRL")
+    assert res[0]["id"] == mismo["id"] and res[0]["coincide_cuit"] is True
+    assert any(s["razon_social"] == f"{PREFIJO} Citrus del Valle" and not s["coincide_cuit"] for s in res)
+
+
+def test_un_cuit_repetido_de_antes_no_traba_corregir_la_direccion(api, limpio):
+    _crear(api, f"{PREFIJO} Frutal", cuit=CUIT)
+    otra = _crear(api, f"{PREFIJO} Vieja", cuit=CUIT, crear_igual=True)
+    r = api.put(f"/api/razones-sociales/{otra['id']}", json={"cuit": CUIT, "domicilio": "Ruta 9 km 4"})
     assert r.status_code == 200, r.text
